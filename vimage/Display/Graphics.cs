@@ -479,7 +479,7 @@ namespace vimage.Display
             Data.FrameDelays = new int[Data.FrameCount];
 
             // Load first frame (so it can be shown as soon as possible)
-            ReadAndLoadFrame(0);
+            ReadAndLoadFrame(0, settings.Format);
 
             // Process the rest
             collection.Read(FileName, settings);
@@ -502,6 +502,18 @@ namespace vimage.Display
 
             using var pixels = frame.GetPixelsUnsafe();
             var bytes = pixels.ToByteArray(PixelMapping.RGBA);
+
+            // Frame was already loaded? - update it instead of making a new texture
+            // (this can happen if the first frame was loaded before the rest of the frames were processed)
+            var existing = Data.Frames[index];
+            if (existing is not null && existing.Size == new Vector2u(frame.Width, frame.Height))
+            {
+                existing.Update(bytes);
+                if (Data.Mipmap)
+                    existing.GenerateMipmap();
+                return;
+            }
+
             var texture = new Texture((frame.Width, frame.Height));
             texture.Update(bytes);
 
@@ -514,17 +526,18 @@ namespace vimage.Display
                 Data.FirstFrameLoaded.Set();
         }
 
-        public void ReadAndLoadFrame(int index)
+        public void ReadAndLoadFrame(int index, MagickFormat? format = null)
         {
-            using var frame = new MagickImage(
-                FileName,
-                new MagickReadSettings
-                {
-                    FrameIndex = (uint)index,
-                    FrameCount = 1,
-                    BackgroundColor = MagickColors.None,
-                }
-            );
+            var settings = new MagickReadSettings
+            {
+                FrameIndex = (uint)index,
+                FrameCount = 1,
+                BackgroundColor = MagickColors.None,
+            };
+            if (format is not null)
+                settings.Format = format.Value;
+
+            using var frame = new MagickImage(FileName, settings);
             LoadFrame(frame, index);
         }
     }
