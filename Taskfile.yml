@@ -1,0 +1,38 @@
+version: '3'
+
+dotenv: ['.env']
+
+vars:
+  VERSION: '{{.VERSION | default "0"}}'
+
+tasks:
+  publish:
+    desc: Creates a 64bit release build
+    cmds:
+      - task: build
+        vars: { RUNTIME: win-x64 }
+
+  publish-x86:
+    desc: Creates a 32bit release build
+    cmds:
+      - task: build
+        vars: { RUNTIME: win-x86 }
+
+  build:
+    internal: true
+    requires:
+      vars: [RUNTIME]
+    cmds:
+      - cmd: sed -i.bak 's|public const string SENTRY_DSN = ".*";|public const string SENTRY_DSN = "{{.SENTRY_DSN}}";|' vimage/Program.cs
+        silent: true
+      - defer:
+          task: reset-dsn
+      - dotnet publish vimage -c Release -r {{.RUNTIME}} /property:Version={{.VERSION}}
+      - dotnet publish vimage_settings -c Release -r {{.RUNTIME}} /property:Version={{.VERSION}}
+
+  reset-dsn:
+    internal: true
+    silent: true
+    cmds:
+      - sed -i 's|public const string SENTRY_DSN = ".*";|public const string SENTRY_DSN = "";|' vimage/Program.cs
+      - rm -f vimage/Program.cs.bak
