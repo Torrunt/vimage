@@ -26,11 +26,11 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Magick.NET-Q8-AnyCPU" Version="14.10.3" />
-    <PackageReference Include="Sentry" Version="6.0.0" />
-    <PackageReference Include="SFML.Graphics" Version="2.6.1" />
-    <PackageReference Include="SFML.System" Version="2.6.1" />
-    <PackageReference Include="SFML.Window" Version="2.6.1" />
+    <PackageReference Include="Magick.NET-Q8-AnyCPU" Version="15.1.2" />
+    <PackageReference Include="Sentry" Version="7.1.0" />
+    <PackageReference Include="SFML.Graphics" Version="3.0.0" />
+    <PackageReference Include="SFML.System" Version="3.0.0" />
+    <PackageReference Include="SFML.Window" Version="3.0.0" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\vimage.Common\vimage.Common.csproj" />
@@ -46,6 +46,7 @@
     <ItemGroup>
       <JunkFiles Include="$(PublishDir)csfml-audio.dll" />
       <JunkFiles Include="$(PublishDir)openal32.dll" />
+      <JunkFiles Include="$(PublishDir)sfml-audio-3.dll" />
     </ItemGroup>
 
     <Delete Files="@(JunkFiles)" />
