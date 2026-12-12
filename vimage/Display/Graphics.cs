@@ -497,8 +497,10 @@ namespace vimage.Display
 
         public void LoadFrame(IMagickImage<byte> frame, int index)
         {
-            var delay = frame.AnimationDelay * 10;
-            Data.FrameDelays[index] = delay > 0 ? (int)delay : AnimatedImage.DEFAULT_FRAME_DELAY;
+            // Delay is in ticks, which depend on the format (ie: 100 per second for GIF, 1000 for APNG and WebP)
+            var ticksPerSecond = frame.AnimationTicksPerSecond > 0 ? frame.AnimationTicksPerSecond : 100;
+            var delay = (int)Math.Round(frame.AnimationDelay * 1000.0 / ticksPerSecond);
+            Data.FrameDelays[index] = delay > 0 ? delay : AnimatedImage.DEFAULT_FRAME_DELAY;
 
             using var pixels = frame.GetPixelsUnsafe();
             var bytes = pixels.ToByteArray(PixelMapping.RGBA);
