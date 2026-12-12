@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Threading;
 using SFML.Graphics;
 
 namespace vimage.Display
@@ -10,6 +11,11 @@ namespace vimage.Display
         public int FrameCount = 0;
         public bool FullyLoaded = false;
         public bool CancelLoading = false;
+
+        public readonly ManualResetEventSlim FirstFrameLoaded = new(false);
+
+        /// <summary>Rotation from the image's EXIF orientation (0, 90, 180 or 270).</summary>
+        public int DefaultRotation;
 
         private bool _Smooth = true;
         public bool Smooth

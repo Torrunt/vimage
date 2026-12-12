@@ -103,7 +103,12 @@ namespace vimage.Utils
         {
             using var image = new ImageMagick.MagickImage();
             image.Ping(path, GetDefaultMagickReadSettings());
+            return GetDefaultRotation(image);
+        }
 
+        /// <summary>Returns rotation from the EXIF Orientation of an already read/pinged image.</summary>
+        public static int GetDefaultRotation(ImageMagick.IMagickImage image)
+        {
             var exif = image.GetExifProfile();
             if (exif is null)
                 return 0;
@@ -188,9 +193,9 @@ namespace vimage.Utils
             return IsSupportedFileType(formatInfo.Format);
         }
 
-        public static bool IsAnimatedImage(string path)
+        /// <param name="info">The file's info from <see cref="GetMagickImageInfo"/> (passed in so the file is only read once).</param>
+        public static bool IsAnimatedImage(string path, ImageMagick.MagickImageInfo? info)
         {
-            var info = GetMagickImageInfo(path);
             if (info is null)
                 return false;
 

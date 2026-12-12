@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -9,16 +10,22 @@ using SFML.System;
 
 namespace vimage.Display
 {
-    public abstract record TextureType;
+    public abstract record TextureType
+    {
+        /// <summary>Rotation from the image's EXIF orientation (0, 90, 180 or 270).</summary>
+        public int DefaultRotation { get; init; }
+    }
 
     public record SingleTexture(Texture Texture) : TextureType;
 
     public record SplitTexture(DisplayObject DisplayObject) : TextureType;
 
+    public readonly record struct LoadedImage(SFML.ObjectBase Image, int DefaultRotation);
+
     /// <summary>
     /// Graphics Manager.
     /// Loads and stores Textures and AnimatedImageDatas.
-    /// /// </summary>
+    /// </summary>
     internal class Graphics
     {
         private static readonly OrderedDictionary<string, TextureType> Textures = [];
@@ -29,60 +36,112 @@ namespace vimage.Display
         public static uint MaxAnimations = 8;
         public static uint TextureMaxSize = Texture.MaximumSize;
 
-        public static SFML.ObjectBase? GetImage(
-            string fileName,
-            MagickReadSettings? settings = null
-        )
+        /// <summary>
+        /// Loads an image (static or animated) for display.
+        /// Cached images are returned without touching the file; new images are probed only once.
+        /// </summary>
+        public static LoadedImage? LoadImage(string fileName)
         {
-            TextureType? texture = null;
+            if (TryGetCachedImage(fileName, out var cached))
+                return cached;
 
+            var info = Utils.ImageViewerUtils.GetMagickImageInfo(fileName);
+
+            if (Utils.ImageViewerUtils.IsAnimatedImage(fileName, info))
+            {
+                var data = GetAnimatedImageData(fileName, info);
+                return data is null ? null : new LoadedImage(new AnimatedImage(data), data.DefaultRotation);
+            }
+
+            TextureType? texture = null;
+            try
+            {
+                texture = GetTexture(fileName, info: info);
+            }
+            catch (Exception) { }
+
+            return texture is null
+                ? null
+                : new LoadedImage(ToDisplayable(texture), texture.DefaultRotation);
+        }
+
+        private static bool TryGetCachedImage(string fileName, out LoadedImage? result)
+        {
             lock (Textures)
             {
-                int index = Textures.IndexOf(fileName);
-                if (index >= 0)
+                if (TryGetAndMarkUsed(Textures, fileName, out var texture))
                 {
-                    // Texture Already Exists
-                    // move it to the end of the array and return it
-                    var (name, existingTexture) = Textures.GetAt(index);
-                    Textures.RemoveAt(index);
-                    Textures.Add(name, existingTexture);
-                    texture = existingTexture;
+                    result = new LoadedImage(ToDisplayable(texture), texture.DefaultRotation);
+                    return true;
                 }
             }
 
-            if (texture == null)
+            AnimatedImageData? data;
+            lock (AnimatedImageDatas)
             {
-                // New Texture
-                try
+                if (!TryGetAndMarkUsed(AnimatedImageDatas, fileName, out data))
                 {
-                    texture = GetTexture(fileName, settings);
+                    result = null;
+                    return false;
                 }
-                catch (Exception) { }
             }
 
-            if (texture is SingleTexture tex)
-                return new Sprite(tex.Texture);
-            else if (texture is SplitTexture splitTexture)
-                return splitTexture.DisplayObject;
-            return null;
+            result = WaitForFirstFrame(fileName, data)
+                ? new LoadedImage(new AnimatedImage(data), data.DefaultRotation)
+                : null;
+            return true;
         }
+
+        /// <summary>Looks up a cached item and moves it to the end (most recently used).</summary>
+        private static bool TryGetAndMarkUsed<T>(
+            OrderedDictionary<string, T> cache,
+            string fileName,
+            [MaybeNullWhen(false)] out T value
+        )
+        {
+            int index = cache.IndexOf(fileName);
+            if (index < 0)
+            {
+                value = default;
+                return false;
+            }
+
+            value = cache.GetAt(index).Value;
+            cache.RemoveAt(index);
+            cache.Add(fileName, value);
+            return true;
+        }
+
+        private static SFML.ObjectBase ToDisplayable(TextureType texture) =>
+            texture switch
+            {
+                SingleTexture tex => new Sprite(tex.Texture),
+                SplitTexture split => split.DisplayObject,
+                _ => throw new ArgumentOutOfRangeException(nameof(texture)),
+            };
 
         public static TextureType? GetTexture(
             string fileName,
             MagickReadSettings? settings = null,
-            bool cache = true
+            bool cache = true,
+            MagickImageInfo? info = null
         )
         {
-            using var image = GetMagickImage(fileName, settings);
+            using var image = GetMagickImage(fileName, settings, info);
             if (image is null)
                 return null;
+
+            var rotation = Utils.ImageViewerUtils.GetDefaultRotation(image);
 
             TextureType output;
 
             if (image.Width > TextureMaxSize || image.Height > TextureMaxSize)
             {
                 // Image is too large -> split it up into multiple textures
-                output = new SplitTexture(GetLargeTexture(image, TextureMaxSize));
+                output = new SplitTexture(GetLargeTexture(image, TextureMaxSize))
+                {
+                    DefaultRotation = rotation,
+                };
             }
             else
             {
@@ -90,7 +149,7 @@ namespace vimage.Display
                 var bytes = pixels.ToByteArray(PixelMapping.RGBA);
                 var texture = new Texture((image.Width, image.Height));
                 texture.Update(bytes);
-                output = new SingleTexture(texture);
+                output = new SingleTexture(texture) { DefaultRotation = rotation };
             }
 
             if (!cache)
@@ -151,30 +210,30 @@ namespace vimage.Display
             if (!File.Exists(fileName))
                 return false;
 
-            if (Utils.ImageViewerUtils.IsAnimatedImage(fileName))
-            {
-                lock (AnimatedImageDatas)
-                {
-                    if (AnimatedImageDatas.ContainsKey(fileName))
-                        return true;
-                }
-                return GetAnimatedImageData(fileName) is not null;
-            }
-
             lock (Textures)
             {
                 if (Textures.ContainsKey(fileName))
                     return true;
             }
-            return GetTexture(fileName) is not null;
+            lock (AnimatedImageDatas)
+            {
+                if (AnimatedImageDatas.ContainsKey(fileName))
+                    return true;
+            }
+
+            var info = Utils.ImageViewerUtils.GetMagickImageInfo(fileName);
+            if (Utils.ImageViewerUtils.IsAnimatedImage(fileName, info))
+                return GetAnimatedImageData(fileName, info) is not null;
+            return GetTexture(fileName, info: info) is not null;
         }
 
         public static MagickImage? GetMagickImage(
             string fileName,
-            MagickReadSettings? settings = null
+            MagickReadSettings? settings = null,
+            MagickImageInfo? info = null
         )
         {
-            var info = Utils.ImageViewerUtils.GetMagickImageInfo(fileName);
+            info ??= Utils.ImageViewerUtils.GetMagickImageInfo(fileName);
             if (info is not null && info.Format == MagickFormat.Ico)
                 return GetMagickImageIco(fileName);
 
@@ -200,32 +259,27 @@ namespace vimage.Display
             return new MagickImage(best);
         }
 
-        /// <param name="filename">Animated Image (ie: animated gif).</param>
-        public static AnimatedImage GetAnimatedImage(string fileName)
+        /// <summary>
+        /// Gets (or starts loading) the frames of an animated image (ie: animated gif).
+        /// Returns once the first frame is available, or null if it couldn't be loaded.
+        /// </summary>
+        /// <param name="info">Already-read file info, to avoid reading the file header again.</param>
+        public static AnimatedImageData? GetAnimatedImageData(
+            string fileName,
+            MagickImageInfo? info
+        )
         {
-            return new AnimatedImage(GetAnimatedImageData(fileName));
-        }
-
-        /// <param name="filename">Animated Image (ie: animated gif).</param>
-        public static AnimatedImageData GetAnimatedImageData(string fileName)
-        {
+            AnimatedImageData? data;
             lock (AnimatedImageDatas)
             {
-                var index = AnimatedImageDatas.IndexOf(fileName);
-
-                if (index >= 0)
+                if (!TryGetAndMarkUsed(AnimatedImageDatas, fileName, out data))
                 {
-                    // AnimatedImageData Already Exists
-                    // move it to the end of the array and return it
-                    var (name, data) = AnimatedImageDatas.GetAt(index);
-                    AnimatedImageDatas.RemoveAt(index);
-                    AnimatedImageDatas.Add(name, data);
-                    return data;
-                }
-                else
-                {
-                    // New AnimatedImageData
-                    var data = new AnimatedImageData();
+                    data = new AnimatedImageData
+                    {
+                        DefaultRotation = Utils.ImageViewerUtils.GetDefaultRotationFromEXIF(
+                            fileName
+                        ),
+                    };
 
                     // Store AnimatedImageData
                     AnimatedImageDatas.Add(fileName, data);
@@ -234,47 +288,53 @@ namespace vimage.Display
                     if (AnimatedImageDatas.Count > MaxAnimations)
                         RemoveAnimatedImage();
 
-                    // Get Frames
-                    var info = Utils.ImageViewerUtils.GetMagickImageInfo(fileName);
-                    if (info is not null && info.Format == MagickFormat.Gif)
-                    {
-                        // Use System.Drawing and OctreeQuantizer (faster and uses less memory)
-                        var loadingAnimatedImage = new LoadingAnimatedImage(fileName, data);
-                        var loadFramesThread = new Thread(
-                            new ThreadStart(loadingAnimatedImage.LoadFrames)
-                        )
-                        {
-                            Name = "AnimationLoadThread - " + fileName,
-                            IsBackground = true,
-                        };
-                        loadFramesThread.Start();
-                    }
-                    else
-                    {
-                        // Use ImageMagick
-                        var loadingAnimatedImage = new LoadingAnimatedImageFromMagick(
-                            fileName,
-                            data
-                        );
-                        var loadFramesThread = new Thread(
-                            new ThreadStart(loadingAnimatedImage.LoadFrames)
-                        )
-                        {
-                            Name = "AnimationLoadThread - " + fileName,
-                            IsBackground = true,
-                        };
-                        loadFramesThread.Start();
-                    }
-
-                    // Wait for at least one frame to be loaded
-                    while (data.Frames == null || data.Frames.Length <= 0 || data.Frames[0] == null)
-                    {
-                        Thread.Sleep(1);
-                    }
-
-                    return data;
+                    StartLoadingFrames(fileName, data, info);
                 }
             }
+
+            // Wait outside the lock so other images can still be loaded/preloaded
+            return WaitForFirstFrame(fileName, data) ? data : null;
+        }
+
+        private static void StartLoadingFrames(
+            string fileName,
+            AnimatedImageData data,
+            MagickImageInfo? info
+        )
+        {
+            ThreadStart loadFrames =
+                info is not null && info.Format == MagickFormat.Gif
+                    // Use System.Drawing (faster)
+                    ? new LoadingAnimatedImage(fileName, data).LoadFrames
+                    // Use ImageMagick
+                    : new LoadingAnimatedImageFromMagick(fileName, data, info).LoadFrames;
+
+            var loadFramesThread = new Thread(loadFrames)
+            {
+                Name = "AnimationLoadThread - " + fileName,
+                IsBackground = true,
+            };
+            loadFramesThread.Start();
+        }
+
+        /// <summary>
+        /// Blocks until the first frame has loaded (or loading has failed).
+        /// If it failed the data is removed from the cache so it can be retried later.
+        /// </summary>
+        private static bool WaitForFirstFrame(string fileName, AnimatedImageData data)
+        {
+            data.FirstFrameLoaded.Wait();
+
+            if (data.Frames.Length > 0 && data.Frames[0] is not null)
+                return true;
+
+            lock (AnimatedImageDatas)
+            {
+                int index = AnimatedImageDatas.IndexOf(fileName);
+                if (index >= 0 && ReferenceEquals(AnimatedImageDatas.GetAt(index).Value, data))
+                    RemoveAnimatedImage(index);
+            }
+            return false;
         }
 
         /// <summary>
@@ -372,22 +432,43 @@ namespace vimage.Display
             if (index != -1)
                 RemoveAnimatedImage(index);
         }
+
+        /// <summary>Runs the frame loading on another thread and catches any errors.</summary>
+        internal static void RunFrameLoader(AnimatedImageData data, Action load)
+        {
+            try
+            {
+                load();
+            }
+            catch (Exception ex)
+            {
+                Sentry.SentrySdk.CaptureException(ex);
+            }
+            finally
+            {
+                // Stop waiting for the first frame (ie: if it failed before loading it)
+                data.FirstFrameLoaded.Set();
+            }
+        }
     }
 
-    internal class LoadingAnimatedImageFromMagick(string fileName, AnimatedImageData data)
+    internal class LoadingAnimatedImageFromMagick(
+        string fileName,
+        AnimatedImageData data,
+        MagickImageInfo? info
+    )
     {
         private readonly string FileName = fileName;
         private readonly AnimatedImageData Data = data;
+        private readonly MagickImageInfo? Info = info;
 
-        public void LoadFrames()
+        public void LoadFrames() => Graphics.RunFrameLoader(Data, Load);
+
+        private void Load()
         {
             var settings = new MagickReadSettings { };
 
-            var info = Utils.ImageViewerUtils.GetMagickImageInfo(FileName);
-            if (
-                info is not null
-                && (info.Format == MagickFormat.APng || info.Format == MagickFormat.Png)
-            )
+            if (Info is not null && (Info.Format == MagickFormat.APng || Info.Format == MagickFormat.Png))
                 settings.Format = MagickFormat.APng;
 
             using var collection = new MagickImageCollection();
@@ -396,8 +477,6 @@ namespace vimage.Display
             Data.FrameCount = collection.Count;
             Data.Frames = new Texture[Data.FrameCount];
             Data.FrameDelays = new int[Data.FrameCount];
-
-            int defaultFrameDelay = AnimatedImage.DEFAULT_FRAME_DELAY;
 
             // Load first frame (so it can be shown as soon as possible)
             ReadAndLoadFrame(0);
@@ -430,6 +509,9 @@ namespace vimage.Display
             texture.Smooth = Data.Smooth;
             if (Data.Mipmap)
                 texture.GenerateMipmap();
+
+            if (index == 0)
+                Data.FirstFrameLoaded.Set();
         }
 
         public void ReadAndLoadFrame(int index)
@@ -450,12 +532,13 @@ namespace vimage.Display
     internal class LoadingAnimatedImage(string fileName, AnimatedImageData data)
     {
         private readonly string FileName = fileName;
-        private ImageManipulation.OctreeQuantizer? Quantizer;
         private readonly AnimatedImageData Data = data;
 
-        public void LoadFrames()
+        public void LoadFrames() => Graphics.RunFrameLoader(Data, Load);
+
+        private void Load()
         {
-            using var image = System.Drawing.Image.FromFile(FileName);
+            using var image = (System.Drawing.Bitmap)System.Drawing.Image.FromFile(FileName);
 
             // Get Frame Count
             var frameDimension = new System.Drawing.Imaging.FrameDimension(
@@ -486,6 +569,10 @@ namespace vimage.Display
             if (frameDelays != null && frameDelays.Length > 1)
                 defaultFrameDelay = (frameDelays[0] + frameDelays[1] * 256) * 10;
 
+            var size = new Vector2u((uint)image.Width, (uint)image.Height);
+            // Every frame is the full image size, so one buffer is reused for all of them
+            var pixels = new byte[image.Width * image.Height * 4];
+
             for (int i = 0; i < Data.FrameCount; i++)
             {
                 if (Data.CancelLoading)
@@ -498,19 +585,52 @@ namespace vimage.Display
                         : defaultFrameDelay;
 
                 _ = image.SelectActiveFrame(frameDimension, i);
-                Quantizer = new ImageManipulation.OctreeQuantizer(255, 8);
-
-                using var quantized = Quantizer.Quantize(image);
-                using var stream = new MemoryStream();
-                quantized.Save(stream, System.Drawing.Imaging.ImageFormat.Png);
-                var texture = new Texture(stream);
+                CopyFrameToRgba(image, pixels);
+                var texture = new Texture(size);
+                texture.Update(pixels);
 
                 Data.Frames[i] = texture;
                 texture.Smooth = Data.Smooth;
                 if (Data.Mipmap)
                     texture.GenerateMipmap();
+
+                if (i == 0)
+                    Data.FirstFrameLoaded.Set();
             }
             Data.FullyLoaded = true;
+        }
+
+        /// <summary>Copies the active frame into destination as RGBA bytes.</summary>
+        private static unsafe void CopyFrameToRgba(System.Drawing.Bitmap frame, byte[] destination)
+        {
+            int width = frame.Width;
+            int height = frame.Height;
+            var data = frame.LockBits(
+                new System.Drawing.Rectangle(0, 0, width, height),
+                System.Drawing.Imaging.ImageLockMode.ReadOnly,
+                System.Drawing.Imaging.PixelFormat.Format32bppArgb
+            );
+            try
+            {
+                fixed (byte* pDestination = destination)
+                {
+                    for (int y = 0; y < height; y++)
+                    {
+                        uint* src = (uint*)((byte*)data.Scan0 + (long)y * data.Stride);
+                        uint* dst = (uint*)(pDestination + (long)y * width * 4);
+                        for (int x = 0; x < width; x++)
+                        {
+                            // GDI+ stores pixels as B,G,R,A bytes; SFML wants R,G,B,A
+                            uint p = src[x];
+                            dst[x] = (p & 0xFF00FF00u) | ((p >> 16) & 0xFFu) | ((p & 0xFFu) << 16);
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                frame.UnlockBits(data);
+            }
         }
     }
 }

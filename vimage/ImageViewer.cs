@@ -1696,16 +1696,14 @@ namespace vimage
                 return false;
             }
 
-            if (ImageViewerUtils.IsAnimatedImage(fileName))
-                Image = Graphics.GetAnimatedImage(fileName);
-            else
-                Image = Graphics.GetImage(fileName);
+            var loaded = Graphics.LoadImage(fileName);
+            Image = loaded?.Image;
 
             if (Image is null)
                 return false;
 
             ResetSize();
-            DefaultRotation = ImageViewerUtils.GetDefaultRotationFromEXIF(fileName);
+            DefaultRotation = loaded!.Value.DefaultRotation;
 
             return true;
         }
