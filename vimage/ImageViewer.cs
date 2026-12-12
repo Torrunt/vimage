@@ -1989,20 +1989,16 @@ namespace vimage
 
             PreloadingImage = true;
             PreloadNextImageStart = false;
+            int count = FolderContents.Count;
             int pos = FolderPosition;
 
-            bool success;
-            do
+            // Try each image once at most (stops before getting back to the current image)
+            for (int i = 1; i < count; i++)
             {
-                if (PreloadingNextImage == 1)
-                    pos = pos == FolderContents.Count - 1 ? 0 : pos + 1;
-                else if (PreloadingNextImage == -1)
-                    pos = pos == 0 ? FolderContents.Count - 1 : pos - 1;
-                else
-                    return;
-
-                success = Graphics.PreloadImage(FolderContents[pos]);
-            } while (!success);
+                pos = PreloadingNextImage == 1 ? (pos + 1) % count : (pos - 1 + count) % count;
+                if (Graphics.PreloadImage(FolderContents[pos]))
+                    break;
+            }
 
             PreloadingNextImage = 0;
             PreloadingImage = false;
@@ -2017,13 +2013,12 @@ namespace vimage
             if (!Config.LoopImageNavigation && FolderPosition == FolderContents.Count - 1)
                 return;
 
-            bool success;
-            do
-            {
-                FolderPosition =
-                    FolderPosition >= FolderContents.Count - 1 ? 0 : FolderPosition + 1;
-                success = ChangeImage(FolderContents[FolderPosition]);
-            } while (!success);
+            // Images after this one, then the ones before it (if looping)
+            var files = FolderContents.Skip(FolderPosition + 1);
+            if (Config.LoopImageNavigation)
+                files = files.Concat(FolderContents.Take(FolderPosition));
+            if (!ChangeToFirstLoadableImage([.. files]))
+                return;
 
             Update();
 
@@ -2044,13 +2039,12 @@ namespace vimage
             if (!Config.LoopImageNavigation && FolderPosition == 0)
                 return;
 
-            bool success;
-            do
-            {
-                FolderPosition =
-                    FolderPosition <= 0 ? FolderContents.Count - 1 : FolderPosition - 1;
-                success = ChangeImage(FolderContents[FolderPosition]);
-            } while (!success);
+            // Images before this one, then the ones after it (if looping)
+            var files = FolderContents.Take(Math.Max(FolderPosition, 0)).Reverse();
+            if (Config.LoopImageNavigation || FolderPosition < 0)
+                files = files.Concat(FolderContents.Skip(FolderPosition + 1).Reverse());
+            if (!ChangeToFirstLoadableImage([.. files]))
+                return;
 
             Update();
 
@@ -2068,12 +2062,43 @@ namespace vimage
             if (FolderContents.Count <= 1)
                 return;
 
-            bool success;
-            do
+            // The other images in a random order
+            string[] files = [.. FolderContents.Where((_, i) => i != FolderPosition)];
+            rnd.Shuffle(files);
+            _ = ChangeToFirstLoadableImage(files);
+        }
+
+        /// <summary>
+        /// Changes to the first image in the list that can be loaded.
+        /// If none of them can be it goes back to the current image (closes vimage if that can't be loaded either).
+        /// Returns false if it didn't change images.
+        /// </summary>
+        private bool ChangeToFirstLoadableImage(IReadOnlyList<string> files)
+        {
+            if (files.Count == 0)
+                return false;
+
+            var currentFile = File;
+            foreach (var file in files)
             {
-                FolderPosition = rnd.Next(0, FolderContents.Count);
-                success = ChangeImage(FolderContents[FolderPosition]);
-            } while (!success);
+                if (ChangeImage(file))
+                {
+                    FolderPosition = FolderContents.IndexOf(file);
+                    return true;
+                }
+            }
+
+            // None of them loaded - go back to the current image
+            // (ChangeImage disposes the current image before trying to load the new one)
+            if (!ChangeImage(currentFile))
+            {
+                // Can't load that either (ie: it was deleted)
+                Window.Close();
+                return false;
+            }
+            FolderPosition = FolderContents.IndexOf(currentFile);
+            Update();
+            return false;
         }
 
         public void ChangeSortBy(SortBy by)

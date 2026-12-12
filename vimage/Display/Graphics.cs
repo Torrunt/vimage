@@ -223,10 +223,23 @@ namespace vimage.Display
                     return true;
             }
 
-            var info = Utils.ImageViewerUtils.GetMagickImageInfo(fileName);
-            if (Utils.ImageViewerUtils.IsAnimatedImage(fileName, info))
-                return GetAnimatedImageData(fileName, info) is not null;
-            return GetTexture(fileName, info: info) is not null;
+            try
+            {
+                var info = Utils.ImageViewerUtils.GetMagickImageInfo(fileName);
+                if (
+                    Utils.ImageViewerUtils.IsAnimatedImage(fileName, info)
+                    && GetAnimatedImageData(fileName, info) is not null
+                )
+                    return true;
+
+                // Not animated (or couldn't be loaded as an animation) - load as a normal image
+                return GetTexture(fileName, info: info) is not null;
+            }
+            catch (Exception)
+            {
+                // Skip errors when preloading (corrupt/unsupported images)
+                return false;
+            }
         }
 
         public static MagickImage? GetMagickImage(
@@ -470,7 +483,10 @@ namespace vimage.Display
         {
             var settings = new MagickReadSettings { };
 
-            if (Info is not null && (Info.Format == MagickFormat.APng || Info.Format == MagickFormat.Png))
+            if (
+                Info is not null
+                && (Info.Format == MagickFormat.APng || Info.Format == MagickFormat.Png)
+            )
                 settings.Format = MagickFormat.APng;
 
             // Load first frame (so it can be shown as soon as possible)
@@ -545,7 +561,8 @@ namespace vimage.Display
         private static int GetFrameDelay(IMagickImage<byte> frame)
         {
             // Delay is in ticks, which depend on the format (ie: 100 per second for GIF, 1000 for APNG and WebP)
-            var ticksPerSecond = frame.AnimationTicksPerSecond > 0 ? frame.AnimationTicksPerSecond : 100;
+            var ticksPerSecond =
+                frame.AnimationTicksPerSecond > 0 ? frame.AnimationTicksPerSecond : 100;
             var delay = (int)Math.Round(frame.AnimationDelay * 1000.0 / ticksPerSecond);
             return delay > 0 ? delay : AnimatedImage.DEFAULT_FRAME_DELAY;
         }
