@@ -50,7 +50,9 @@ namespace vimage.Display
             if (Utils.ImageViewerUtils.IsAnimatedImage(fileName, info))
             {
                 var data = GetAnimatedImageData(fileName, info);
-                return data is null ? null : new LoadedImage(new AnimatedImage(data), data.DefaultRotation);
+                if (data is not null)
+                    return new LoadedImage(new AnimatedImage(data), data.DefaultRotation);
+                // Couldn't load it as an animation? - try loading it as a normal image instead
             }
 
             TextureType? texture = null;
@@ -471,64 +473,59 @@ namespace vimage.Display
             if (Info is not null && (Info.Format == MagickFormat.APng || Info.Format == MagickFormat.Png))
                 settings.Format = MagickFormat.APng;
 
-            using var collection = new MagickImageCollection();
-            collection.Ping(FileName, settings);
-
-            Data.FrameCount = collection.Count;
-            Data.Frames = new Texture[Data.FrameCount];
-            Data.FrameDelays = new int[Data.FrameCount];
-
             // Load first frame (so it can be shown as soon as possible)
-            ReadAndLoadFrame(0, settings.Format);
+            var firstFrame = ReadFrame(0, settings.Format, out var firstFrameDelay);
+            Data.FrameDelays = [firstFrameDelay];
+            Data.Frames = [firstFrame];
+            Data.FrameCount = 1;
+            Data.FirstFrameLoaded.Set();
 
             // Process the rest
-            collection.Read(FileName, settings);
+            using var collection = new MagickImageCollection(FileName, settings);
             collection.Coalesce(); // TODO: Find alternative that doesn't use as much resources
-            for (int i = 0; i < Data.FrameCount; i++)
+
+            var frames = new Texture[collection.Count];
+            var frameDelays = new int[collection.Count];
+            for (int i = 0; i < collection.Count; i++)
             {
                 if (Data.CancelLoading)
+                {
+                    DisposeFrames(frames, firstFrame);
                     return;
+                }
+
                 using var frame = collection[i];
-                LoadFrame(frame, i);
+                frameDelays[i] = GetFrameDelay(frame);
+                using var pixels = frame.GetPixelsUnsafe();
+                var bytes = pixels.ToByteArray(PixelMapping.RGBA)!;
+
+                // Update the first frame that's already being shown instead of making a new texture
+                if (i == 0 && firstFrame.Size == new Vector2u(frame.Width, frame.Height))
+                {
+                    firstFrame.Update(bytes);
+                    if (Data.Mipmap)
+                        firstFrame.GenerateMipmap();
+                    frames[0] = firstFrame;
+                    continue;
+                }
+
+                frames[i] = CreateTexture(frame.Width, frame.Height, bytes);
             }
 
-            Data.FullyLoaded = true;
-        }
-
-        public void LoadFrame(IMagickImage<byte> frame, int index)
-        {
-            // Delay is in ticks, which depend on the format (ie: 100 per second for GIF, 1000 for APNG and WebP)
-            var ticksPerSecond = frame.AnimationTicksPerSecond > 0 ? frame.AnimationTicksPerSecond : 100;
-            var delay = (int)Math.Round(frame.AnimationDelay * 1000.0 / ticksPerSecond);
-            Data.FrameDelays[index] = delay > 0 ? delay : AnimatedImage.DEFAULT_FRAME_DELAY;
-
-            using var pixels = frame.GetPixelsUnsafe();
-            var bytes = pixels.ToByteArray(PixelMapping.RGBA);
-
-            // Frame was already loaded? - update it instead of making a new texture
-            // (this can happen if the first frame was loaded before the rest of the frames were processed)
-            var existing = Data.Frames[index];
-            if (existing is not null && existing.Size == new Vector2u(frame.Width, frame.Height))
+            if (Data.CancelLoading)
             {
-                existing.Update(bytes);
-                if (Data.Mipmap)
-                    existing.GenerateMipmap();
+                DisposeFrames(frames, firstFrame);
                 return;
             }
 
-            var texture = new Texture((frame.Width, frame.Height));
-            texture.Update(bytes);
-
-            Data.Frames[index] = texture;
-            texture.Smooth = Data.Smooth;
-            if (Data.Mipmap)
-                texture.GenerateMipmap();
-
-            if (index == 0)
-                Data.FirstFrameLoaded.Set();
+            // Switch over to all the frames (delays first so every frame always has a delay)
+            Data.FrameDelays = frameDelays;
+            Data.Frames = frames;
+            Data.FrameCount = frames.Length;
+            Data.FullyLoaded = true;
         }
 
-        public void ReadAndLoadFrame(int index, MagickFormat? format = null)
+        private Texture ReadFrame(int index, MagickFormat? format, out int delay)
         {
             var settings = new MagickReadSettings
             {
@@ -540,7 +537,37 @@ namespace vimage.Display
                 settings.Format = format.Value;
 
             using var frame = new MagickImage(FileName, settings);
-            LoadFrame(frame, index);
+            delay = GetFrameDelay(frame);
+            using var pixels = frame.GetPixelsUnsafe();
+            return CreateTexture(frame.Width, frame.Height, pixels.ToByteArray(PixelMapping.RGBA)!);
+        }
+
+        private static int GetFrameDelay(IMagickImage<byte> frame)
+        {
+            // Delay is in ticks, which depend on the format (ie: 100 per second for GIF, 1000 for APNG and WebP)
+            var ticksPerSecond = frame.AnimationTicksPerSecond > 0 ? frame.AnimationTicksPerSecond : 100;
+            var delay = (int)Math.Round(frame.AnimationDelay * 1000.0 / ticksPerSecond);
+            return delay > 0 ? delay : AnimatedImage.DEFAULT_FRAME_DELAY;
+        }
+
+        private Texture CreateTexture(uint width, uint height, byte[] bytes)
+        {
+            var texture = new Texture((width, height));
+            texture.Update(bytes);
+            texture.Smooth = Data.Smooth;
+            if (Data.Mipmap)
+                texture.GenerateMipmap();
+            return texture;
+        }
+
+        /// <summary>Disposes frames that were loaded but never got shown (the first frame gets disposed with the AnimatedImageData).</summary>
+        private static void DisposeFrames(Texture?[] frames, Texture firstFrame)
+        {
+            foreach (var texture in frames)
+            {
+                if (texture is not null && !ReferenceEquals(texture, firstFrame))
+                    texture.Dispose();
+            }
         }
     }
 

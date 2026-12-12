@@ -207,6 +207,9 @@ namespace vimage.Utils
                 return IsAnimatedPng(path);
             }
 
+            if (info.Format == ImageMagick.MagickFormat.Avif)
+                return IsAnimatedAvif(path);
+
             var validFormat = info.Format switch
             {
                 ImageMagick.MagickFormat.Gif
@@ -266,6 +269,31 @@ namespace vimage.Utils
                 br.BaseStream.Seek(length + 4, System.IO.SeekOrigin.Current);
             }
 
+            return false;
+        }
+
+        /// <summary>Checks if the given file is an animated AVIF image.</summary>
+        static bool IsAnimatedAvif(string path)
+        {
+            // ftyp box: [size][ftyp][major brand][minor version][compatible brands...]
+            var header = new byte[256];
+            int read;
+            using (var fs = System.IO.File.OpenRead(path))
+                read = fs.ReadAtLeast(header, header.Length, false);
+
+            if (read < 16 || System.Text.Encoding.ASCII.GetString(header, 4, 4) != "ftyp")
+                return false;
+
+            int size = (header[0] << 24) | (header[1] << 16) | (header[2] << 8) | header[3];
+            int end = Math.Min(size, read);
+
+            if (System.Text.Encoding.ASCII.GetString(header, 8, 4) == "avis")
+                return true;
+            for (int i = 16; i + 4 <= end; i += 4)
+            {
+                if (System.Text.Encoding.ASCII.GetString(header, i, 4) == "avis")
+                    return true;
+            }
             return false;
         }
 
