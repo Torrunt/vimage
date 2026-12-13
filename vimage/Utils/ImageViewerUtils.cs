@@ -254,12 +254,30 @@ namespace vimage.Utils
             if (read < 16 || System.Text.Encoding.ASCII.GetString(header, 4, 4) != "ftyp")
                 return false;
 
-            int size = (header[0] << 24) | (header[1] << 16) | (header[2] << 8) | header[3];
-            int end = Math.Min(size, read);
+            uint size = (uint)(
+                (header[0] << 24) | (header[1] << 16) | (header[2] << 8) | header[3]
+            );
+            int majorBrandOffset = 8;
+            int end;
+            if (size == 1)
+            {
+                // 64-bit largesize follows the box type
+                if (read < 24)
+                    return false;
+                ulong largeSize = 0;
+                for (int i = 8; i < 16; i++)
+                    largeSize = (largeSize << 8) | header[i];
+                majorBrandOffset = 16;
+                end = largeSize < (ulong)read ? (int)largeSize : read;
+            }
+            else if (size < 16)
+                end = read; // 0 = box extends to end of file
+            else
+                end = size < (uint)read ? (int)size : read;
 
-            if (System.Text.Encoding.ASCII.GetString(header, 8, 4) == "avis")
+            if (System.Text.Encoding.ASCII.GetString(header, majorBrandOffset, 4) == "avis")
                 return true;
-            for (int i = 16; i + 4 <= end; i += 4)
+            for (int i = majorBrandOffset + 8; i + 4 <= end; i += 4)
             {
                 if (System.Text.Encoding.ASCII.GetString(header, i, 4) == "avis")
                     return true;
