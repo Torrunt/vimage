@@ -469,32 +469,25 @@ namespace vimage.Display
         /// <param name="file">The currently viewed image filepath.</param>
         public static void ClearMemory(object? image, string file = "")
         {
-            // Remove all AnimatedImages (except the one that's currently being viewed)
+            bool isAnimated = image is AnimatedImage;
+
+            // Remove all AnimatedImages (except the current image)
             lock (AnimatedImageDatas)
             {
-                int s = image is AnimatedImage ? 1 : 0;
-                while (AnimatedImageDatas.Count > s)
-                    RemoveAnimatedImage();
+                for (int i = AnimatedImageDatas.Count - 1; i >= 0; i--)
+                {
+                    if (!isAnimated || AnimatedImageDatas.GetAt(i).Key != file)
+                        RemoveAnimatedImage(i);
+                }
             }
 
+            // Remove all Textures (except the one being used by the current image)
             lock (Textures)
             {
-                if (image is AnimatedImage)
+                for (int i = Textures.Count - 1; i >= 0; i--)
                 {
-                    // Remove all Textures
-                    while (Textures.Count > 0)
-                        RemoveTexture();
-                }
-                else
-                {
-                    // Remove all Textures (except ones being used by current image)
-                    int a = 0;
-                    while (Textures.Count > 1)
-                    {
-                        if (Textures.GetAt(0).Key == file)
-                            a++;
-                        RemoveTexture(a);
-                    }
+                    if (isAnimated || Textures.GetAt(i).Key != file)
+                        RemoveTexture(i);
                 }
             }
 
@@ -763,11 +756,17 @@ namespace vimage.Display
                 CopyFrameToRgba(image, pixels);
                 var texture = new Texture(size);
                 texture.Update(pixels);
-
-                Data.Frames[i] = texture;
                 texture.Smooth = Data.Smooth;
                 if (Data.Mipmap)
                     texture.GenerateMipmap();
+
+                if (Data.CancelLoading)
+                {
+                    // Removed from memory while loading this frame - don't add it to the disposed frames
+                    texture.Dispose();
+                    return;
+                }
+                Data.Frames[i] = texture;
 
                 if (i == 0)
                     Data.FirstFrameLoaded.Set();
