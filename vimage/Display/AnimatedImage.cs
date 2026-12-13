@@ -10,7 +10,10 @@ namespace vimage.Display
         public int[] FrameDelays = [];
         public int FrameCount = 0;
         public bool FullyLoaded = false;
-        public bool CancelLoading = false;
+        public volatile bool CancelLoading = false;
+
+        /// <summary>Stops the loader from using or adding frames while they're being disposed.</summary>
+        public readonly Lock LoadLock = new();
 
         public readonly ManualResetEventSlim FirstFrameLoaded = new(false);
 

@@ -530,9 +530,12 @@ namespace vimage.Display
             var (_, data) = AnimatedImageDatas.GetAt(index);
             if (data != null)
             {
-                data.CancelLoading = true;
-                for (int i = 0; i < data.Frames.Length; i++)
-                    data.Frames[i]?.Dispose();
+                lock (data.LoadLock)
+                {
+                    data.CancelLoading = true;
+                    for (int i = 0; i < data.Frames.Length; i++)
+                        data.Frames[i]?.Dispose();
+                }
             }
             AnimatedImageDatas.RemoveAt(index);
         }
@@ -617,19 +620,30 @@ namespace vimage.Display
                 using var pixels = frame.GetPixelsUnsafe();
 
                 // Update the first frame that's already being shown instead of making a new texture
-                if (i == 0 && firstFrame.Size == new Vector2u(frame.Width, frame.Height))
+                if (i == 0)
                 {
-                    Graphics.UpdateTexture(
-                        firstFrame,
-                        frame,
-                        pixels,
-                        0,
-                        0,
-                        frame.Width,
-                        frame.Height
-                    );
-                    if (Data.Mipmap)
-                        firstFrame.GenerateMipmap();
+                    lock (Data.LoadLock)
+                    {
+                        if (Data.CancelLoading)
+                            return;
+
+                        if (firstFrame.Size.X != frame.Width || firstFrame.Size.Y != frame.Height)
+                        {
+                            // Resize first frame place if needed (coalescing can change the size of frames)
+                            firstFrame.Resize(new Vector2u(frame.Width, frame.Height));
+                        }
+                        Graphics.UpdateTexture(
+                            firstFrame,
+                            frame,
+                            pixels,
+                            0,
+                            0,
+                            frame.Width,
+                            frame.Height
+                        );
+                        if (Data.Mipmap)
+                            firstFrame.GenerateMipmap();
+                    }
                     frames[0] = firstFrame;
                     continue;
                 }
@@ -637,17 +651,20 @@ namespace vimage.Display
                 frames[i] = CreateTexture(frame, pixels);
             }
 
-            if (Data.CancelLoading)
+            lock (Data.LoadLock)
             {
-                DisposeFrames(frames, firstFrame);
-                return;
-            }
+                if (Data.CancelLoading)
+                {
+                    DisposeFrames(frames, firstFrame);
+                    return;
+                }
 
-            // Switch over to all the frames (delays first so every frame always has a delay)
-            Data.FrameDelays = frameDelays;
-            Data.Frames = frames;
-            Data.FrameCount = frames.Length;
-            Data.FullyLoaded = true;
+                // Switch over to all the frames (delays first so every frame always has a delay)
+                Data.FrameDelays = frameDelays;
+                Data.Frames = frames;
+                Data.FrameCount = frames.Length;
+                Data.FullyLoaded = true;
+            }
         }
 
         private Texture ReadFrame(int index, MagickFormat? format, out int delay)
@@ -760,13 +777,16 @@ namespace vimage.Display
                 if (Data.Mipmap)
                     texture.GenerateMipmap();
 
-                if (Data.CancelLoading)
+                lock (Data.LoadLock)
                 {
-                    // Removed from memory while loading this frame - don't add it to the disposed frames
-                    texture.Dispose();
-                    return;
+                    if (Data.CancelLoading)
+                    {
+                        // Removed from memory while loading this frame - don't add it to the disposed frames
+                        texture.Dispose();
+                        return;
+                    }
+                    Data.Frames[i] = texture;
                 }
-                Data.Frames[i] = texture;
 
                 if (i == 0)
                     Data.FirstFrameLoaded.Set();
