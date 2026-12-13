@@ -121,7 +121,7 @@ namespace vimage
                         continue;
 
                     var itemName = item.Name;
-                    if (itemName.StartsWith("[filename"))
+                    if (itemName.StartsWith("[filename", StringComparison.Ordinal))
                         FileNameItem = list.Count;
                     if (itemName.Contains("[version]"))
                         itemName = itemName.Replace("[version]", ImageViewer.VERSION_NO);
@@ -245,7 +245,7 @@ namespace vimage
                 else if (item.Contains("[filename"))
                 {
                     // File Name (trimmed)
-                    int a = item.IndexOf("[filename.") + 10;
+                    int a = item.IndexOf("[filename.", StringComparison.Ordinal) + 10;
                     int b = item.IndexOf(']');
                     if (int.TryParse(item[a..b], out int nameLength))
                     {
