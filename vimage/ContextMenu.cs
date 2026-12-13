@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using SFML.System;
 using vimage.Common;
@@ -14,7 +15,7 @@ namespace vimage
         AnimatedImage,
     }
 
-    internal sealed class ContextMenu : ContextMenuStrip
+    internal sealed partial class ContextMenu : ContextMenuStrip
     {
         private readonly ImageViewer ImageViewer;
         private ContextMenuType Type = ContextMenuType.Default;
@@ -26,6 +27,21 @@ namespace vimage
         public string FileNameCurrent = ".";
 
         private ToolTip? ToolTip;
+        private ToolStripItem? ToolTipItem;
+
+        private readonly Win11MenuRenderer? MenuRenderer;
+
+        [LibraryImport("dwmapi.dll")]
+        private static partial int DwmSetWindowAttribute(
+            IntPtr hwnd,
+            int attr,
+            ref int value,
+            int size
+        );
+
+        private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
+        private const int DWMWA_BORDER_COLOR = 34;
+        private const int DWMWCP_ROUNDSMALL = 3;
 
         public ContextMenu(ImageViewer ImageViewer)
             : base()
@@ -33,10 +49,29 @@ namespace vimage
             this.ImageViewer = ImageViewer;
 
             SetupToolTip();
+
+            // Keep the system rendering in high contrast mode
+            if (!SystemInformation.HighContrast)
+            {
+                MenuRenderer = new Win11MenuRenderer(IsSystemDarkMode());
+                Renderer = MenuRenderer;
+                StyleDropDown(this);
+                ApplyTheme();
+            }
         }
 
         public void Open(Vector2i position)
         {
+            if (MenuRenderer is not null)
+            {
+                bool dark = IsSystemDarkMode();
+                if (dark != MenuRenderer.Dark)
+                {
+                    MenuRenderer.Dark = dark;
+                    ApplyTheme();
+                }
+            }
+
             RefreshItems();
             Show(position.X, position.Y);
             Capture = true;
@@ -222,7 +257,112 @@ namespace vimage
 
             GetItemByFunc(Action.VisitWebsite)?.BackColor = System.Drawing.Color.CornflowerBlue;
 
+            if (MenuRenderer is not null)
+            {
+                StyleItems(Items);
+                ApplyTheme();
+            }
+
             RefreshItems();
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            if (MenuRenderer is not null)
+                ApplyWindowStyle(Handle, MenuRenderer.Dark);
+        }
+
+        /// <summary>Applies Windows 11 sizing to items and their submenus.</summary>
+        private void StyleItems(ToolStripItemCollection items)
+        {
+            int padding = LogicalToDeviceUnits(4);
+            foreach (ToolStripItem item in items)
+            {
+                if (item is ToolStripSeparator)
+                    continue;
+                item.Padding = new Padding(item.Padding.Left, padding, item.Padding.Right, padding);
+
+                if (item is ToolStripMenuItem menuItem && menuItem.HasDropDownItems)
+                {
+                    if (menuItem.DropDown is ToolStripDropDownMenu dropDown)
+                    {
+                        dropDown.Renderer = MenuRenderer;
+                        StyleDropDown(dropDown);
+                    }
+                    StyleItems(menuItem.DropDownItems);
+                }
+            }
+        }
+
+        private void StyleDropDown(ToolStripDropDownMenu dropDown)
+        {
+            int padding = LogicalToDeviceUnits(4);
+            dropDown.Padding = new Padding(dropDown.Padding.Left, padding, dropDown.Padding.Right, padding);
+            if (dropDown != this)
+                dropDown.HandleCreated += DropDownHandleCreated;
+        }
+
+        private void DropDownHandleCreated(object? sender, EventArgs e)
+        {
+            if (sender is Control control && MenuRenderer is not null)
+                ApplyWindowStyle(control.Handle, MenuRenderer.Dark);
+        }
+
+        /// <summary>Applies the current light/dark colours to the menu, submenus and tooltip.</summary>
+        private void ApplyTheme()
+        {
+            if (MenuRenderer is null)
+                return;
+
+            BackColor = MenuRenderer.Back;
+            ForeColor = MenuRenderer.Fore;
+            ApplyThemeToDropDowns(Items);
+            if (IsHandleCreated)
+                ApplyWindowStyle(Handle, MenuRenderer.Dark);
+
+            ToolTip?.BackColor = MenuRenderer.Hover;
+            ToolTip?.ForeColor = MenuRenderer.Fore;
+        }
+
+        private void ApplyThemeToDropDowns(ToolStripItemCollection items)
+        {
+            if (MenuRenderer is null)
+                return;
+            foreach (ToolStripItem item in items)
+            {
+                if (item is not ToolStripMenuItem menuItem || !menuItem.HasDropDownItems)
+                    continue;
+                menuItem.DropDown.BackColor = MenuRenderer.Back;
+                menuItem.DropDown.ForeColor = MenuRenderer.Fore;
+                if (menuItem.DropDown.IsHandleCreated)
+                    ApplyWindowStyle(menuItem.DropDown.Handle, MenuRenderer.Dark);
+                ApplyThemeToDropDowns(menuItem.DropDownItems);
+            }
+        }
+
+        /// <summary>Rounds the popup's corners and sets its border colour (Windows 11 only, ignored elsewhere).</summary>
+        private static void ApplyWindowStyle(IntPtr hwnd, bool dark)
+        {
+            int corner = DWMWCP_ROUNDSMALL;
+            _ = DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref corner, sizeof(int));
+            int border = dark ? 0x00404040 : 0x00E5E5E5; // 0x00BBGGRR
+            _ = DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, ref border, sizeof(int));
+        }
+
+        private static bool IsSystemDarkMode()
+        {
+            try
+            {
+                using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
+                    @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
+                );
+                return key?.GetValue("AppsUseLightTheme") is int value && value == 0;
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         public void RefreshItems()
@@ -381,6 +521,14 @@ namespace vimage
                 ToolTip.BackColor = System.Drawing.Color.FromArgb(196, 225, 255);
             ToolTip.OwnerDraw = true;
             ToolTip.Draw += new DrawToolTipEventHandler(ToolTipDraw);
+            ToolTip.Popup += ToolTipPopup;
+        }
+
+        private void ToolTipPopup(object? sender, PopupEventArgs e)
+        {
+            // Match the height of the item it covers (Draw trims 1px off the bottom)
+            if (ToolTipItem is not null)
+                e.ToolTipSize = new System.Drawing.Size(e.ToolTipSize.Width, ToolTipItem.Height - 1);
         }
 
         private void ToolTipDraw(object? sender, DrawToolTipEventArgs e)
@@ -407,6 +555,7 @@ namespace vimage
         {
             if (sender is not ToolStripMenuItem item || item.Owner is null)
                 return;
+            ToolTipItem = item;
             ToolTip?.Show(
                 item.ToolTipText,
                 item.Owner,
@@ -420,6 +569,7 @@ namespace vimage
             if (sender is not ToolStripMenuItem item || item.Owner is null)
                 return;
             ToolTip?.Hide(item.Owner);
+            ToolTipItem = null;
         }
     }
 }
