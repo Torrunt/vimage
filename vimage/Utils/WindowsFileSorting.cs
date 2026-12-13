@@ -109,36 +109,27 @@ namespace vimage.Utils
             if (sort is null)
             {
                 // Default sorting if folder was closed
-                return (
-                    sortBy == SortBy.Folder ? SortBy.Name : sortBy,
-                    sortDir == SortDirection.Folder ? SortDirection.Ascending : sortDir,
-                    null
-                );
+                return (SortBy.Name, SortDirection.Ascending, null);
             }
 
             // Direction
             if (sort[0] == '-')
             {
                 sort = sort[1..];
-
-                if (sortDir == SortDirection.Folder)
-                    sortDir = SortDirection.Descending;
+                sortDir = SortDirection.Descending;
             }
-            else if (sortDir == SortDirection.Folder)
+            else
                 sortDir = SortDirection.Ascending;
 
             // By
-            if (sortBy == SortBy.Folder)
+            sortBy = sort switch
             {
-                sortBy = sort switch
-                {
-                    "System.ItemDate" => SortBy.Date,
-                    "System.DateModified" => SortBy.DateModified,
-                    "System.DateCreated" => SortBy.DateCreated,
-                    "System.Size" => SortBy.Size,
-                    _ => SortBy.Name,
-                };
-            }
+                "System.ItemDate" => SortBy.Date,
+                "System.DateModified" => SortBy.DateModified,
+                "System.DateCreated" => SortBy.DateCreated,
+                "System.Size" => SortBy.Size,
+                _ => SortBy.Name,
+            };
 
             return (sortBy, sortDir, order);
         }

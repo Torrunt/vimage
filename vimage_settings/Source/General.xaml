@@ -128,7 +128,7 @@
         <DockPanel ToolTip="Default sorting when stepping through images in a folder.&#x0a;(FOLDER = Sort the same way Windows is sorting the folder)">
             <Label Content="Default Sorting" />
             <DockPanel HorizontalAlignment="Right">
-                <ComboBox SelectedIndex="{Binding DefaultSortBy, Converter={StaticResource EnumConverter}}" Width="100">
+                <ComboBox x:Name="SortByComboBox" SelectedIndex="{Binding DefaultSortBy, Converter={StaticResource EnumConverter}}" SelectionChanged="SortByComboBox_SelectionChanged" Width="100">
                     <System:String>FOLDER</System:String>
                     <System:String>Name</System:String>
                     <System:String>Date</System:String>
@@ -136,10 +136,11 @@
                     <System:String>Date Created</System:String>
                     <System:String>Size</System:String>
                 </ComboBox>
-                <ComboBox SelectedIndex="{Binding DefaultSortDir, Converter={StaticResource EnumConverter}}" Margin="0,0,10,0" Width="100">
-                    <System:String>FOLDER</System:String>
-                    <System:String>Ascending</System:String>
-                    <System:String>Descending</System:String>
+                <ComboBox x:Name="SortDirComboBox" SelectedIndex="{Binding DefaultSortDir, Converter={StaticResource EnumConverter}}" Margin="0,0,10,0" Width="100">
+                    <!-- Only shown (and forced) when Sort By is FOLDER -->
+                    <ComboBoxItem x:Name="SortDirFolderItem" Content="FOLDER" Visibility="Collapsed" />
+                    <ComboBoxItem Content="Ascending" />
+                    <ComboBoxItem Content="Descending" />
                 </ComboBox>
             </DockPanel>
         </DockPanel>
