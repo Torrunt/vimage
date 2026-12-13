@@ -269,8 +269,17 @@ namespace vimage
 
             while (Window.IsOpen)
             {
-                // Add in some idle time to not thrash the CPU
-                Thread.Sleep(1);
+                if (NeedsTick())
+                {
+                    // Add in some idle time to not thrash the CPU
+                    Thread.Sleep(1);
+                }
+                else
+                {
+                    // Nothing to update - wait for input
+                    MessageWait.Wait(IdleWaitTimeout);
+                    clock.Restart();
+                }
 
                 if (CloseNextTick)
                 {
@@ -384,6 +393,19 @@ namespace vimage
                     PreloadNextImage();
             }
         }
+
+        private const uint IdleWaitTimeout = 1000;
+
+        /// <summary>Whether the main loop needs to update this frame.</summary>
+        private bool NeedsTick() =>
+            CloseNextTick
+            || ReloadConfigNextTick
+            || Updated
+            || Dragging
+            || Cropping
+            || ForceAlwaysOnTopNextTick
+            || PreloadNextImageStart
+            || Image is AnimatedImage { Playing: true };
 
         private void Redraw()
         {
@@ -2459,6 +2481,7 @@ namespace vimage
             // Wait a bit for the config file to be unlocked
             Thread.Sleep(500);
             ReloadConfigNextTick = true;
+            MessageWait.Wake();
         }
 
         public void DoCustomAction(string actionKey)
