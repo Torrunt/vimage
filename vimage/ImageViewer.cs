@@ -96,6 +96,9 @@ namespace vimage
         /// <summary>Files in the same order as the folder's Explorer window (null if not being used).</summary>
         private List<string>? ExplorerFolderOrder = null;
 
+        private readonly Lock SortingLock = new();
+        private bool SortChangedByUser = false;
+
         /// <summary>Bitmap of image loaded in via Clipboard (used to copy it back into clipboard).</summary>
         private System.Drawing.Bitmap? ClipboardBitmap;
 
@@ -238,9 +241,15 @@ namespace vimage
                     Config.DefaultSortDir,
                     file
                 );
-                SortImagesBy = sortBy;
-                SortImagesByDir = sortDir;
-                ExplorerFolderOrder = folderOrder;
+                lock (SortingLock)
+                {
+                    // User already changed the sort, don't overwrite it
+                    if (SortChangedByUser)
+                        return;
+                    SortImagesBy = sortBy;
+                    SortImagesByDir = sortDir;
+                    ExplorerFolderOrder = folderOrder;
+                }
             });
 
             // Create Context Menu
@@ -2129,13 +2138,19 @@ namespace vimage
 
         public void ChangeSortBy(SortBy by)
         {
-            if (by == SortImagesBy)
-                return;
-            SortImagesBy = by;
-            ExplorerFolderOrder = null;
+            lock (SortingLock)
+            {
+                if (by == SortImagesBy)
+                    return;
+                SortChangedByUser = true;
+                SortImagesBy = by;
+                ExplorerFolderOrder = null;
 
-            SortImagesByDir =
-                SortImagesBy == SortBy.Name ? SortDirection.Ascending : SortDirection.Descending;
+                SortImagesByDir =
+                    SortImagesBy == SortBy.Name
+                        ? SortDirection.Ascending
+                        : SortDirection.Descending;
+            }
 
             FolderContents.Clear();
             GetFolderContents();
@@ -2143,10 +2158,14 @@ namespace vimage
 
         public void ChangeSortByDirection(SortDirection dir)
         {
-            if (dir == SortImagesByDir)
-                return;
-            SortImagesByDir = dir;
-            ExplorerFolderOrder = null;
+            lock (SortingLock)
+            {
+                if (dir == SortImagesByDir)
+                    return;
+                SortChangedByUser = true;
+                SortImagesByDir = dir;
+                ExplorerFolderOrder = null;
+            }
 
             FolderContents.Clear();
             GetFolderContents();
