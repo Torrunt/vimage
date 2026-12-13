@@ -186,7 +186,7 @@ namespace vimage.Display
         } = Color.White;
     }
 
-    public class TextureInfo(DisplayObject obj)
+    public sealed class TextureInfo(DisplayObject obj)
     {
         private readonly DisplayObject Obj = obj;
         public Vector2u Size = new();

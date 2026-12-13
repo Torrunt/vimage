@@ -11,7 +11,7 @@ namespace vimage_settings
     /// <summary>
     /// Interaction logic for ContextMenuRow.xaml
     /// </summary>
-    public partial class ContextMenuRow : UserControl
+    public sealed partial class ContextMenuRow : UserControl
     {
         private readonly ContextMenu? ContextMenuEditor;
         private readonly Panel? ParentPanel;

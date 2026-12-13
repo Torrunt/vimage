@@ -5,7 +5,7 @@ namespace vimage_settings
     /// <summary>
     /// Interaction logic for CommandsList.xaml
     /// </summary>
-    public partial class CommandsList : Window
+    public sealed partial class CommandsList : Window
     {
         public CommandsList()
         {

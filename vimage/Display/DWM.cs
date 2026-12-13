@@ -8,7 +8,7 @@ namespace vimage.Display
     /// <summary>
     /// Desktop Window Manager
     /// </summary>
-    internal partial class DWM
+    internal sealed partial class DWM
     {
         // Make Window Background Transparent
         [DllImport("dwmapi.dll")]

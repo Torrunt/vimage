@@ -7,7 +7,7 @@ namespace vimage_settings
     /// <summary>
     /// Interaction logic for CustomActionRow.xaml
     /// </summary>
-    public partial class CustomActionRow : UserControl
+    public sealed partial class CustomActionRow : UserControl
     {
         private readonly StackPanel ParentPanel;
         public int Index;

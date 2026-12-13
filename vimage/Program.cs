@@ -5,7 +5,7 @@ using System;
 
 namespace vimage
 {
-    internal class Program
+    internal sealed class Program
     {
         public const string SENTRY_DSN = "";
 

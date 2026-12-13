@@ -40,7 +40,7 @@ namespace vimage.Common
         Auto,
     }
 
-    public class ContextMenuItem(
+    public sealed class ContextMenuItem(
         string name,
         ActionFunc? func = null,
         List<ContextMenuItem>? children = null
@@ -51,13 +51,13 @@ namespace vimage.Common
         public List<ContextMenuItem>? Children = children;
     }
 
-    public class CustomActionItem(string name, string func)
+    public sealed class CustomActionItem(string name, string func)
     {
         public string Name = name;
         public string Func = func;
     }
 
-    public class Config
+    public sealed class Config
     {
         public bool OpenAtMousePosition { get; set; } = true;
         public bool SmoothingDefault { get; set; } = true;

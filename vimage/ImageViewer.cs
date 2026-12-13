@@ -16,7 +16,7 @@ using Action = vimage.Common.Action;
 
 namespace vimage
 {
-    internal class ImageViewer
+    internal sealed class ImageViewer
     {
         public static string VERSION_NO =
             Assembly
@@ -92,6 +92,12 @@ namespace vimage
         private bool PreloadingImage = false;
         public SortBy SortImagesBy = SortBy.Name;
         public SortDirection SortImagesByDir = SortDirection.Ascending;
+
+        /// <summary>Files in the same order as the folder's Explorer window (null if not being used).</summary>
+        private List<string>? ExplorerFolderOrder = null;
+
+        private readonly Lock SortingLock = new();
+        private bool SortChangedByUser = false;
 
         /// <summary>Bitmap of image loaded in via Clipboard (used to copy it back into clipboard).</summary>
         private System.Drawing.Bitmap? ClipboardBitmap;
@@ -230,13 +236,20 @@ namespace vimage
             // (threaded to avoid potential hang when having to check Windows for current folder sorting)
             Task.Run(() =>
             {
-                var (sortBy, sortDir) = WindowsFileSorting.GetSorting(
+                var (sortBy, sortDir, folderOrder) = WindowsFileSorting.GetSorting(
                     Config.DefaultSortBy,
                     Config.DefaultSortDir,
                     file
                 );
-                SortImagesBy = sortBy;
-                SortImagesByDir = sortDir;
+                lock (SortingLock)
+                {
+                    // User already changed the sort, don't overwrite it
+                    if (SortChangedByUser)
+                        return;
+                    SortImagesBy = sortBy;
+                    SortImagesByDir = sortDir;
+                    ExplorerFolderOrder = folderOrder;
+                }
             });
 
             // Create Context Menu
@@ -265,8 +278,17 @@ namespace vimage
 
             while (Window.IsOpen)
             {
-                // Add in some idle time to not thrash the CPU
-                Thread.Sleep(1);
+                if (NeedsTick())
+                {
+                    // Add in some idle time to not thrash the CPU
+                    Thread.Sleep(1);
+                }
+                else
+                {
+                    // Nothing to update - wait for input
+                    MessageWait.Wait(IdleWaitTimeout);
+                    clock.Restart();
+                }
 
                 if (CloseNextTick)
                 {
@@ -380,6 +402,19 @@ namespace vimage
                     PreloadNextImage();
             }
         }
+
+        private const uint IdleWaitTimeout = 1000;
+
+        /// <summary>Whether the main loop needs to update this frame.</summary>
+        private bool NeedsTick() =>
+            CloseNextTick
+            || ReloadConfigNextTick
+            || Updated
+            || Dragging
+            || Cropping
+            || ForceAlwaysOnTopNextTick
+            || PreloadNextImageStart
+            || Image is AnimatedImage { Playing: true };
 
         private void Redraw()
         {
@@ -1696,16 +1731,14 @@ namespace vimage
                 return false;
             }
 
-            if (ImageViewerUtils.IsAnimatedImage(fileName))
-                Image = Graphics.GetAnimatedImage(fileName);
-            else
-                Image = Graphics.GetImage(fileName);
+            var loaded = Graphics.LoadImage(fileName);
+            Image = loaded?.Image;
 
             if (Image is null)
                 return false;
 
             ResetSize();
-            DefaultRotation = ImageViewerUtils.GetDefaultRotationFromEXIF(fileName);
+            DefaultRotation = loaded!.Value.DefaultRotation;
 
             return true;
         }
@@ -1991,20 +2024,16 @@ namespace vimage
 
             PreloadingImage = true;
             PreloadNextImageStart = false;
+            int count = FolderContents.Count;
             int pos = FolderPosition;
 
-            bool success;
-            do
+            // Try each image once at most (stops before getting back to the current image)
+            for (int i = 1; i < count; i++)
             {
-                if (PreloadingNextImage == 1)
-                    pos = pos == FolderContents.Count - 1 ? 0 : pos + 1;
-                else if (PreloadingNextImage == -1)
-                    pos = pos == 0 ? FolderContents.Count - 1 : pos - 1;
-                else
-                    return;
-
-                success = Graphics.PreloadImage(FolderContents[pos]);
-            } while (!success);
+                pos = PreloadingNextImage == 1 ? (pos + 1) % count : (pos - 1 + count) % count;
+                if (Graphics.PreloadImage(FolderContents[pos]))
+                    break;
+            }
 
             PreloadingNextImage = 0;
             PreloadingImage = false;
@@ -2019,13 +2048,12 @@ namespace vimage
             if (!Config.LoopImageNavigation && FolderPosition == FolderContents.Count - 1)
                 return;
 
-            bool success;
-            do
-            {
-                FolderPosition =
-                    FolderPosition >= FolderContents.Count - 1 ? 0 : FolderPosition + 1;
-                success = ChangeImage(FolderContents[FolderPosition]);
-            } while (!success);
+            // Images after this one, then the ones before it (if looping)
+            var files = FolderContents.Skip(FolderPosition + 1);
+            if (Config.LoopImageNavigation)
+                files = files.Concat(FolderContents.Take(FolderPosition));
+            if (!ChangeToFirstLoadableImage([.. files]))
+                return;
 
             Update();
 
@@ -2046,13 +2074,12 @@ namespace vimage
             if (!Config.LoopImageNavigation && FolderPosition == 0)
                 return;
 
-            bool success;
-            do
-            {
-                FolderPosition =
-                    FolderPosition <= 0 ? FolderContents.Count - 1 : FolderPosition - 1;
-                success = ChangeImage(FolderContents[FolderPosition]);
-            } while (!success);
+            // Images before this one, then the ones after it (if looping)
+            var files = FolderContents.Take(Math.Max(FolderPosition, 0)).Reverse();
+            if (Config.LoopImageNavigation || FolderPosition < 0)
+                files = files.Concat(FolderContents.Skip(FolderPosition + 1).Reverse());
+            if (!ChangeToFirstLoadableImage([.. files]))
+                return;
 
             Update();
 
@@ -2070,22 +2097,60 @@ namespace vimage
             if (FolderContents.Count <= 1)
                 return;
 
-            bool success;
-            do
+            // The other images in a random order
+            string[] files = [.. FolderContents.Where((_, i) => i != FolderPosition)];
+            rnd.Shuffle(files);
+            _ = ChangeToFirstLoadableImage(files);
+        }
+
+        /// <summary>
+        /// Changes to the first image in the list that can be loaded.
+        /// If none of them can be it goes back to the current image (closes vimage if that can't be loaded either).
+        /// Returns false if it didn't change images.
+        /// </summary>
+        private bool ChangeToFirstLoadableImage(IReadOnlyList<string> files)
+        {
+            if (files.Count == 0)
+                return false;
+
+            var currentFile = File;
+            foreach (var file in files)
             {
-                FolderPosition = rnd.Next(0, FolderContents.Count);
-                success = ChangeImage(FolderContents[FolderPosition]);
-            } while (!success);
+                if (ChangeImage(file))
+                {
+                    FolderPosition = FolderContents.IndexOf(file);
+                    return true;
+                }
+            }
+
+            // None of them loaded - go back to the current image
+            // (ChangeImage disposes the current image before trying to load the new one)
+            if (!ChangeImage(currentFile))
+            {
+                // Can't load that either (ie: it was deleted)
+                CloseNextTick = true;
+                return false;
+            }
+            FolderPosition = FolderContents.IndexOf(currentFile);
+            Update();
+            return false;
         }
 
         public void ChangeSortBy(SortBy by)
         {
-            if (by == SortImagesBy)
-                return;
-            SortImagesBy = by;
+            lock (SortingLock)
+            {
+                if (by == SortImagesBy)
+                    return;
+                SortChangedByUser = true;
+                SortImagesBy = by;
+                ExplorerFolderOrder = null;
 
-            SortImagesByDir =
-                SortImagesBy == SortBy.Name ? SortDirection.Ascending : SortDirection.Descending;
+                SortImagesByDir =
+                    SortImagesBy == SortBy.Name
+                        ? SortDirection.Ascending
+                        : SortDirection.Descending;
+            }
 
             FolderContents.Clear();
             GetFolderContents();
@@ -2093,9 +2158,14 @@ namespace vimage
 
         public void ChangeSortByDirection(SortDirection dir)
         {
-            if (dir == SortImagesByDir)
-                return;
-            SortImagesByDir = dir;
+            lock (SortingLock)
+            {
+                if (dir == SortImagesByDir)
+                    return;
+                SortChangedByUser = true;
+                SortImagesByDir = dir;
+                ExplorerFolderOrder = null;
+            }
 
             FolderContents.Clear();
             GetFolderContents();
@@ -2120,15 +2190,22 @@ namespace vimage
             if (directory is null || !Directory.Exists(directory))
                 return;
 
-            var contents = Directory
-                .GetFiles(directory, "*.*", SearchOption.TopDirectoryOnly)
-                .Where(ImageViewerUtils.IsSupportedFileType);
+            if (GetFolderContentsFromExplorerOrder(directory))
+                return;
+
+            (string Path, FileInfo Info)[] contents =
+            [
+                .. new DirectoryInfo(directory)
+                    .EnumerateFiles("*.*", SearchOption.TopDirectoryOnly)
+                    .Select(f => (Path: Path.Join(directory, f.Name), Info: f))
+                    .Where(f => ImageViewerUtils.IsSupportedFileType(f.Path)),
+            ];
 
             switch (SortImagesBy)
             {
                 case SortBy.Name:
                 {
-                    FolderContents = [.. contents];
+                    FolderContents = [.. contents.Select(f => f.Path)];
                     FolderContents.Sort(new WindowsFileSorting.NaturalStringComparer());
                     if (SortImagesByDir == SortDirection.Descending)
                         FolderContents.Reverse();
@@ -2136,43 +2213,91 @@ namespace vimage
                 }
                 case SortBy.Date:
                 {
+                    // Get the same "Date" Windows Explorer uses for images - date taken or the earliest of date created/modified
+                    var datesTaken = WindowsShell.GetDatesTaken(directory);
+                    DateTime date((string Path, FileInfo Info) f)
+                    {
+                        if (datesTaken.TryGetValue(f.Info.Name, out var taken))
+                            return taken;
+                        var created = f.Info.CreationTimeUtc;
+                        var modified = f.Info.LastWriteTimeUtc;
+                        return created < modified ? created : modified;
+                    }
                     FolderContents.AddRange(
-                        SortImagesByDir == SortDirection.Ascending
-                            ? contents.OrderBy(ImageViewerUtils.GetDateValueFromEXIF)
-                            : contents.OrderByDescending(ImageViewerUtils.GetDateValueFromEXIF)
+                        (
+                            SortImagesByDir == SortDirection.Ascending
+                                ? contents.OrderBy(date)
+                                : contents.OrderByDescending(date)
+                        ).Select(f => f.Path)
                     );
                     break;
                 }
                 case SortBy.DateModified:
                 {
                     FolderContents.AddRange(
-                        SortImagesByDir == SortDirection.Ascending
-                            ? contents.OrderBy(d => new FileInfo(d).LastWriteTime)
-                            : contents.OrderByDescending(d => new FileInfo(d).LastWriteTime)
+                        (
+                            SortImagesByDir == SortDirection.Ascending
+                                ? contents.OrderBy(f => f.Info.LastWriteTime)
+                                : contents.OrderByDescending(f => f.Info.LastWriteTime)
+                        ).Select(f => f.Path)
                     );
                     break;
                 }
                 case SortBy.DateCreated:
                 {
                     FolderContents.AddRange(
-                        SortImagesByDir == SortDirection.Ascending
-                            ? contents.OrderBy(d => new FileInfo(d).CreationTime)
-                            : contents.OrderByDescending(d => new FileInfo(d).CreationTime)
+                        (
+                            SortImagesByDir == SortDirection.Ascending
+                                ? contents.OrderBy(f => f.Info.CreationTime)
+                                : contents.OrderByDescending(f => f.Info.CreationTime)
+                        ).Select(f => f.Path)
                     );
                     break;
                 }
                 case SortBy.Size:
                 {
                     FolderContents.AddRange(
-                        SortImagesByDir == SortDirection.Ascending
-                            ? contents.OrderBy(d => new FileInfo(d).Length)
-                            : contents.OrderByDescending(d => new FileInfo(d).Length)
+                        (
+                            SortImagesByDir == SortDirection.Ascending
+                                ? contents.OrderBy(f => f.Info.Length)
+                                : contents.OrderByDescending(f => f.Info.Length)
+                        ).Select(f => f.Path)
                     );
                     break;
                 }
             }
 
             FolderPosition = FolderContents.IndexOf(File);
+        }
+
+        /// <summary>Uses the same order as the folder's Explorer window (if sorting by Folder and it's open).</summary>
+        private bool GetFolderContentsFromExplorerOrder(string directory)
+        {
+            var order = ExplorerFolderOrder;
+            if (order is null)
+                return false;
+
+            List<string> contents =
+            [
+                .. order
+                    .Where(p =>
+                        string.Equals(
+                            Path.GetDirectoryName(p),
+                            directory,
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                    )
+                    .Select(p => Path.Join(directory, Path.GetFileName(p)))
+                    .Where(ImageViewerUtils.IsSupportedFileType),
+            ];
+
+            // Current image isn't in the window (ie: hidden file or the explorer window was closed)
+            if (!contents.Contains(File))
+                return false;
+
+            FolderContents = contents;
+            FolderPosition = FolderContents.IndexOf(File);
+            return true;
         }
 
         public void DeleteFile()
@@ -2187,7 +2312,7 @@ namespace vimage
             {
                 Image?.Dispose();
                 Image = null;
-                Window.Close();
+                CloseNextTick = true;
             }
             else
             {
@@ -2375,6 +2500,7 @@ namespace vimage
             // Wait a bit for the config file to be unlocked
             Thread.Sleep(500);
             ReloadConfigNextTick = true;
+            MessageWait.Wake();
         }
 
         public void DoCustomAction(string actionKey)
@@ -2690,7 +2816,7 @@ namespace vimage
         }
     }
 
-    internal class ViewState(
+    internal sealed class ViewState(
         View view,
         Vector2u size,
         Vector2i position,

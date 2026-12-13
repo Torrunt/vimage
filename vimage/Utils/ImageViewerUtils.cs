@@ -5,7 +5,7 @@ using SFML.System;
 
 namespace vimage.Utils
 {
-    internal class ImageViewerUtils
+    internal sealed class ImageViewerUtils
     {
         /// <summary> Returns the working area IntRect of the monitor the position is located on.</summary>
         public static IntRect GetCurrentWorkingArea(Vector2i pos)
@@ -103,7 +103,12 @@ namespace vimage.Utils
         {
             using var image = new ImageMagick.MagickImage();
             image.Ping(path, GetDefaultMagickReadSettings());
+            return GetDefaultRotation(image);
+        }
 
+        /// <summary>Returns rotation from the EXIF Orientation of an already read/pinged image.</summary>
+        public static int GetDefaultRotation(ImageMagick.IMagickImage image)
+        {
             var exif = image.GetExifProfile();
             if (exif is null)
                 return 0;
@@ -116,36 +121,6 @@ namespace vimage.Utils
                 7 or 8 => 270,
                 _ => 0,
             };
-        }
-
-        /// <summary>Returns DateTime from EXIF data or the FileInfo is there isn't one</summary>
-        public static DateTime GetDateValueFromEXIF(string path)
-        {
-            using var image = new ImageMagick.MagickImage();
-            image.Ping(path, GetDefaultMagickReadSettings());
-
-            var exif = image.GetExifProfile();
-            if (exif is null)
-                return new System.IO.FileInfo(path).LastWriteTime;
-
-            var dateTime = exif.GetValue(ImageMagick.ExifTag.DateTime);
-            if (dateTime == null || string.IsNullOrWhiteSpace(dateTime.Value))
-                return new System.IO.FileInfo(path).LastWriteTime;
-
-            if (
-                DateTime.TryParseExact(
-                    dateTime.Value,
-                    "yyyy:MM:dd HH:mm:ss",
-                    System.Globalization.CultureInfo.InvariantCulture,
-                    System.Globalization.DateTimeStyles.None,
-                    out var parsed
-                )
-            )
-            {
-                return parsed;
-            }
-
-            return new System.IO.FileInfo(path).LastWriteTime;
         }
 
         public static bool IsSupportedFileType(ImageMagick.MagickFormat? format)
@@ -188,9 +163,9 @@ namespace vimage.Utils
             return IsSupportedFileType(formatInfo.Format);
         }
 
-        public static bool IsAnimatedImage(string path)
+        /// <param name="info">The file's info from <see cref="GetMagickImageInfo"/> (passed in so the file is only read once).</param>
+        public static bool IsAnimatedImage(string path, ImageMagick.MagickImageInfo? info)
         {
-            var info = GetMagickImageInfo(path);
             if (info is null)
                 return false;
 
@@ -201,6 +176,9 @@ namespace vimage.Utils
             {
                 return IsAnimatedPng(path);
             }
+
+            if (info.Format == ImageMagick.MagickFormat.Avif)
+                return IsAnimatedAvif(path);
 
             var validFormat = info.Format switch
             {
@@ -261,6 +239,49 @@ namespace vimage.Utils
                 br.BaseStream.Seek(length + 4, System.IO.SeekOrigin.Current);
             }
 
+            return false;
+        }
+
+        /// <summary>Checks if the given file is an animated AVIF image.</summary>
+        static bool IsAnimatedAvif(string path)
+        {
+            // ftyp box: [size][ftyp][major brand][minor version][compatible brands...]
+            var header = new byte[256];
+            int read;
+            using (var fs = System.IO.File.OpenRead(path))
+                read = fs.ReadAtLeast(header, header.Length, false);
+
+            if (read < 16 || System.Text.Encoding.ASCII.GetString(header, 4, 4) != "ftyp")
+                return false;
+
+            uint size = (uint)(
+                (header[0] << 24) | (header[1] << 16) | (header[2] << 8) | header[3]
+            );
+            int majorBrandOffset = 8;
+            int end;
+            if (size == 1)
+            {
+                // 64-bit largesize follows the box type
+                if (read < 24)
+                    return false;
+                ulong largeSize = 0;
+                for (int i = 8; i < 16; i++)
+                    largeSize = (largeSize << 8) | header[i];
+                majorBrandOffset = 16;
+                end = largeSize < (ulong)read ? (int)largeSize : read;
+            }
+            else if (size < 16)
+                end = read; // 0 = box extends to end of file
+            else
+                end = size < (uint)read ? (int)size : read;
+
+            if (System.Text.Encoding.ASCII.GetString(header, majorBrandOffset, 4) == "avis")
+                return true;
+            for (int i = majorBrandOffset + 8; i + 4 <= end; i += 4)
+            {
+                if (System.Text.Encoding.ASCII.GetString(header, i, 4) == "avis")
+                    return true;
+            }
             return false;
         }
 

@@ -4,7 +4,7 @@ using vimage.Common;
 
 namespace vimage_settings
 {
-    public partial class App : Application
+    public sealed partial class App : Application
     {
         private static Config? config;
         public static Config? Config

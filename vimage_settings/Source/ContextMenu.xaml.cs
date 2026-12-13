@@ -9,7 +9,7 @@ namespace vimage_settings
     /// <summary>
     /// Interaction logic for ContextMenu.xaml
     /// </summary>
-    public partial class ContextMenu : UserControl
+    public sealed partial class ContextMenu : UserControl
     {
         public List<ContextMenuRow> Items = [];
         public ContextMenuRow? CurrentItemSelection = null;

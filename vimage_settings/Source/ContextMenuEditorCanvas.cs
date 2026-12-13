@@ -4,7 +4,7 @@ using System.Windows.Shapes;
 
 namespace vimage_settings
 {
-    public class ContextMenuEditorCanvas : Canvas
+    public sealed class ContextMenuEditorCanvas : Canvas
     {
         public ContextMenuRow? MovingItem;
         public ContextMenuRow GhostItem = new();

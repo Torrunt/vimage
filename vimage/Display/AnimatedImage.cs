@@ -1,15 +1,24 @@
 ﻿using System;
+using System.Threading;
 using SFML.Graphics;
 
 namespace vimage.Display
 {
-    internal class AnimatedImageData
+    internal sealed class AnimatedImageData
     {
         public Texture[] Frames = [];
         public int[] FrameDelays = [];
         public int FrameCount = 0;
         public bool FullyLoaded = false;
-        public bool CancelLoading = false;
+        public volatile bool CancelLoading = false;
+
+        /// <summary>Stops the loader from using or adding frames while they're being disposed.</summary>
+        public readonly Lock LoadLock = new();
+
+        public readonly ManualResetEventSlim FirstFrameLoaded = new(false);
+
+        /// <summary>Rotation from the image's EXIF orientation (0, 90, 180 or 270).</summary>
+        public int DefaultRotation;
 
         private bool _Smooth = true;
         public bool Smooth
@@ -44,7 +53,7 @@ namespace vimage.Display
         public AnimatedImageData() { }
     }
 
-    internal class AnimatedImage : DisplayObject
+    internal sealed class AnimatedImage : DisplayObject
     {
         public AnimatedImageData Data;
         public Sprite Sprite;
