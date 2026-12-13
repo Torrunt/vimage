@@ -2128,7 +2128,7 @@ namespace vimage
             if (!ChangeImage(currentFile))
             {
                 // Can't load that either (ie: it was deleted)
-                Window.Close();
+                CloseNextTick = true;
                 return false;
             }
             FolderPosition = FolderContents.IndexOf(currentFile);
@@ -2312,7 +2312,7 @@ namespace vimage
             {
                 Image?.Dispose();
                 Image = null;
-                Window.Close();
+                CloseNextTick = true;
             }
             else
             {
