@@ -123,36 +123,6 @@ namespace vimage.Utils
             };
         }
 
-        /// <summary>Returns DateTime from EXIF data or the FileInfo is there isn't one</summary>
-        public static DateTime GetDateValueFromEXIF(string path)
-        {
-            using var image = new ImageMagick.MagickImage();
-            image.Ping(path, GetDefaultMagickReadSettings());
-
-            var exif = image.GetExifProfile();
-            if (exif is null)
-                return new System.IO.FileInfo(path).LastWriteTime;
-
-            var dateTime = exif.GetValue(ImageMagick.ExifTag.DateTime);
-            if (dateTime == null || string.IsNullOrWhiteSpace(dateTime.Value))
-                return new System.IO.FileInfo(path).LastWriteTime;
-
-            if (
-                DateTime.TryParseExact(
-                    dateTime.Value,
-                    "yyyy:MM:dd HH:mm:ss",
-                    System.Globalization.CultureInfo.InvariantCulture,
-                    System.Globalization.DateTimeStyles.None,
-                    out var parsed
-                )
-            )
-            {
-                return parsed;
-            }
-
-            return new System.IO.FileInfo(path).LastWriteTime;
-        }
-
         public static bool IsSupportedFileType(ImageMagick.MagickFormat? format)
         {
             if (format is null)
