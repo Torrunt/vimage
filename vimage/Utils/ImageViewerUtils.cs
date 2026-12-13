@@ -5,7 +5,7 @@ using SFML.System;
 
 namespace vimage.Utils
 {
-    internal class ImageViewerUtils
+    internal sealed class ImageViewerUtils
     {
         /// <summary> Returns the working area IntRect of the monitor the position is located on.</summary>
         public static IntRect GetCurrentWorkingArea(Vector2i pos)

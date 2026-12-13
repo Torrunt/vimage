@@ -10,7 +10,7 @@ namespace vimage_settings
     /// <summary>
     /// Interaction logic for ControlBindings.xaml
     /// </summary>
-    public partial class ControlBindings : UserControl
+    public sealed partial class ControlBindings : UserControl
     {
         public List<ControlItem> CustomActionBindings = [];
 

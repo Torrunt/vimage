@@ -6,7 +6,7 @@ namespace vimage_settings
     /// <summary>
     /// Interaction logic for CustomActions.xaml
     /// </summary>
-    public partial class CustomActions : UserControl
+    public sealed partial class CustomActions : UserControl
     {
         public CustomActions()
         {

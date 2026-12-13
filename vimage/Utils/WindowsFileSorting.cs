@@ -6,7 +6,7 @@ using vimage.Common;
 
 namespace vimage.Utils
 {
-    internal partial class WindowsFileSorting
+    internal sealed partial class WindowsFileSorting
     {
         [LibraryImport("shlwapi.dll", StringMarshalling = StringMarshalling.Utf16)]
         public static partial int StrCmpLogicalW(string psz1, string psz2);

@@ -27,7 +27,7 @@ namespace vimage.Display
     /// Graphics Manager.
     /// Loads and stores Textures and AnimatedImageDatas.
     /// </summary>
-    internal class Graphics
+    internal sealed class Graphics
     {
         private static readonly OrderedDictionary<string, TextureType> Textures = [];
         private static readonly OrderedDictionary<string, AnimatedImageData> AnimatedImageDatas =
@@ -576,7 +576,7 @@ namespace vimage.Display
         }
     }
 
-    internal class LoadingAnimatedImageFromMagick(
+    internal sealed class LoadingAnimatedImageFromMagick(
         string fileName,
         AnimatedImageData data,
         MagickImageInfo? info
@@ -704,7 +704,7 @@ namespace vimage.Display
         }
     }
 
-    internal class LoadingAnimatedImage(string fileName, AnimatedImageData data)
+    internal sealed class LoadingAnimatedImage(string fileName, AnimatedImageData data)
     {
         private readonly string FileName = fileName;
         private readonly AnimatedImageData Data = data;

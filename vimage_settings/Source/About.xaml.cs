@@ -8,7 +8,7 @@ namespace vimage_settings
     /// <summary>
     /// Interaction logic for About.xaml
     /// </summary>
-    public partial class About : UserControl
+    public sealed partial class About : UserControl
     {
         public About()
         {

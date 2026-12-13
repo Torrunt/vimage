@@ -5,7 +5,7 @@ namespace vimage_settings
     /// <summary>
     /// Interaction logic for General.xaml
     /// </summary>
-    public partial class General : UserControl
+    public sealed partial class General : UserControl
     {
         public General()
         {

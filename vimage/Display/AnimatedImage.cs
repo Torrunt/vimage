@@ -4,7 +4,7 @@ using SFML.Graphics;
 
 namespace vimage.Display
 {
-    internal class AnimatedImageData
+    internal sealed class AnimatedImageData
     {
         public Texture[] Frames = [];
         public int[] FrameDelays = [];
@@ -50,7 +50,7 @@ namespace vimage.Display
         public AnimatedImageData() { }
     }
 
-    internal class AnimatedImage : DisplayObject
+    internal sealed class AnimatedImage : DisplayObject
     {
         public AnimatedImageData Data;
         public Sprite Sprite;

@@ -8,7 +8,7 @@ namespace vimage_settings
     /// <summary>
     /// Interaction logic for ControlItem.xaml
     /// </summary>
-    public partial class ControlItem : UserControl
+    public sealed partial class ControlItem : UserControl
     {
         public List<string> Controls = [];
         private bool CanRecordMouseButton = false;

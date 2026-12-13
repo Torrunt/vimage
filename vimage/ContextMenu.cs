@@ -14,7 +14,7 @@ namespace vimage
         AnimatedImage,
     }
 
-    internal class ContextMenu : ContextMenuStrip
+    internal sealed class ContextMenu : ContextMenuStrip
     {
         private readonly ImageViewer ImageViewer;
         private ContextMenuType Type = ContextMenuType.Default;

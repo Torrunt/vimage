@@ -19,9 +19,9 @@ namespace vimage
 
     public record MouseWheelInput(MouseWheel Wheel) : ControlInput;
 
-    public class ControlBinding : List<(ActionFunc Action, List<ControlInput> ComboKeys)>;
+    public sealed class ControlBinding : List<(ActionFunc Action, List<ControlInput> ComboKeys)>;
 
-    internal class Controls(Config config)
+    internal sealed class Controls(Config config)
     {
         private Dictionary<ControlInput, ControlBinding> Bindings = ParseBindings(config);
 

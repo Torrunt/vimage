@@ -16,7 +16,7 @@ using Action = vimage.Common.Action;
 
 namespace vimage
 {
-    internal class ImageViewer
+    internal sealed class ImageViewer
     {
         public static string VERSION_NO =
             Assembly
@@ -2774,7 +2774,7 @@ namespace vimage
         }
     }
 
-    internal class ViewState(
+    internal sealed class ViewState(
         View view,
         Vector2u size,
         Vector2i position,
