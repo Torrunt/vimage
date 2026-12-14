@@ -1518,7 +1518,7 @@ namespace vimage
                 ? DWM.GetTitleBarDifference(Window.NativeHandle)
                 : new Vector2i();
 
-            ShowTitleBar = val == -1 ? !ShowTitleBar : val == -1;
+            ShowTitleBar = val == -1 ? !ShowTitleBar : val == 1;
 
             DWM.TitleBarSetVisible(Window, ShowTitleBar);
             if (ShowTitleBar)
