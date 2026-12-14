@@ -269,6 +269,7 @@ namespace vimage
             Window.MouseMoved += OnMouseMoved;
             Window.KeyReleased += OnKeyUp;
             Window.KeyPressed += OnKeyDown;
+            Window.LostFocus += OnLostFocus;
 
             // Loop
             var clock = new Stopwatch();
@@ -721,6 +722,22 @@ namespace vimage
         private void OnKeyUp(object? sender, KeyEventArgs e)
         {
             ControlUp(new KeyInput(e.Code));
+            LastAction = Action.None;
+        }
+
+        /// <summary>Reset held-down states to prevent them getting stuck.</summary>
+        private void OnLostFocus(object? sender, EventArgs e)
+        {
+            Dragging = false;
+            ZoomFaster = false;
+            ZoomAlt = false;
+            DragLimitToBoundsMod = false;
+            FitToMonitorAlt = false;
+            if (Cropping)
+            {
+                Cropping = false;
+                Redraw();
+            }
             LastAction = Action.None;
         }
 
