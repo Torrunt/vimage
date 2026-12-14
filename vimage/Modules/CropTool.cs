@@ -52,15 +52,16 @@ namespace vimage.Modules
             var config = viewer.Config;
             if (CropRect == null)
             {
-                CropRect = new RectangleShape();
-
-                var colour = System.Drawing.ColorTranslator.FromHtml(config.CropToolFillColour);
-                CropRect.FillColor = new Color(colour.R, colour.G, colour.B, colour.A);
+                CropRect = new RectangleShape
+                {
+                    FillColor = ImageViewerUtils.ParseHexColour(config.CropToolFillColour),
+                };
 
                 if (config.CropToolOutlineThickness > 0)
                 {
-                    colour = System.Drawing.ColorTranslator.FromHtml(config.CropToolOutlineColour);
-                    CropRect.OutlineColor = new Color(colour.R, colour.G, colour.B, colour.A);
+                    CropRect.OutlineColor = ImageViewerUtils.ParseHexColour(
+                        config.CropToolOutlineColour
+                    );
                 }
             }
             CropRect.OutlineThickness =
@@ -98,34 +99,16 @@ namespace vimage.Modules
 
             // Apply crop
             var transform = Transform;
-            var view = Window.GetView();
-            view.Center = new Vector2f(
-                CropRect.Position.X + (CropRect.Size.X / 2f),
-                CropRect.Position.Y + (CropRect.Size.Y / 2f)
-            );
             transform.Size = new Vector2u(
                 (uint)Math.Abs(CropRect.Size.X),
                 (uint)Math.Abs(CropRect.Size.Y)
             );
-            var size = transform.Size;
-            if (transform.Rotation == 90 || transform.Rotation == 270)
-            {
-                WindowManager.NextWindowSize = new Vector2u(
-                    (uint)(size.Y * transform.CurrentZoom),
-                    (uint)(size.X * transform.CurrentZoom)
-                );
-                view.Size = new Vector2f(size.Y, size.X * (transform.FlippedX ? -1 : 1));
-            }
-            else
-            {
-                WindowManager.NextWindowSize = new Vector2u(
-                    (uint)(size.X * transform.CurrentZoom),
-                    (uint)(size.Y * transform.CurrentZoom)
-                );
-                view.Size = new Vector2f(size.X * (transform.FlippedX ? -1 : 1), size.Y);
-            }
-            Window.SetView(view);
-            Window.Size = WindowManager.NextWindowSize;
+            transform.ApplyView(
+                new Vector2f(
+                    CropRect.Position.X + (CropRect.Size.X / 2f),
+                    CropRect.Position.Y + (CropRect.Size.Y / 2f)
+                )
+            );
 
             // Re-apply current zoom
             if (transform.CurrentZoom != 1 || WindowManager.ShowTitleBar)
@@ -156,12 +139,7 @@ namespace vimage.Modules
             transform.Rotation = state.Rotation;
             transform.CurrentZoom = state.Zoom;
             transform.FlippedX = state.FlippedX;
-            var size = transform.Size;
-            var zoom = transform.CurrentZoom;
-            WindowManager.NextWindowSize =
-                transform.Rotation == 90 || transform.Rotation == 270
-                    ? new Vector2u((uint)(size.Y * zoom), (uint)(size.X * zoom))
-                    : new Vector2u((uint)(size.X * zoom), (uint)(size.Y * zoom));
+            WindowManager.NextWindowSize = transform.ZoomedWindowSize();
             WindowManager.NextWindowPos = state.Position;
             Window.SetView(state.View);
 

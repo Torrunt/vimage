@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using System.Threading;
-using SFML.Graphics;
 using vimage.Common;
 using vimage.Utils;
 
@@ -72,8 +71,7 @@ namespace vimage.Modules
 
             // Update Background Colour?
             var appearance = viewer.Appearance;
-            var backColour = System.Drawing.ColorTranslator.FromHtml(Config.BackgroundColour);
-            var newBackColour = new Color(backColour.R, backColour.G, backColour.B, backColour.A);
+            var newBackColour = ImageViewerUtils.ParseHexColour(Config.BackgroundColour);
             if (appearance.BackgroundColour != newBackColour)
             {
                 appearance.BackgroundColour = newBackColour;

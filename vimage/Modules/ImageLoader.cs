@@ -131,10 +131,7 @@ namespace vimage.Modules
             else if (fileName == "" && !LoadImageFromClipboard())
                 return false;
 
-            var view = Window.DefaultView;
-            view.Center = new Vector2f(transform.Size.X / 2f, transform.Size.Y / 2f);
-            view.Size = new Vector2f(transform.Size.X, transform.Size.Y);
-            Window.SetView(view);
+            transform.ResetView();
 
             // Rotation
             transform.RotateImage(
@@ -177,51 +174,33 @@ namespace vimage.Modules
             else if (transform.CurrentZoom != 1 && Config.ImageSizing != SizingOption.KeepZoom)
             {
                 // Resize Image to be similar size to previous image
-                var actualPrevSize =
-                    (transform.Rotation == 0 || transform.Rotation == 180)
-                        ? prevSize
-                        : new Vector2u(prevSize.Y, prevSize.X);
+                var actualPrevSize = transform.IsSideways
+                    ? new Vector2u(prevSize.Y, prevSize.X)
+                    : prevSize;
                 transform.CurrentZoom =
                     Config.ImageSizing == SizingOption.FitHeight
                     || (
                         Config.ImageSizing == SizingOption.FitAuto
                         && actualPrevSize.Y < actualPrevSize.X
                     )
-                        ? actualPrevSize.Y * transform.CurrentZoom / transform.CurrentImageSize().Y
-                        : actualPrevSize.X * transform.CurrentZoom / transform.CurrentImageSize().X;
+                        ? actualPrevSize.Y * transform.CurrentZoom / transform.RealSize().Y
+                        : actualPrevSize.X * transform.CurrentZoom / transform.RealSize().X;
             }
 
             bool wasFitToMonitorDimension = transform.FitToMonitorHeightForced;
             if (Config.LimitImagesToMonitor != LimitImagesToMonitorOption.None)
             {
                 // Fit to monitor height/width
-                var limit = Config.LimitImagesToMonitor;
-
-                if (limit == LimitImagesToMonitorOption.Auto)
-                {
-                    limit =
-                        bounds.Height < bounds.Width
-                            ? LimitImagesToMonitorOption.Height
-                            : LimitImagesToMonitorOption.Width;
-                }
+                var limit = ImageViewerUtils.GetLimitOption(Config.LimitImagesToMonitor, bounds);
 
                 if (
                     limit == LimitImagesToMonitorOption.Height
-                    && (
-                        transform.FitToMonitorHeight
-                        || transform.CurrentImageSize().Y * transform.CurrentZoom > bounds.Height
-                    )
+                    && (transform.FitToMonitorHeight || transform.ZoomedSize().Y > bounds.Height)
                 )
                 {
-                    transform.Zoom((float)bounds.Height / transform.CurrentImageSize().Y, true);
+                    transform.Zoom((float)bounds.Height / transform.RealSize().Y, true);
 
-                    bounds = ImageViewerUtils.GetCurrentBounds(
-                        WindowManager.NextWindowPos
-                            + new Vector2i(
-                                (int)(transform.CurrentImageSize().X * transform.CurrentZoom) / 2,
-                                (int)(transform.CurrentImageSize().Y * transform.CurrentZoom) / 2
-                            )
-                    );
+                    bounds = ImageViewerUtils.GetCurrentBounds(WindowCenter());
                     WindowManager.NextWindowPos = new Vector2i(
                         WindowManager.NextWindowPos.X,
                         bounds.Top
@@ -234,18 +213,12 @@ namespace vimage.Modules
                 }
                 else if (
                     limit == LimitImagesToMonitorOption.Width
-                    && transform.CurrentImageSize().X * transform.CurrentZoom > bounds.Width
+                    && transform.ZoomedSize().X > bounds.Width
                 )
                 {
-                    transform.Zoom((float)bounds.Width / transform.CurrentImageSize().X, true);
+                    transform.Zoom((float)bounds.Width / transform.RealSize().X, true);
 
-                    bounds = ImageViewerUtils.GetCurrentBounds(
-                        WindowManager.NextWindowPos
-                            + new Vector2i(
-                                (int)(transform.CurrentImageSize().X * transform.CurrentZoom) / 2,
-                                (int)(transform.CurrentImageSize().Y * transform.CurrentZoom) / 2
-                            )
-                    );
+                    bounds = ImageViewerUtils.GetCurrentBounds(WindowCenter());
                     WindowManager.NextWindowPos = new Vector2i(
                         bounds.Left,
                         WindowManager.NextWindowPos.Y
@@ -283,12 +256,7 @@ namespace vimage.Modules
                     transform.Zoom(transform.CurrentZoom, true);
             }
 
-            var boundsPos =
-                WindowManager.NextWindowPos
-                + new Vector2i(
-                    (int)(transform.CurrentImageSize().X * transform.CurrentZoom) / 2,
-                    (int)(transform.CurrentImageSize().Y * transform.CurrentZoom) / 2
-                );
+            var boundsPos = WindowCenter();
             bounds = ImageViewerUtils.GetCurrentBounds(boundsPos, false);
             if (bounds == default)
             {
@@ -300,8 +268,8 @@ namespace vimage.Modules
             // Otherwise, if image is hanging off monitor just center it.
             if (
                 Config.PositionLargeWideImagesInCorner
-                && transform.CurrentImageSize().X > transform.CurrentImageSize().Y
-                && transform.CurrentImageSize().X * transform.CurrentZoom >= bounds.Width
+                && transform.RealSize().X > transform.RealSize().Y
+                && transform.ZoomedSize().X >= bounds.Width
             )
             {
                 WindowManager.NextWindowPos = new Vector2i(bounds.Left, bounds.Top);
@@ -310,30 +278,16 @@ namespace vimage.Modules
                 !prevSize.Equals(transform.Size)
                 && (
                     WindowManager.NextWindowPos.Y <= bounds.Top
-                    || WindowManager.NextWindowPos.X
-                        + (transform.CurrentImageSize().X * transform.CurrentZoom)
+                    || WindowManager.NextWindowPos.X + transform.ZoomedSize().X
                         >= bounds.Left + bounds.Width
-                    || WindowManager.NextWindowPos.Y
-                        + (transform.CurrentImageSize().Y * transform.CurrentZoom)
+                    || WindowManager.NextWindowPos.Y + transform.ZoomedSize().Y
                         >= bounds.Top + bounds.Height
                 )
             )
             {
-                WindowManager.NextWindowPos = new Vector2i(
-                    bounds.Left
-                        + (int)(
-                            (
-                                bounds.Width
-                                - (transform.CurrentImageSize().X * transform.CurrentZoom)
-                            ) / 2
-                        ),
-                    bounds.Top
-                        + (int)(
-                            (
-                                bounds.Height
-                                - (transform.CurrentImageSize().Y * transform.CurrentZoom)
-                            ) / 2
-                        )
+                WindowManager.NextWindowPos = ImageViewerUtils.GetCenterPosition(
+                    transform.ZoomedSize(),
+                    bounds
                 );
             }
 
@@ -355,6 +309,13 @@ namespace vimage.Modules
             viewer.Crop.ViewStateHistory.Clear();
 
             return true;
+
+            // Center of where the window will be
+            Vector2i WindowCenter()
+            {
+                var size = transform.ZoomedSize();
+                return WindowManager.NextWindowPos + new Vector2i((int)size.X / 2, (int)size.Y / 2);
+            }
         }
     }
 }

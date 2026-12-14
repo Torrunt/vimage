@@ -41,8 +41,8 @@ namespace vimage.Modules
             var bounds = ImageViewerUtils.GetCurrentBounds(winPos);
             if (
                 config.PositionLargeWideImagesInCorner
-                && transform.CurrentImageSize().X > transform.CurrentImageSize().Y
-                && transform.CurrentImageSize().X * transform.CurrentZoom >= bounds.Width
+                && transform.RealSize().X > transform.RealSize().Y
+                && transform.ZoomedSize().X >= bounds.Width
             )
             {
                 winPos = new Vector2i(bounds.Left, bounds.Top);
@@ -71,14 +71,23 @@ namespace vimage.Modules
             }
             else
             {
-                winPos = new Vector2i(
-                    bounds.Left
-                        + (int)((bounds.Width - (transform.Size.X * transform.CurrentZoom)) / 2),
-                    bounds.Top
-                        + (int)((bounds.Height - (transform.Size.Y * transform.CurrentZoom)) / 2)
-                );
+                winPos = ImageViewerUtils.GetCenterPosition(transform.ZoomedSize(), bounds);
             }
             return winPos;
+        }
+
+        /// <summary>Centers the window within the bounds.</summary>
+        /// <param name="contentSize">Size of the image on screen (used to work out the center).</param>
+        public void CenterWithin(IntRect bounds, Vector2f contentSize)
+        {
+            NextWindowPos = new Vector2i(
+                NextWindowSize.X >= bounds.Width - 2
+                    ? bounds.Left
+                    : bounds.Left + (bounds.Width / 2) - ((int)contentSize.X / 2),
+                NextWindowSize.Y >= bounds.Height - 2
+                    ? bounds.Top
+                    : bounds.Top + (bounds.Height / 2) - ((int)contentSize.Y / 2)
+            );
         }
 
         /// <summary>Moves the window to follow the mouse while dragging (called every tick).</summary>

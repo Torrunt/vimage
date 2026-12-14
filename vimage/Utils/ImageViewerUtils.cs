@@ -2,6 +2,7 @@
 using System.Linq;
 using SFML.Graphics;
 using SFML.System;
+using vimage.Common;
 
 namespace vimage.Utils
 {
@@ -83,6 +84,35 @@ namespace vimage.Utils
             else if (pos.Y > bounds.Top + bounds.Height - size.Y)
                 pos.Y = bounds.Top + bounds.Height - (int)size.Y;
             return pos;
+        }
+
+        /// <summary>Gets the position to center a rectangle of the given size within the given bounds.</summary>
+        public static Vector2i GetCenterPosition(Vector2f size, IntRect bounds)
+        {
+            return new Vector2i(
+                bounds.Left + (int)((bounds.Width - size.X) / 2),
+                bounds.Top + (int)((bounds.Height - size.Y) / 2)
+            );
+        }
+
+        /// <summary>Gets the limit option based on the monitor orientation.</summary>
+        public static LimitImagesToMonitorOption GetLimitOption(
+            LimitImagesToMonitorOption option,
+            IntRect bounds
+        )
+        {
+            if (option != LimitImagesToMonitorOption.Auto)
+                return option;
+            return bounds.Height < bounds.Width
+                ? LimitImagesToMonitorOption.Height
+                : LimitImagesToMonitorOption.Width;
+        }
+
+        /// <summary>Parses an hex colour string (ie: "#RRGGBB" or "#AARRGGBB").</summary>
+        public static Color ParseHexColour(string html)
+        {
+            var colour = System.Drawing.ColorTranslator.FromHtml(html);
+            return new Color(colour.R, colour.G, colour.B, colour.A);
         }
 
         public static Vector2i LimitToWindow(Vector2i pos, RenderWindow Window)

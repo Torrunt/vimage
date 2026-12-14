@@ -1,7 +1,7 @@
-using SFML.Graphics;
 using SFML.System;
 using vimage.Common;
 using vimage.Display;
+using vimage.Utils;
 
 namespace vimage.Modules
 {
@@ -96,8 +96,7 @@ namespace vimage.Modules
                         break;
                     case "-color":
                     case "-colour":
-                        var colour = System.Drawing.ColorTranslator.FromHtml(args[i + 1]);
-                        appearance.SetImageColor(new Color(colour.R, colour.G, colour.B, colour.A));
+                        appearance.SetImageColor(ImageViewerUtils.ParseHexColour(args[i + 1]));
                         viewer.Updated = true;
                         i++;
                         break;
@@ -263,29 +262,7 @@ namespace vimage.Modules
             }
 
             // Update view
-            var size = transform.Size;
-            var zoom = transform.CurrentZoom;
-            var flippedX = transform.FlippedX;
-            var view = viewer.Window.GetView();
-            view.Center = viewCenter;
-            if (transform.Rotation == 90 || transform.Rotation == 270)
-            {
-                windowManager.NextWindowSize = new Vector2u(
-                    (uint)(size.Y * zoom),
-                    (uint)(size.X * zoom)
-                );
-                view.Size = new Vector2f(size.Y, size.X * (flippedX ? -1 : 1));
-            }
-            else
-            {
-                windowManager.NextWindowSize = new Vector2u(
-                    (uint)(size.X * zoom),
-                    (uint)(size.Y * zoom)
-                );
-                view.Size = new Vector2f(size.X * (flippedX ? -1 : 1), size.Y);
-            }
-            viewer.Window.SetView(view);
-            viewer.Window.Size = windowManager.NextWindowSize;
+            transform.ApplyView(viewCenter);
         }
     }
 }

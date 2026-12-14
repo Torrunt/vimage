@@ -1,30 +1,22 @@
 using System;
 using SFML.Graphics;
 using vimage.Display;
+using vimage.Utils;
 
 namespace vimage.Modules
 {
     /// <summary>Controls the appearance of the image (smoothing, colour/transparency and the background).</summary>
-    internal sealed class ImageAppearance
+    internal sealed class ImageAppearance(ImageViewer viewer)
     {
-        private readonly ImageViewer viewer;
+        private readonly ImageViewer viewer = viewer;
 
         public Color ImageColor = Color.White;
-        public bool BackgroundsForImagesWithTransparency = false;
-        public Color BackgroundColour = new(230, 230, 230);
-
-        public ImageAppearance(ImageViewer viewer)
-        {
-            this.viewer = viewer;
-
-            BackgroundsForImagesWithTransparency = viewer
-                .Config
-                .BackgroundForImagesWithTransparencyDefault;
-            var backColour = System.Drawing.ColorTranslator.FromHtml(
-                viewer.Config.BackgroundColour
-            );
-            BackgroundColour = new Color(backColour.R, backColour.G, backColour.B, backColour.A);
-        }
+        public bool BackgroundsForImagesWithTransparency = viewer
+            .Config
+            .BackgroundForImagesWithTransparencyDefault;
+        public Color BackgroundColour = ImageViewerUtils.ParseHexColour(
+            viewer.Config.BackgroundColour
+        );
 
         public bool ToggleSmoothing(int val = -1)
         {
@@ -78,10 +70,7 @@ namespace vimage.Modules
         {
             if ((val == -1 && ImageColor == Color.White) || val == 1)
             {
-                var colour = System.Drawing.ColorTranslator.FromHtml(
-                    viewer.Config.TransparencyToggleValue
-                );
-                ImageColor = new Color(colour.R, colour.G, colour.B, colour.A);
+                ImageColor = ImageViewerUtils.ParseHexColour(viewer.Config.TransparencyToggleValue);
             }
             else
                 ImageColor = Color.White;

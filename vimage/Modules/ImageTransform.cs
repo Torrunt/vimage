@@ -28,6 +28,71 @@ namespace vimage.Modules
         private RenderWindow Window => viewer.Window;
         private WindowManager WindowManager => viewer.WindowManager;
 
+        /// <summary>True if the image is rotated 90 or 270 degrees (so its width and height are swapped).</summary>
+        public bool IsSideways => Rotation == 90 || Rotation == 270;
+
+        /// <summary>The real size of the image (unzoomed)</summary>
+        public Vector2u RealSize() => IsSideways ? new Vector2u(Size.Y, Size.X) : Size;
+
+        /// <summary>Size of the image as it appears on screen at the current zoom.</summary>
+        public Vector2f ZoomedSize()
+        {
+            var size = RealSize();
+            return new Vector2f(size.X * CurrentZoom, size.Y * CurrentZoom);
+        }
+
+        /// <summary>Window size needed to show the image at the current zoom.</summary>
+        public Vector2u ZoomedWindowSize(bool roundUp = false)
+        {
+            var size = ZoomedSize();
+            return roundUp
+                ? new Vector2u((uint)Math.Ceiling(size.X), (uint)Math.Ceiling(size.Y))
+                : new Vector2u((uint)size.X, (uint)size.Y);
+        }
+
+        /// <summary>View size for the current size, rotation and flip.</summary>
+        public Vector2f ViewSize()
+        {
+            return IsSideways
+                ? new Vector2f(Size.Y, Size.X * (FlippedX ? -1 : 1))
+                : new Vector2f(Size.X * (FlippedX ? -1 : 1), Size.Y);
+        }
+
+        /// <summary>Sets the view to show the whole image (unrotated and unflipped).</summary>
+        public void ResetView()
+        {
+            Window.SetView(
+                new View(Window.DefaultView)
+                {
+                    Center = new Vector2f(Size.X / 2f, Size.Y / 2f),
+                    Size = new Vector2f(Size.X, Size.Y),
+                }
+            );
+        }
+
+        /// <summary>Centers the view on the given point (in image coordinates) and resizes the window to fit the current state.</summary>
+        public void ApplyView(Vector2f center)
+        {
+            var view = Window.GetView();
+            view.Center = center;
+            view.Size = ViewSize();
+            Window.SetView(view);
+            WindowManager.NextWindowSize = ZoomedWindowSize();
+            Window.Size = WindowManager.NextWindowSize;
+        }
+
+        /// <summary>Window position that keeps the window centered on the same point when resized to the new size.</summary>
+        private Vector2i PositionKeepingCenter(Vector2u newSize)
+        {
+            var difference =
+                new Vector2i((int)newSize.X, (int)newSize.Y)
+                - new Vector2i((int)Window.Size.X, (int)Window.Size.Y);
+            return new Vector2i(
+                Window.Position.X - (difference.X / 2),
+                Window.Position.Y - (difference.Y / 2)
+            );
+        }
+
         public void Zoom(float value, bool center = false, bool manualZoom = false)
         {
             // Prevent zooming while cropping
@@ -59,48 +124,13 @@ namespace vimage.Modules
             viewer.Input.Dragging = false;
             WindowManager.UnforceAlwaysOnTop();
 
-            if (
-                WindowManager.ShowTitleBar
-                && CurrentZoom <= originalZoom
-                && CurrentImageSize().X * CurrentZoom < 130
-            )
-                CurrentZoom = Math.Max(130f / CurrentImageSize().X, CurrentZoom); // limit zoom if title bar is on
+            if (WindowManager.ShowTitleBar && CurrentZoom <= originalZoom && ZoomedSize().X < 130)
+                CurrentZoom = Math.Max(130f / RealSize().X, CurrentZoom); // limit zoom if title bar is on
 
-            if (center)
-            {
-                var newSize =
-                    Rotation == 0 || Rotation == 180
-                        ? new Vector2u(
-                            (uint)Math.Ceiling(Size.X * CurrentZoom),
-                            (uint)Math.Ceiling(Size.Y * CurrentZoom)
-                        )
-                        : new Vector2u(
-                            (uint)Math.Ceiling(Size.Y * CurrentZoom),
-                            (uint)Math.Ceiling(Size.X * CurrentZoom)
-                        );
-                var difference =
-                    new Vector2i((int)newSize.X, (int)newSize.Y)
-                    - new Vector2i((int)Window.Size.X, (int)Window.Size.Y);
-                WindowManager.NextWindowSize = newSize;
-                WindowManager.NextWindowPos = new Vector2i(
-                    Window.Position.X - (difference.X / 2),
-                    Window.Position.Y - (difference.Y / 2)
-                );
-            }
-            else
-            {
-                WindowManager.NextWindowSize =
-                    Rotation == 0 || Rotation == 180
-                        ? new Vector2u(
-                            (uint)Math.Ceiling(Size.X * CurrentZoom),
-                            (uint)Math.Ceiling(Size.Y * CurrentZoom)
-                        )
-                        : new Vector2u(
-                            (uint)Math.Ceiling(Size.Y * CurrentZoom),
-                            (uint)Math.Ceiling(Size.X * CurrentZoom)
-                        );
-                WindowManager.NextWindowPos = Window.Position;
-            }
+            WindowManager.NextWindowSize = ZoomedWindowSize(true);
+            WindowManager.NextWindowPos = center
+                ? PositionKeepingCenter(WindowManager.NextWindowSize)
+                : Window.Position;
 
             if (dragLimitToBoundsMod)
             {
@@ -133,24 +163,12 @@ namespace vimage.Modules
                             (uint)(WindowManager.NextWindowSize.Y * r)
                         );
                     }
-                    CurrentZoom =
-                        (float)WindowManager.NextWindowSize.X
-                        / ((Rotation == 0 || Rotation == 180) ? Size.X : Size.Y);
+                    CurrentZoom = (float)WindowManager.NextWindowSize.X / RealSize().X;
 
-                    if (center && CurrentZoom != originalZoom)
-                    {
-                        var difference =
-                            new Vector2i(
-                                (int)WindowManager.NextWindowSize.X,
-                                (int)WindowManager.NextWindowSize.Y
-                            ) - new Vector2i((int)Window.Size.X, (int)Window.Size.Y);
-                        WindowManager.NextWindowPos = new Vector2i(
-                            Window.Position.X - (difference.X / 2),
-                            Window.Position.Y - (difference.Y / 2)
-                        );
-                    }
-                    else
-                        WindowManager.NextWindowPos = Window.Position;
+                    WindowManager.NextWindowPos =
+                        center && CurrentZoom != originalZoom
+                            ? PositionKeepingCenter(WindowManager.NextWindowSize)
+                            : Window.Position;
                 }
 
                 WindowManager.NextWindowPos = ImageViewerUtils.LimitToBounds(
@@ -187,36 +205,21 @@ namespace vimage.Modules
                 Window.Position.X + (Window.Size.X / 2),
                 Window.Position.Y + (Window.Size.Y / 2)
             );
-            Vector2u WindowSize;
 
             WindowManager.UnforceAlwaysOnTop();
 
             var view = Window.GetView();
             view.Rotation = Angle.FromDegrees(-Rotation);
-            if (Rotation == 90 || Rotation == 270)
-            {
-                WindowSize = new Vector2u(
-                    (uint)(Size.Y * CurrentZoom),
-                    (uint)(Size.X * CurrentZoom)
-                );
-                view.Size = new Vector2f(Size.Y, Size.X * (FlippedX ? -1 : 1));
-            }
-            else
-            {
-                WindowSize = new Vector2u(
-                    (uint)(Size.X * CurrentZoom),
-                    (uint)(Size.Y * CurrentZoom)
-                );
-                view.Size = new Vector2f(Size.X * (FlippedX ? -1 : 1), Size.Y);
-            }
+            view.Size = ViewSize();
             Window.SetView(view);
 
+            var windowSize = ZoomedWindowSize();
             if (updateWindowSize)
-                WindowManager.NextWindowSize = WindowSize;
+                WindowManager.NextWindowSize = windowSize;
             WindowManager.NextWindowPos = aroundCenter
                 ? new Vector2i(
-                    (int)center.X - (int)(WindowSize.X / 2),
-                    (int)center.Y - (int)(WindowSize.Y / 2)
+                    (int)center.X - (int)(windowSize.X / 2),
+                    (int)center.Y - (int)(windowSize.Y / 2)
                 )
                 : Window.Position;
 
@@ -226,22 +229,13 @@ namespace vimage.Modules
             viewer.Updated = true;
         }
 
-        public Vector2u CurrentImageSize()
-        {
-            return (Rotation == 0 || Rotation == 180) ? Size : new Vector2u(Size.Y, Size.X);
-        }
-
         public bool FlipImage(int val = -1)
         {
             FlippedX = val == -1 ? !FlippedX : val == 1;
             var view = Window.GetView();
             view.Size = new Vector2f(
-                Rotation == 90 || Rotation == 270
-                    ? view.Size.X
-                    : Math.Abs(view.Size.X) * (FlippedX ? -1 : 1),
-                Rotation == 90 || Rotation == 270
-                    ? Math.Abs(view.Size.Y) * (FlippedX ? -1 : 1)
-                    : view.Size.Y
+                IsSideways ? view.Size.X : Math.Abs(view.Size.X) * (FlippedX ? -1 : 1),
+                IsSideways ? Math.Abs(view.Size.Y) * (FlippedX ? -1 : 1) : view.Size.Y
             );
             Window.SetView(view);
             viewer.Redraw();
@@ -263,13 +257,7 @@ namespace vimage.Modules
                 ? workingArea
                 : ImageViewerUtils.GetCurrentBounds(Mouse.GetPosition());
 
-            if (dimension == LimitImagesToMonitorOption.Auto)
-            {
-                dimension =
-                    bounds.Height < bounds.Width
-                        ? LimitImagesToMonitorOption.Height
-                        : LimitImagesToMonitorOption.Width;
-            }
+            dimension = ImageViewerUtils.GetLimitOption(dimension, bounds);
 
             bool center = false;
             if (
@@ -279,14 +267,12 @@ namespace vimage.Modules
             )
             {
                 // Fit to Monitor Height/Width
+                var imageSize = RealSize();
                 if (dimension == LimitImagesToMonitorOption.Height)
                 {
                     FitToMonitorWidth = false;
                     FitToMonitorHeight = true;
-                    if (Rotation == 90 || Rotation == 270)
-                        Zoom((float)bounds.Height / Size.X, Size.Y < bounds.Width);
-                    else
-                        Zoom((float)bounds.Height / Size.Y, Size.X < bounds.Width);
+                    Zoom((float)bounds.Height / imageSize.Y, imageSize.X < bounds.Width);
                     WindowManager.NextWindowPos =
                         WindowManager.NextWindowSize.X >= WindowManager.NextWindowSize.Y
                         && bounds.Width > bounds.Height
@@ -301,10 +287,7 @@ namespace vimage.Modules
                 {
                     FitToMonitorWidth = true;
                     FitToMonitorHeight = false;
-                    if (Rotation == 90 || Rotation == 270)
-                        Zoom((float)bounds.Width / Size.Y, true);
-                    else
-                        Zoom((float)bounds.Width / Size.X, true);
+                    Zoom((float)bounds.Width / imageSize.X, true);
                     WindowManager.NextWindowPos =
                         WindowManager.NextWindowSize.Y >= WindowManager.NextWindowSize.X
                         && bounds.Height > bounds.Width
@@ -340,19 +323,8 @@ namespace vimage.Modules
                 && bounds.Width > bounds.Height
             )
                 WindowManager.NextWindowPos = new Vector2i(bounds.Left, bounds.Top); // Position Window at 0,0 if the image is large (ie: a Desktop wallpaper)
-            else if (center || CurrentImageSize().X >= bounds.Width) // Position Window at center if originally large
-                WindowManager.NextWindowPos = new Vector2i(
-                    WindowManager.NextWindowSize.X >= bounds.Width - 2
-                        ? bounds.Left
-                        : bounds.Left
-                            + (bounds.Width / 2)
-                            - ((int)(CurrentImageSize().X * CurrentZoom) / 2),
-                    WindowManager.NextWindowSize.Y >= bounds.Height - 2
-                        ? bounds.Top
-                        : bounds.Top
-                            + (bounds.Height / 2)
-                            - ((int)(CurrentImageSize().Y * CurrentZoom) / 2)
-                );
+            else if (center || RealSize().X >= bounds.Width) // Position Window at center if originally large
+                WindowManager.CenterWithin(bounds, ZoomedSize());
 
             if (WindowManager.ShowTitleBar)
                 WindowManager.NextWindowPos -= DWM.GetTitleBarDifference(Window.NativeHandle);
@@ -364,24 +336,20 @@ namespace vimage.Modules
             AutomaticallyZoomed = false;
         }
 
-        public void ResetImage()
+        /// <summary>Resets the size, view, zoom, flip and rotation (undoing any crops).</summary>
+        private void ResetTransform()
         {
-            // Reset size / crops
             ResetSize();
-
-            Window.SetView(
-                new View(Window.DefaultView)
-                {
-                    Center = new Vector2f(Size.X / 2f, Size.Y / 2f),
-                    Size = new Vector2f(Size.X, Size.Y),
-                }
-            );
-
-            // Zoom, Flip and Rotate
+            ResetView();
             Zoom(1f);
             AutomaticallyZoomed = false;
             FlippedX = false;
             RotateImage(DefaultRotation);
+        }
+
+        public void ResetImage()
+        {
+            ResetTransform();
 
             // Color
             if (viewer.Appearance.ImageColor != Color.White)
@@ -394,27 +362,20 @@ namespace vimage.Modules
             // Forcre Fit To Monitor Height?
             var mousePos = Mouse.GetPosition();
             var bounds = ImageViewerUtils.GetCurrentBounds(mousePos);
+            var imageSize = RealSize();
             if (Config.LimitImagesToMonitor != LimitImagesToMonitorOption.None)
             {
                 // Fit to monitor height/width
-                var limit = Config.LimitImagesToMonitor;
+                var limit = ImageViewerUtils.GetLimitOption(Config.LimitImagesToMonitor, bounds);
 
-                if (limit == LimitImagesToMonitorOption.Auto)
+                if (limit == LimitImagesToMonitorOption.Height && imageSize.Y > bounds.Height)
                 {
-                    limit =
-                        bounds.Height < bounds.Width
-                            ? LimitImagesToMonitorOption.Height
-                            : LimitImagesToMonitorOption.Width;
-                }
-
-                if (limit == LimitImagesToMonitorOption.Height && Size.Y > bounds.Height)
-                {
-                    Zoom((float)bounds.Height / Size.Y, true);
+                    Zoom((float)bounds.Height / imageSize.Y, true);
                     FitToMonitorHeightForced = true;
                 }
-                else if (limit == LimitImagesToMonitorOption.Width && Size.X > bounds.Width)
+                else if (limit == LimitImagesToMonitorOption.Width && imageSize.X > bounds.Width)
                 {
-                    Zoom((float)bounds.Width / Size.X, true);
+                    Zoom((float)bounds.Width / imageSize.X, true);
                     AutomaticallyZoomed = true;
                 }
             }
@@ -426,35 +387,17 @@ namespace vimage.Modules
             }
 
             // Center image or place in top-left corner if it's a large/wide image.
-            IntRect currentWorkingArea;
             var workingArea = ImageViewerUtils.GetCurrentWorkingArea(mousePos);
-            currentWorkingArea = !FitToMonitorHeightForced ? workingArea : bounds;
+            var currentWorkingArea = !FitToMonitorHeightForced ? workingArea : bounds;
 
             if (
                 Config.PositionLargeWideImagesInCorner
-                && Size.X > Size.Y
-                && Size.X * CurrentZoom >= bounds.Width
+                && imageSize.X > imageSize.Y
+                && ZoomedSize().X >= bounds.Width
             )
-            {
-                // Position Window at 0,0 if the image is large (ie: a Desktop wallpaper)
                 WindowManager.NextWindowPos = new Vector2i(bounds.Left, bounds.Top);
-            }
             else
-            {
-                // Center
-                WindowManager.NextWindowPos = new Vector2i(
-                    WindowManager.NextWindowSize.X >= currentWorkingArea.Width - 2
-                        ? currentWorkingArea.Left
-                        : currentWorkingArea.Left
-                            + (currentWorkingArea.Width / 2)
-                            - ((int)(Size.X * CurrentZoom) / 2),
-                    WindowManager.NextWindowSize.Y >= currentWorkingArea.Height - 2
-                        ? currentWorkingArea.Top
-                        : currentWorkingArea.Top
-                            + (currentWorkingArea.Height / 2)
-                            - ((int)(Size.Y * CurrentZoom) / 2)
-                );
-            }
+                WindowManager.CenterWithin(currentWorkingArea, ZoomedSize());
 
             // Temporarily set always on top to bring it infront of the taskbar?
             WindowManager.ForceAlwaysOnTopCheck(bounds, workingArea);
@@ -505,20 +448,7 @@ namespace vimage.Modules
                 return;
 
             viewer.Image = new Sprite(tex.Texture);
-            ResetSize();
-
-            Window.SetView(
-                new View(Window.DefaultView)
-                {
-                    Center = new Vector2f(Size.X / 2f, Size.Y / 2f),
-                    Size = new Vector2f(Size.X, Size.Y),
-                }
-            );
-            // Zoom, Flip and Rotate
-            Zoom(1f);
-            AutomaticallyZoomed = false;
-            FlippedX = false;
-            RotateImage(DefaultRotation);
+            ResetTransform();
         }
     }
 }
