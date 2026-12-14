@@ -3,7 +3,7 @@ using System.Linq;
 using SFML.Window;
 using vimage.Common;
 
-namespace vimage
+namespace vimage.Input
 {
     public enum MouseWheel
     {

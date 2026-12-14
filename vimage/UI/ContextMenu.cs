@@ -7,7 +7,7 @@ using vimage.Common;
 using vimage.Display;
 using Action = vimage.Common.Action;
 
-namespace vimage
+namespace vimage.UI
 {
     public enum ContextMenuType
     {
@@ -298,7 +298,12 @@ namespace vimage
         private void StyleDropDown(ToolStripDropDownMenu dropDown)
         {
             int padding = LogicalToDeviceUnits(4);
-            dropDown.Padding = new Padding(dropDown.Padding.Left, padding, dropDown.Padding.Right, padding);
+            dropDown.Padding = new Padding(
+                dropDown.Padding.Left,
+                padding,
+                dropDown.Padding.Right,
+                padding
+            );
             if (dropDown != this)
                 dropDown.HandleCreated += DropDownHandleCreated;
         }
@@ -345,7 +350,12 @@ namespace vimage
         private static void ApplyWindowStyle(IntPtr hwnd, bool dark)
         {
             int corner = DWMWCP_ROUNDSMALL;
-            _ = DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref corner, sizeof(int));
+            _ = DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_WINDOW_CORNER_PREFERENCE,
+                ref corner,
+                sizeof(int)
+            );
             int border = dark ? 0x00404040 : 0x00E5E5E5; // 0x00BBGGRR
             _ = DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, ref border, sizeof(int));
         }
@@ -424,26 +434,36 @@ namespace vimage
             )
                 return;
 
-            GetItemByFunc(Action.Flip)?.Checked = ImageViewer.FlippedX;
-            GetItemByFunc(Action.FitToMonitorHeight)?.Checked = ImageViewer.FitToMonitorHeight;
-            GetItemByFunc(Action.FitToMonitorWidth)?.Checked = ImageViewer.FitToMonitorWidth;
-            GetItemByFunc(Action.ToggleSmoothing)?.Checked = ImageViewer.Smoothing();
-            GetItemByFunc(Action.ToggleBackground)?.Checked =
-                ImageViewer.BackgroundsForImagesWithTransparency;
-            GetItemByFunc(Action.ToggleLock)?.Checked = ImageViewer.Locked;
-            GetItemByFunc(Action.ToggleAlwaysOnTop)?.Checked = ImageViewer.AlwaysOnTop;
+            GetItemByFunc(Action.Flip)?.Checked = ImageViewer.Transform.FlippedX;
+            GetItemByFunc(Action.FitToMonitorHeight)?.Checked = ImageViewer
+                .Transform
+                .FitToMonitorHeight;
+            GetItemByFunc(Action.FitToMonitorWidth)?.Checked = ImageViewer
+                .Transform
+                .FitToMonitorWidth;
+            GetItemByFunc(Action.ToggleSmoothing)?.Checked = ImageViewer.Appearance.Smoothing();
+            GetItemByFunc(Action.ToggleBackground)?.Checked = ImageViewer
+                .Appearance
+                .BackgroundsForImagesWithTransparency;
+            GetItemByFunc(Action.ToggleLock)?.Checked = ImageViewer.WindowManager.Locked;
+            GetItemByFunc(Action.ToggleAlwaysOnTop)?.Checked = ImageViewer
+                .WindowManager
+                .AlwaysOnTop;
             GetItemByFunc(Action.ToggleTitleBar)?.Checked = ImageViewer.Config.ShowTitleBar;
-            GetItemByFunc(Action.SortName)?.Checked = ImageViewer.SortImagesBy == SortBy.Name;
-            GetItemByFunc(Action.SortDate)?.Checked = ImageViewer.SortImagesBy == SortBy.Date;
+            GetItemByFunc(Action.SortName)?.Checked =
+                ImageViewer.Folder.SortImagesBy == SortBy.Name;
+            GetItemByFunc(Action.SortDate)?.Checked =
+                ImageViewer.Folder.SortImagesBy == SortBy.Date;
             GetItemByFunc(Action.SortDateModified)?.Checked =
-                ImageViewer.SortImagesBy == SortBy.DateModified;
+                ImageViewer.Folder.SortImagesBy == SortBy.DateModified;
             GetItemByFunc(Action.SortDateCreated)?.Checked =
-                ImageViewer.SortImagesBy == SortBy.DateCreated;
-            GetItemByFunc(Action.SortSize)?.Checked = ImageViewer.SortImagesBy == SortBy.Size;
+                ImageViewer.Folder.SortImagesBy == SortBy.DateCreated;
+            GetItemByFunc(Action.SortSize)?.Checked =
+                ImageViewer.Folder.SortImagesBy == SortBy.Size;
             GetItemByFunc(Action.SortAscending)?.Checked =
-                ImageViewer.SortImagesByDir == SortDirection.Ascending;
+                ImageViewer.Folder.SortImagesByDir == SortDirection.Ascending;
             GetItemByFunc(Action.SortDescending)?.Checked =
-                ImageViewer.SortImagesByDir == SortDirection.Descending;
+                ImageViewer.Folder.SortImagesByDir == SortDirection.Descending;
         }
 
         private void ContexMenuItemClicked(object? sender, EventArgs e)
@@ -459,9 +479,9 @@ namespace vimage
 
             var func = FuncByName[item.Name ?? ""];
             if (func is CustomAction customAction)
-                ImageViewer.DoCustomAction(customAction.Value);
+                ImageViewer.Actions.DoCustomAction(customAction.Value);
             else if (func is ActionEnum action)
-                ImageViewer.DoAction(action.Value);
+                ImageViewer.Actions.DoAction(action.Value);
         }
 
         /// <summary>returns the ToolStripMenuItem based on the name of the function.</summary>
@@ -526,9 +546,10 @@ namespace vimage
 
         private void ToolTipPopup(object? sender, PopupEventArgs e)
         {
+            if (ToolTipItem is null)
+                return;
             // Match the height of the item it covers (Draw trims 1px off the bottom)
-            if (ToolTipItem is not null)
-                e.ToolTipSize = new System.Drawing.Size(e.ToolTipSize.Width, ToolTipItem.Height - 1);
+            e.ToolTipSize = new System.Drawing.Size(e.ToolTipSize.Width, ToolTipItem.Height - 1);
         }
 
         private void ToolTipDraw(object? sender, DrawToolTipEventArgs e)

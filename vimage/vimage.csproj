@@ -37,7 +37,7 @@
     <ProjectReference Include="..\vimage.Common\vimage.Common.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Update="ContextMenu.cs">
+    <Compile Update="UI\ContextMenu.cs">
       <SubType>Component</SubType>
     </Compile>
   </ItemGroup>

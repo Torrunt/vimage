@@ -78,7 +78,7 @@ namespace vimage
                 });
             }
 
-            _ = new ImageViewer(file, args);
+            new ImageViewer(file, args).Run();
         }
     }
 }
