@@ -7,18 +7,15 @@ using vimage.Utils;
 namespace vimage.Modules
 {
     /// <summary>Manages the config file (loading, reloading and watching for changes).</summary>
-    internal sealed class ConfigManager
+    internal sealed class ConfigManager : Module
     {
-        private readonly ImageViewer viewer;
-
-        public Config Config;
+        public new Config Config;
         private readonly FileSystemWatcher? ConfigFileWatcher;
-        public bool ReloadConfigNextTick = false;
+        private bool ReloadConfigNextTick = false;
 
         public ConfigManager(ImageViewer viewer)
+            : base(viewer)
         {
-            this.viewer = viewer;
-
             // Load Config File
             try
             {
@@ -49,38 +46,24 @@ namespace vimage.Modules
             }
         }
 
-        public void ReloadConfig()
+        public override bool NeedsTick => ReloadConfigNextTick;
+
+        public override bool Update(float deltaTime)
+        {
+            if (ReloadConfigNextTick)
+            {
+                ReloadConfig();
+                ReloadConfigNextTick = false;
+            }
+            return false;
+        }
+
+        private void ReloadConfig()
         {
             Config = Config.Load(
                 Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "config.json")
             );
-            viewer.Input.Controls.Update(Config);
-
-            // Update ContextMenu
-            var contextMenu = viewer.ContextMenu;
-            if (contextMenu is not null)
-            {
-                contextMenu.FileNameCurrent = "";
-                contextMenu.LoadItems(
-                    Config.ContextMenu,
-                    Config.ContextMenu_Animation,
-                    Config.ContextMenu_Animation_InsertAtIndex
-                );
-                contextMenu.Setup(true);
-            }
-
-            // Update Background Colour?
-            var appearance = viewer.Appearance;
-            var newBackColour = ImageViewerUtils.ParseHexColour(Config.BackgroundColour);
-            if (appearance.BackgroundColour != newBackColour)
-            {
-                appearance.BackgroundColour = newBackColour;
-                if (appearance.BackgroundsForImagesWithTransparency)
-                    viewer.Update();
-            }
-
-            if (viewer.WindowManager.ShowTitleBar != Config.ShowTitleBar)
-                _ = viewer.WindowManager.ToggleTitleBar();
+            Viewer.OnConfigReloaded();
         }
 
         private void OnConfigChanged(object source, FileSystemEventArgs e)

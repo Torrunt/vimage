@@ -1,233 +1,60 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using SFML.Window;
 using vimage.Common;
 using Action = vimage.Common.Action;
 
 namespace vimage.Modules
 {
-    /// <summary>Maps actions (from controls, the context menu and custom actions) to what they do.</summary>
+    /// <param name="Run">What the action does.</param>
+    /// <param name="WhileHeld">Happens while the key/button is down instead of on release.</param>
+    /// <param name="WhenLocked">Can still be used while the window is locked.</param>
+    /// <param name="IsChecked">Whether the action's context menu item should be ticked.</param>
+    internal sealed record ActionHandler(
+        System.Action Run,
+        bool WhileHeld = false,
+        bool WhenLocked = false,
+        Func<bool>? IsChecked = null
+    );
+
+    /// <param name="Start">Called when the key/button is pressed (repeatedly while a key is held).</param>
+    /// <param name="End">Called when the key/button is released.</param>
+    /// <param name="Cancel">Called if the window loses focus.</param>
+    /// <param name="BlocksRelease">Prevents other actions on the same key/button from happening on release.</param>
+    internal sealed record ModifierHandler(
+        System.Action Start,
+        System.Action End,
+        System.Action Cancel,
+        bool BlocksRelease
+    );
+
+    /// <summary>
+    /// Runs actions (from controls, the context menu and custom actions).
+    /// What each action does is registered by the modules.
+    /// </summary>
     internal sealed class ActionDispatcher(ImageViewer viewer)
     {
+        private readonly Dictionary<Action, ActionHandler> Handlers = [];
+        private readonly Dictionary<Action, ModifierHandler> ModifierHandlers = [];
+
         private Config Config => viewer.Config;
+
+        public IReadOnlyDictionary<Action, ActionHandler> Registered => Handlers;
+
+        /// <summary>Actions that are active while held down (multiple can be active simultaneously).</summary>
+        public IReadOnlyDictionary<Action, ModifierHandler> Modifiers => ModifierHandlers;
+
+        public void Register(Action action, ActionHandler handler) => Handlers.Add(action, handler);
+
+        public void RegisterModifier(Action action, ModifierHandler handler) =>
+            ModifierHandlers.Add(action, handler);
 
         public void DoAction(Action action)
         {
-            var transform = viewer.Transform;
-            var windowManager = viewer.WindowManager;
-            var appearance = viewer.Appearance;
-            var animation = viewer.Animation;
-            var folder = viewer.Folder;
-            var input = viewer.Input;
-
-            switch (action)
-            {
-                case Action.Close:
-                    viewer.CloseNextTick = true;
-                    return;
-                case Action.OpenContextMenu:
-                    viewer.ContextMenu?.Open(Mouse.GetPosition());
-                    return;
-                case Action.PrevImage:
-                    folder.PrevImage();
-                    return;
-                case Action.NextImage:
-                    folder.NextImage();
-                    return;
-
-                case Action.RotateClockwise:
-                    transform.RotateImage(transform.Rotation + 90);
-                    return;
-                case Action.RotateAntiClockwise:
-                    transform.RotateImage(transform.Rotation - 90);
-                    return;
-                case Action.Flip:
-                    _ = transform.FlipImage();
-                    return;
-                case Action.FitToMonitorHeight:
-                    transform.ToggleFitToMonitor(LimitImagesToMonitorOption.Height);
-                    return;
-                case Action.FitToMonitorWidth:
-                    transform.ToggleFitToMonitor(LimitImagesToMonitorOption.Width);
-                    return;
-                case Action.FitToMonitorAuto:
-                    transform.ToggleFitToMonitor(LimitImagesToMonitorOption.Auto);
-                    return;
-                case Action.ZoomIn:
-                    transform.Zoom(
-                        Math.Min(
-                            transform.CurrentZoom
-                                + (
-                                    input.ZoomFaster
-                                        ? (Config.ZoomSpeedFast / 100f)
-                                        : (Config.ZoomSpeed / 100f)
-                                ),
-                            ImageTransform.ZOOM_MAX
-                        ),
-                        !input.ZoomAlt,
-                        true
-                    );
-                    return;
-                case Action.ZoomOut:
-                    transform.Zoom(
-                        Math.Max(
-                            transform.CurrentZoom
-                                - (
-                                    input.ZoomFaster
-                                        ? (Config.ZoomSpeedFast / 100f)
-                                        : (Config.ZoomSpeed / 100f)
-                                ),
-                            ImageTransform.ZOOM_MIN
-                        ),
-                        !input.ZoomAlt,
-                        true
-                    );
-                    return;
-
-                case Action.ToggleSmoothing:
-                    _ = appearance.ToggleSmoothing();
-                    return;
-                case Action.ToggleBackground:
-                    _ = appearance.ToggleBackground();
-                    return;
-                case Action.TransparencyToggle:
-                    _ = appearance.ToggleImageTransparency();
-                    return;
-                case Action.ToggleLock:
-                    _ = windowManager.ToggleLock();
-                    return;
-                case Action.ToggleAlwaysOnTop:
-                    _ = windowManager.ToggleAlwaysOnTop();
-                    return;
-                case Action.ToggleTitleBar:
-                    _ = windowManager.ToggleTitleBar();
-                    return;
-
-                case Action.NextFrame:
-                    animation.NextFrame();
-                    return;
-                case Action.PrevFrame:
-                    animation.PrevFrame();
-                    return;
-                case Action.PauseAnimation:
-                    _ = animation.ToggleAnimation();
-                    return;
-                case Action.PlaybackSpeedIncrease:
-                    animation.AdjustPlaybackSpeed(Config.AdjustPlaybackSpeedAmount / 100f);
-                    return;
-                case Action.PlaybackSpeedDecrease:
-                    animation.AdjustPlaybackSpeed(-(Config.AdjustPlaybackSpeedAmount / 100f));
-                    return;
-                case Action.PlaybackSpeedReset:
-                    animation.ResetPlaybackSpeed();
-                    return;
-
-                case Action.OpenSettings:
-                    viewer.FileOps.OpenConfig();
-                    return;
-                case Action.ResetImage:
-                    transform.ResetImage();
-                    return;
-                case Action.OpenAtLocation:
-                    viewer.FileOps.OpenFileAtLocation();
-                    return;
-                case Action.Delete:
-                    viewer.FileOps.DeleteFile();
-                    return;
-                case Action.Copy:
-                    viewer.FileOps.CopyFile();
-                    return;
-                case Action.CopyAsImage:
-                    viewer.FileOps.CopyAsImage();
-                    return;
-                case Action.OpenDuplicateImage:
-                    viewer.FileOps.OpenDuplicateWindow();
-                    return;
-                case Action.OpenFullDuplicateImage:
-                    viewer.FileOps.OpenDuplicateWindow(true);
-                    return;
-                case Action.RandomImage:
-                    folder.RandomImage();
-                    return;
-
-                case Action.MoveLeft:
-                    if (input.Dragging)
-                        return;
-                    windowManager.Move(
-                        -(input.ZoomFaster ? Config.MoveSpeedFast : Config.MoveSpeed),
-                        0
-                    );
-                    return;
-                case Action.MoveRight:
-                    if (input.Dragging)
-                        return;
-                    windowManager.Move(
-                        input.ZoomFaster ? Config.MoveSpeedFast : Config.MoveSpeed,
-                        0
-                    );
-                    return;
-                case Action.MoveUp:
-                    if (input.Dragging)
-                        return;
-                    windowManager.Move(
-                        0,
-                        -(input.ZoomFaster ? Config.MoveSpeedFast : Config.MoveSpeed)
-                    );
-                    return;
-                case Action.MoveDown:
-                    if (input.Dragging)
-                        return;
-                    windowManager.Move(
-                        0,
-                        input.ZoomFaster ? Config.MoveSpeedFast : Config.MoveSpeed
-                    );
-                    return;
-
-                case Action.TransparencyIncrease:
-                    appearance.AdjustImageTransparency(-1);
-                    return;
-                case Action.TransparencyDecrease:
-                    appearance.AdjustImageTransparency(1);
-                    return;
-
-                case Action.UndoCrop:
-                    viewer.Crop.UndoCrop();
-                    return;
-                case Action.ExitAll:
-                    FileOperations.ExitAllInstances();
-                    return;
-                case Action.RerenderSVG:
-                    transform.RenderSVGAtCurrentZoom();
-                    return;
-
-                case Action.VisitWebsite:
-                    FileOperations.VisitWebsite();
-                    return;
-
-                case Action.SortName:
-                    folder.ChangeSortBy(SortBy.Name);
-                    return;
-                case Action.SortDate:
-                    folder.ChangeSortBy(SortBy.Date);
-                    return;
-                case Action.SortDateModified:
-                    folder.ChangeSortBy(SortBy.DateModified);
-                    return;
-                case Action.SortDateCreated:
-                    folder.ChangeSortBy(SortBy.DateCreated);
-                    return;
-                case Action.SortSize:
-                    folder.ChangeSortBy(SortBy.Size);
-                    return;
-                case Action.SortAscending:
-                    folder.ChangeSortByDirection(SortDirection.Ascending);
-                    return;
-                case Action.SortDescending:
-                    folder.ChangeSortByDirection(SortDirection.Descending);
-                    return;
-            }
+            if (Handlers.TryGetValue(action, out var handler))
+                handler.Run();
         }
 
         public void DoCustomAction(string actionKey)

@@ -3,11 +3,12 @@ using SFML.System;
 using SFML.Window;
 using vimage.Display;
 using vimage.Utils;
+using Action = vimage.Common.Action;
 
 namespace vimage.Modules
 {
     /// <summary>Window management: position, size, always on top, click-through, etc.</summary>
-    internal sealed class WindowManager(ImageViewer viewer)
+    internal sealed class WindowManager(ImageViewer viewer) : Module(viewer)
     {
         /// <summary>
         /// Instead of setting the Window Position directly when the image is going to be Updated, this is set.
@@ -17,7 +18,6 @@ namespace vimage.Modules
         public Vector2u NextWindowSize = new();
 
         public bool ShowTitleBar = false;
-        public bool Locked = false;
         public bool AlwaysOnTop = false;
         private bool AlwaysOnTopForced = false;
 
@@ -25,16 +25,93 @@ namespace vimage.Modules
         /// If true will turn AlwaysOnTop mode on next update if the window height >= monitor height and window width is less than monitor width.
         /// If the window is wider and taller than the monitor it will automatically be above the task bar anyway.
         /// </summary>
-        public bool ForceAlwaysOnTopNextTick = false;
+        private bool ForceAlwaysOnTopNextTick = false;
         public bool ClickThroughAble = false;
 
-        private RenderWindow Window => viewer.Window;
+        public bool Dragging = false;
+        private Vector2i DragPos = new();
+
+        /// <summary>If true will prevent the window going outside of the monitor bounds when dragging or zooming.</summary>
+        public bool DragLimitToBoundsMod = false;
+
+        public override void Setup()
+        {
+            AddModifier(Action.Drag, start: DragStart, end: () => Dragging = false);
+            AddModifier(Action.DragLimitToMonitorBounds, held => DragLimitToBoundsMod = held);
+
+            AddAction(Action.MoveLeft, () => MoveInDirection(-1, 0), whileHeld: true);
+            AddAction(Action.MoveRight, () => MoveInDirection(1, 0), whileHeld: true);
+            AddAction(Action.MoveUp, () => MoveInDirection(0, -1), whileHeld: true);
+            AddAction(Action.MoveDown, () => MoveInDirection(0, 1), whileHeld: true);
+            AddAction(
+                Action.ToggleLock,
+                () => ToggleLock(),
+                whenLocked: true,
+                isChecked: () => Viewer.Input.Locked
+            );
+            AddAction(
+                Action.ToggleAlwaysOnTop,
+                () => ToggleAlwaysOnTop(),
+                isChecked: () => AlwaysOnTop
+            );
+            AddAction(
+                Action.ToggleClickThroughAble,
+                () => ToggleClickThroughAble(),
+                isChecked: () => ClickThroughAble
+            );
+            AddAction(Action.ToggleTitleBar, () => ToggleTitleBar(), isChecked: () => ShowTitleBar);
+
+            AddArgument<int>("-x", x => SetNextPosition(x, NextWindowPos.Y));
+            AddArgument<int>("-y", y => SetNextPosition(NextWindowPos.X, y));
+            AddToggleArgument("-lock", ToggleLock);
+            AddToggleArgument("-alwaysOnTop", ToggleAlwaysOnTop);
+            AddToggleArgument("-clickThrough", ToggleClickThroughAble);
+            AddToggleArgument("-titleBar", ToggleTitleBar);
+            AddToggleArgument("-taskbarIcon", ToggleTaskBarIconVisible);
+
+            Window.MouseMoved += OnMouseMoved;
+        }
+
+        public override void OnConfigReloaded()
+        {
+            if (ShowTitleBar != Config.ShowTitleBar)
+                _ = ToggleTitleBar();
+        }
+
+        public override bool NeedsTick => Dragging || ForceAlwaysOnTopNextTick;
+
+        public override bool Update(float deltaTime)
+        {
+            if (!Dragging)
+                return false;
+            UpdateDrag();
+            return true;
+        }
+
+        public override void LateUpdate()
+        {
+            if (ForceAlwaysOnTopNextTick)
+                ForceAlwaysOnTop();
+        }
+
+        private void OnMouseMoved(object? sender, MouseMoveEventArgs e)
+        {
+            if (Dragging)
+                UnforceAlwaysOnTop();
+        }
+
+        private void DragStart()
+        {
+            if (!Dragging)
+                DragPos = Viewer.Input.MousePos;
+            Dragging = true;
+        }
 
         /// <summary>Where to position the window when first opening an image.</summary>
         public Vector2i GetInitialPosition(Vector2i mousePos)
         {
-            var transform = viewer.Transform;
-            var config = viewer.Config;
+            var transform = Viewer.Transform;
+            var config = Config;
 
             // Position window at mouse position?
             var winPos = mousePos;
@@ -91,15 +168,13 @@ namespace vimage.Modules
         }
 
         /// <summary>Moves the window to follow the mouse while dragging (called every tick).</summary>
-        public void UpdateDrag()
+        private void UpdateDrag()
         {
-            var input = viewer.Input;
-
             NextWindowPos = new Vector2i(
-                Mouse.GetPosition().X - input.DragPos.X,
-                Mouse.GetPosition().Y - input.DragPos.Y
+                Mouse.GetPosition().X - DragPos.X,
+                Mouse.GetPosition().Y - DragPos.Y
             );
-            if (input.DragLimitToBoundsMod)
+            if (DragLimitToBoundsMod)
             {
                 // limit to monitor bounds
                 var currentBounds = ImageViewerUtils.GetCurrentBounds(Mouse.GetPosition());
@@ -132,25 +207,35 @@ namespace vimage.Modules
                 else if (NextWindowPos.Y > bottom)
                     NextWindowPos.Y = bottom;
             }
-            Window.Position = ShowTitleBar
-                ? NextWindowPos - DWM.GetTitleBarDifference(Window.NativeHandle)
-                : NextWindowPos;
+            if (ShowTitleBar)
+                NextWindowPos -= DWM.GetTitleBarDifference(Window.NativeHandle);
+            Window.Position = NextWindowPos;
         }
 
-        /// <summary>Moves the window by the given amount immediately.</summary>
-        public void Move(int x, int y)
+        private void SetNextPosition(int x, int y)
         {
-            NextWindowPos.X += x;
-            NextWindowPos.Y += y;
+            NextWindowPos = new Vector2i(x, y);
+            Viewer.Updated = true;
+        }
+
+        /// <summary>Moves the window in the given direction immediately.</summary>
+        private void MoveInDirection(int x, int y)
+        {
+            if (Dragging)
+                return;
+            var speed = Viewer.Transform.ZoomFaster ? Config.MoveSpeedFast : Config.MoveSpeed;
+            NextWindowPos.X += x * speed;
+            NextWindowPos.Y += y * speed;
             Window.Position = NextWindowPos;
         }
 
         public bool ToggleLock(int val = -1)
         {
-            Locked = val == -1 ? !Locked : val == 1;
-            viewer.Input.Dragging = false;
+            var input = Viewer.Input;
+            input.Locked = val == -1 ? !input.Locked : val == 1;
+            Dragging = false;
 
-            return Locked;
+            return input.Locked;
         }
 
         public bool ToggleAlwaysOnTop(int val = -1)
@@ -165,7 +250,7 @@ namespace vimage.Modules
             return AlwaysOnTop;
         }
 
-        public void ForceAlwaysOnTop()
+        private void ForceAlwaysOnTop()
         {
             ForceAlwaysOnTopNextTick = false;
             AlwaysOnTop = true;
@@ -239,12 +324,12 @@ namespace vimage.Modules
             if (ShowTitleBar)
             {
                 Window.Position -= DWM.GetTitleBarDifference(Window.NativeHandle);
-                viewer.Transform.Zoom(viewer.Transform.CurrentZoom, true);
+                Viewer.Transform.Zoom(Viewer.Transform.CurrentZoom, true);
             }
             else
             {
                 NextWindowPos = Window.Position + diff;
-                viewer.Updated = true;
+                Viewer.Updated = true;
             }
 
             return ShowTitleBar;

@@ -2,14 +2,13 @@ using System;
 using SFML.Graphics;
 using vimage.Display;
 using vimage.Utils;
+using Action = vimage.Common.Action;
 
 namespace vimage.Modules
 {
     /// <summary>Controls the appearance of the image (smoothing, colour/transparency and the background).</summary>
-    internal sealed class ImageAppearance(ImageViewer viewer)
+    internal sealed class ImageAppearance(ImageViewer viewer) : Module(viewer)
     {
-        private readonly ImageViewer viewer = viewer;
-
         public Color ImageColor = Color.White;
         public bool BackgroundsForImagesWithTransparency = viewer
             .Config
@@ -18,9 +17,47 @@ namespace vimage.Modules
             viewer.Config.BackgroundColour
         );
 
+        public override void Setup()
+        {
+            AddAction(Action.ToggleSmoothing, () => ToggleSmoothing(), isChecked: Smoothing);
+            AddAction(
+                Action.ToggleBackground,
+                () => ToggleBackground(),
+                isChecked: () => BackgroundsForImagesWithTransparency
+            );
+            AddAction(Action.TransparencyToggle, () => ToggleImageTransparency());
+            AddAction(
+                Action.TransparencyIncrease,
+                () => AdjustImageTransparency(-1),
+                whileHeld: true
+            );
+            AddAction(
+                Action.TransparencyDecrease,
+                () => AdjustImageTransparency(1),
+                whileHeld: true
+            );
+
+            AddArgument<string>("-color", SetImageColorFromHex);
+            AddArgument<string>("-colour", SetImageColorFromHex);
+            AddArgument<byte>("-alpha", SetImageTransparency);
+            AddToggleArgument("-smoothing", ToggleSmoothing);
+            AddToggleArgument("-background", ToggleBackground);
+            AddToggleArgument("-defaultTransparency", ToggleImageTransparency);
+        }
+
+        public override void OnConfigReloaded()
+        {
+            var newBackColour = ImageViewerUtils.ParseHexColour(Config.BackgroundColour);
+            if (BackgroundColour == newBackColour)
+                return;
+            BackgroundColour = newBackColour;
+            if (BackgroundsForImagesWithTransparency)
+                Viewer.Update();
+        }
+
         public bool ToggleSmoothing(int val = -1)
         {
-            var image = viewer.Image;
+            var image = Viewer.Image;
             if (image is AnimatedImage animatedImage)
                 animatedImage.Data.Smooth = val == -1 ? !animatedImage.Data.Smooth : (val == 1);
             else if (image is Sprite sprite)
@@ -36,14 +73,14 @@ namespace vimage.Modules
                         val == -1 ? !childSprite.Texture.Smooth : (val == 1);
                 }
             }
-            viewer.Updated = true;
+            Viewer.Updated = true;
 
             return Smoothing();
         }
 
         public bool Smoothing()
         {
-            var image = viewer.Image;
+            var image = Viewer.Image;
             if (image is AnimatedImage animatedImage)
                 return animatedImage.Data.Smooth;
             else if (image is Sprite sprite)
@@ -61,7 +98,7 @@ namespace vimage.Modules
         {
             BackgroundsForImagesWithTransparency =
                 val == -1 ? !BackgroundsForImagesWithTransparency : val == 1;
-            viewer.Updated = true;
+            Viewer.Updated = true;
 
             return BackgroundsForImagesWithTransparency;
         }
@@ -70,29 +107,19 @@ namespace vimage.Modules
         {
             if ((val == -1 && ImageColor == Color.White) || val == 1)
             {
-                ImageColor = ImageViewerUtils.ParseHexColour(viewer.Config.TransparencyToggleValue);
+                ImageColor = ImageViewerUtils.ParseHexColour(Config.TransparencyToggleValue);
             }
             else
                 ImageColor = Color.White;
             SetImageColor(ImageColor);
-            viewer.Updated = true;
+            Viewer.Updated = true;
 
             return true;
         }
 
         public void AdjustImageTransparency(int amount = 1)
         {
-            var config = viewer.Config;
-            var adjustment =
-                amount
-                * (
-                    255
-                    * (
-                        viewer.Input.ZoomFaster
-                            ? (config.ZoomSpeedFast / 100f)
-                            : (config.ZoomSpeed / 100f)
-                    )
-                );
+            var adjustment = amount * 255 * Viewer.Transform.ZoomStep;
             SetImageColor(
                 new Color(
                     ImageColor.R,
@@ -101,21 +128,27 @@ namespace vimage.Modules
                     (byte)Math.Clamp(ImageColor.A + adjustment, 2, 255)
                 )
             );
-            viewer.Updated = true;
+            Viewer.Updated = true;
         }
 
         public void SetImageTransparency(byte alpha = 255)
         {
             SetImageColor(new Color(ImageColor.R, ImageColor.G, ImageColor.B, alpha));
-            viewer.Updated = true;
+            Viewer.Updated = true;
+        }
+
+        private void SetImageColorFromHex(string hex)
+        {
+            SetImageColor(ImageViewerUtils.ParseHexColour(hex));
+            Viewer.Updated = true;
         }
 
         public void SetImageColor(Color color)
         {
             ImageColor = color;
-            if (viewer.Image is DisplayObject obj)
+            if (Viewer.Image is DisplayObject obj)
                 obj.Color = color;
-            else if (viewer.Image is Sprite sprite)
+            else if (Viewer.Image is Sprite sprite)
                 sprite.Color = color;
         }
     }

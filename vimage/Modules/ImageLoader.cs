@@ -11,34 +11,37 @@ using vimage.Utils;
 namespace vimage.Modules
 {
     /// <summary>Loads images (from a file or the clipboard) and sets up the view/window for them.</summary>
-    internal sealed class ImageLoader(ImageViewer viewer)
+    internal sealed class ImageLoader(ImageViewer viewer) : Module(viewer)
     {
         /// <summary>Bitmap of image loaded via Clipboard (used to copy it back into clipboard).</summary>
         public System.Drawing.Bitmap? ClipboardBitmap;
 
         private bool LoadedClipboardImage = false;
 
-        private Config Config => viewer.Config;
-        private RenderWindow Window => viewer.Window;
-        private ImageTransform Transform => viewer.Transform;
-        private WindowManager WindowManager => viewer.WindowManager;
+        private ImageTransform Transform => Viewer.Transform;
+        private WindowManager WindowManager => Viewer.WindowManager;
+
+        public override void Setup()
+        {
+            AddArgument("-clearMemory", () => Graphics.ClearMemory(Viewer.Image, Viewer.File));
+        }
 
         private bool LoadImage(string fileName)
         {
-            viewer.File = fileName;
+            Viewer.File = fileName;
 
             // Check if file still exists
             if (!File.Exists(fileName))
             {
                 Graphics.RemoveFileFromMemory(fileName);
-                viewer.Folder.FolderContents.Remove(fileName);
+                Viewer.Folder.FolderContents.Remove(fileName);
                 return false;
             }
 
             var loaded = Graphics.LoadImage(fileName);
-            viewer.Image = loaded?.Image;
+            Viewer.Image = loaded?.Image;
 
-            if (viewer.Image is null)
+            if (Viewer.Image is null)
                 return false;
 
             Transform.ResetSize();
@@ -49,7 +52,7 @@ namespace vimage.Modules
 
         private bool LoadImageFromClipboard()
         {
-            viewer.File = "";
+            Viewer.File = "";
             LoadedClipboardImage = false;
 
             var thread = new Thread(() =>
@@ -79,9 +82,9 @@ namespace vimage.Modules
                 }
 
                 ClipboardBitmap = new System.Drawing.Bitmap(image);
-                viewer.Image = new Sprite(new Texture(stream));
+                Viewer.Image = new Sprite(new Texture(stream));
 
-                if (viewer.Image == null)
+                if (Viewer.Image == null)
                 {
                     LoadedClipboardImage = false;
                     return;
@@ -102,17 +105,17 @@ namespace vimage.Modules
         public bool ChangeImage(string fileName)
         {
             var transform = Transform;
-            var appearance = viewer.Appearance;
+            var appearance = Viewer.Appearance;
 
-            viewer.Input.Dragging = false;
-            var prevSize = viewer.Image == null ? new Vector2u() : transform.Size;
-            float prevRotation = viewer.Image == null ? 0 : transform.Rotation;
+            WindowManager.Dragging = false;
+            var prevSize = Viewer.Image == null ? new Vector2u() : transform.Size;
+            float prevRotation = Viewer.Image == null ? 0 : transform.Rotation;
             int prevDefaultRotation = transform.DefaultRotation;
 
             var bounds = ImageViewerUtils.GetCurrentBounds(
                 Window.Position
                     + (
-                        viewer.Image == null
+                        Viewer.Image == null
                             ? new Vector2i()
                             : new Vector2i(
                                 (int)(transform.Size.X * transform.CurrentZoom) / 2,
@@ -122,8 +125,8 @@ namespace vimage.Modules
             );
 
             // Dispose of previous image
-            viewer.Image?.Dispose();
-            viewer.Image = null;
+            Viewer.Image?.Dispose();
+            Viewer.Image = null;
 
             // Load new image
             if (fileName != "" && !LoadImage(fileName))
@@ -140,14 +143,14 @@ namespace vimage.Modules
                 false
             );
             // Smoothing
-            if (viewer.Image is AnimatedImage animatedImage)
+            if (Viewer.Image is AnimatedImage animatedImage)
             {
                 animatedImage.Data.Smooth =
                     Math.Min(transform.Size.X, transform.Size.Y) >= Config.SmoothingMinImageSize
                     && Config.SmoothingDefault;
                 animatedImage.Data.Mipmap = Config.Mipmapping;
             }
-            else if (viewer.Image is Sprite sprite)
+            else if (Viewer.Image is Sprite sprite)
             {
                 sprite.Texture.Smooth =
                     Math.Min(transform.Size.X, transform.Size.Y) >= Config.SmoothingMinImageSize
@@ -157,7 +160,7 @@ namespace vimage.Modules
             }
 
             // Color
-            if (viewer.Image is not null && appearance.ImageColor != Color.White)
+            if (Viewer.Image is not null && appearance.ImageColor != Color.White)
                 appearance.SetImageColor(appearance.ImageColor);
 
             // Don't keep current zoom value if it wasn't set by user
@@ -298,7 +301,7 @@ namespace vimage.Modules
             );
 
             Window.SetTitle(fileName == "" ? "vimage" : Path.GetFileName(fileName) + " - vimage");
-            viewer.ContextMenu?.Setup();
+            Viewer.ContextMenu?.Setup();
 
             if (
                 WindowManager.NextWindowSize.X == bounds.Width
@@ -306,7 +309,7 @@ namespace vimage.Modules
             )
                 DWM.PreventExlusiveFullscreen(Window); // prevent exlusive fullscreen when image is the same size as current screen
 
-            viewer.Crop.ViewStateHistory.Clear();
+            Viewer.Crop.ViewStateHistory.Clear();
 
             return true;
 

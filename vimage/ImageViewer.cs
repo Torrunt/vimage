@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Reflection;
 using System.Threading;
@@ -10,6 +11,7 @@ using vimage.Input;
 using vimage.Modules;
 using vimage.UI;
 using vimage.Utils;
+using Module = vimage.Modules.Module;
 
 namespace vimage
 {
@@ -23,16 +25,20 @@ namespace vimage
             Assembly
                 .GetExecutingAssembly()
                 .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
-                ?.InformationalVersion?.Split('+')[0] ?? "#";
+                ?.InformationalVersion?.Split('+')[0]
+            ?? "#";
 
         public RenderWindow Window;
         public SFML.ObjectBase? Image;
         public string File = "";
         public readonly ContextMenu? ContextMenu;
 
+        public readonly ActionDispatcher Actions;
+        public readonly CommandLineArgs Arguments;
+
+        private readonly List<Module> Modules = [];
         public readonly ConfigManager ConfigManager;
         public readonly InputHandler Input;
-        public readonly ActionDispatcher Actions;
         public readonly ImageTransform Transform;
         public readonly CropTool Crop;
         public readonly WindowManager WindowManager;
@@ -41,7 +47,6 @@ namespace vimage
         public readonly ImageLoader Loader;
         public readonly FolderNavigator Folder;
         public readonly FileOperations FileOps;
-        public readonly CommandLineArgs Arguments;
 
         public Config Config => ConfigManager.Config;
 
@@ -74,18 +79,18 @@ namespace vimage
             DWM.DwmEnableBlurBehindWindow(Window.NativeHandle, ref bb);
 
             // Modules
-            ConfigManager = new ConfigManager(this);
-            Input = new InputHandler(this);
             Actions = new ActionDispatcher(this);
-            Transform = new ImageTransform(this);
-            Crop = new CropTool(this);
-            WindowManager = new WindowManager(this);
-            Appearance = new ImageAppearance(this);
-            Animation = new AnimationController(this);
-            Loader = new ImageLoader(this);
-            Folder = new FolderNavigator(this);
-            FileOps = new FileOperations(this);
-            Arguments = new CommandLineArgs(this);
+            Arguments = new CommandLineArgs();
+            ConfigManager = AddModule(new ConfigManager(this)); // first, the others use the config
+            Input = AddModule(new InputHandler(this));
+            Transform = AddModule(new ImageTransform(this));
+            WindowManager = AddModule(new WindowManager(this));
+            Crop = AddModule(new CropTool(this));
+            Appearance = AddModule(new ImageAppearance(this));
+            Animation = AddModule(new AnimationController(this));
+            Loader = AddModule(new ImageLoader(this));
+            Folder = AddModule(new FolderNavigator(this));
+            FileOps = AddModule(new FileOperations(this));
 
             Graphics.MaxTextures = (uint)Config.MaxTextures;
             Graphics.MaxAnimations = (uint)Config.MaxAnimations;
@@ -122,16 +127,18 @@ namespace vimage
 
             // Create Context Menu
             ContextMenu = new ContextMenu(this);
-            ContextMenu.LoadItems(
-                Config.ContextMenu,
-                Config.ContextMenu_Animation,
-                Config.ContextMenu_Animation_InsertAtIndex
-            );
-            ContextMenu.Setup(true);
+            ContextMenu.Reload();
 
             // Interaction
             Window.Closed += OnWindowClosed;
-            Input.Attach(Window);
+        }
+
+        private T AddModule<T>(T module)
+            where T : Module
+        {
+            Modules.Add(module);
+            module.Setup();
+            return module;
         }
 
         /// <summary>Runs the main loop until the window is closed.</summary>
@@ -165,36 +172,15 @@ namespace vimage
                 // Process events
                 Window.DispatchEvents();
 
-                if (ConfigManager.ReloadConfigNextTick)
-                {
-                    ConfigManager.ReloadConfig();
-                    ConfigManager.ReloadConfigNextTick = false;
-                }
-
                 doRedraw = false;
 
-                // Animated Image?
-                if (Image is AnimatedImage animatedImage)
-                {
-                    var imageUpdated = animatedImage.Update((float)clock.Elapsed.TotalMilliseconds);
-                    if (!Updated && imageUpdated)
-                        doRedraw = true;
-                }
+                // Update Modules
+                var deltaTime = (float)clock.Elapsed.TotalMilliseconds;
                 clock.Restart();
+                foreach (var module in Modules)
+                    doRedraw |= module.Update(deltaTime);
 
-                // Drag Window
-                if (Input.Dragging)
-                {
-                    WindowManager.UpdateDrag();
-                    doRedraw = true;
-                }
-                else if (Crop.Cropping)
-                {
-                    Crop.Update();
-                    doRedraw = true;
-                }
-
-                // Update
+                // Update Window
                 if (Updated)
                 {
                     Updated = false;
@@ -207,11 +193,8 @@ namespace vimage
                 if (doRedraw)
                     Redraw();
 
-                if (WindowManager.ForceAlwaysOnTopNextTick)
-                    WindowManager.ForceAlwaysOnTop();
-
-                if (Folder.PreloadNextImageStart)
-                    Folder.PreloadNextImage();
+                foreach (var module in Modules)
+                    module.LateUpdate();
             }
         }
 
@@ -219,14 +202,7 @@ namespace vimage
 
         /// <summary>Whether the main loop needs to update this frame.</summary>
         private bool NeedsTick() =>
-            CloseNextTick
-            || ConfigManager.ReloadConfigNextTick
-            || Updated
-            || Input.Dragging
-            || Crop.Cropping
-            || WindowManager.ForceAlwaysOnTopNextTick
-            || Folder.PreloadNextImageStart
-            || Image is AnimatedImage { Playing: true };
+            CloseNextTick || Updated || Modules.Exists(module => module.NeedsTick);
 
         public void Redraw()
         {
@@ -250,9 +226,17 @@ namespace vimage
             if (Image is IDrawable drawable)
                 Window.Draw(drawable);
             // Draw Other
-            Crop.Draw();
+            foreach (var module in Modules)
+                module.Draw();
             // Update the window
             Window.Display();
+        }
+
+        public void OnConfigReloaded()
+        {
+            foreach (var module in Modules)
+                module.OnConfigReloaded();
+            ContextMenu?.Reload();
         }
 
         private void OnWindowClosed(object? sender, EventArgs e)

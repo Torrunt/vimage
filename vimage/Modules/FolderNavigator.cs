@@ -7,11 +7,12 @@ using System.Threading.Tasks;
 using vimage.Common;
 using vimage.Display;
 using vimage.Utils;
+using Action = vimage.Common.Action;
 
 namespace vimage.Modules
 {
     /// <summary>Controls the navigation of images in the same folder.</summary>
-    internal sealed class FolderNavigator(ImageViewer viewer)
+    internal sealed class FolderNavigator(ImageViewer viewer) : Module(viewer)
     {
         public List<string> FolderContents = [];
         public int FolderPosition = 0;
@@ -27,12 +28,47 @@ namespace vimage.Modules
 
         /// <summary>0=false, 1=next, -1=prev.</summary>
         private int PreloadingNextImage = 0;
-        public bool PreloadNextImageStart = false;
+        private bool PreloadNextImageStart = false;
         private bool PreloadingImage = false;
 
         private static readonly Random rnd = new();
 
-        private Config Config => viewer.Config;
+        public override void Setup()
+        {
+            AddAction(Action.NextImage, NextImage);
+            AddAction(Action.PrevImage, PrevImage);
+            AddAction(Action.RandomImage, RandomImage);
+
+            AddSortBy(Action.SortName, SortBy.Name);
+            AddSortBy(Action.SortDate, SortBy.Date);
+            AddSortBy(Action.SortDateModified, SortBy.DateModified);
+            AddSortBy(Action.SortDateCreated, SortBy.DateCreated);
+            AddSortBy(Action.SortSize, SortBy.Size);
+            AddSortDirection(Action.SortAscending, SortDirection.Ascending);
+            AddSortDirection(Action.SortDescending, SortDirection.Descending);
+
+            AddArgument("-next", NextImage);
+            AddArgument("-prev", PrevImage);
+            AddArgument("-random", RandomImage);
+        }
+
+        private void AddSortBy(Action action, SortBy by) =>
+            AddAction(action, () => ChangeSortBy(by), isChecked: () => SortImagesBy == by);
+
+        private void AddSortDirection(Action action, SortDirection dir) =>
+            AddAction(
+                action,
+                () => ChangeSortByDirection(dir),
+                isChecked: () => SortImagesByDir == dir
+            );
+
+        public override bool NeedsTick => PreloadNextImageStart;
+
+        public override void LateUpdate()
+        {
+            if (PreloadNextImageStart)
+                PreloadNextImage();
+        }
 
         /// <summary>
         /// Gets/Sets the folder sorting.
@@ -59,7 +95,7 @@ namespace vimage.Modules
             });
         }
 
-        public void PreloadNextImage()
+        private void PreloadNextImage()
         {
             if (PreloadingImage || PreloadingNextImage == 0 || FolderContents.Count <= 1)
                 return;
@@ -97,7 +133,7 @@ namespace vimage.Modules
             if (!ChangeToFirstLoadableImage([.. files]))
                 return;
 
-            viewer.Update();
+            Viewer.Update();
 
             // Preload next image?
             if (Config.PreloadNextImage)
@@ -123,7 +159,7 @@ namespace vimage.Modules
             if (!ChangeToFirstLoadableImage([.. files]))
                 return;
 
-            viewer.Update();
+            Viewer.Update();
 
             // Preload next image?
             if (Config.PreloadNextImage)
@@ -155,10 +191,10 @@ namespace vimage.Modules
             if (files.Count == 0)
                 return false;
 
-            var currentFile = viewer.File;
+            var currentFile = Viewer.File;
             foreach (var file in files)
             {
-                if (viewer.Loader.ChangeImage(file))
+                if (Viewer.Loader.ChangeImage(file))
                 {
                     FolderPosition = FolderContents.IndexOf(file);
                     return true;
@@ -167,14 +203,14 @@ namespace vimage.Modules
 
             // None of them loaded - go back to the current image
             // (ChangeImage disposes the current image before trying to load the new one)
-            if (!viewer.Loader.ChangeImage(currentFile))
+            if (!Viewer.Loader.ChangeImage(currentFile))
             {
                 // Can't load that either (ie: it was deleted)
-                viewer.CloseNextTick = true;
+                Viewer.CloseNextTick = true;
                 return false;
             }
             FolderPosition = FolderContents.IndexOf(currentFile);
-            viewer.Update();
+            Viewer.Update();
             return false;
         }
 
@@ -218,7 +254,7 @@ namespace vimage.Modules
             if (FolderContents.Count > 0)
                 return;
 
-            var file = viewer.File;
+            var file = Viewer.File;
             if (file == "")
             {
                 FolderContents = [];
@@ -331,11 +367,11 @@ namespace vimage.Modules
             ];
 
             // Current image isn't in the window (ie: hidden file or the explorer window was closed)
-            if (!contents.Contains(viewer.File))
+            if (!contents.Contains(Viewer.File))
                 return false;
 
             FolderContents = contents;
-            FolderPosition = FolderContents.IndexOf(viewer.File);
+            FolderPosition = FolderContents.IndexOf(Viewer.File);
             return true;
         }
     }

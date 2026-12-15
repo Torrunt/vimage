@@ -5,11 +5,12 @@ using SFML.Window;
 using vimage.Common;
 using vimage.Display;
 using vimage.Utils;
+using Action = vimage.Common.Action;
 
 namespace vimage.Modules
 {
     /// <summary>Controls the transform of the image (size, rotation, flipping).</summary>
-    internal sealed class ImageTransform(ImageViewer viewer)
+    internal sealed class ImageTransform(ImageViewer viewer) : Module(viewer)
     {
         public const float ZOOM_MIN = 0.05f;
         public const float ZOOM_MAX = 75f;
@@ -24,9 +25,84 @@ namespace vimage.Modules
         public bool FitToMonitorWidth = false;
         public bool FitToMonitorHeightForced = false;
 
-        private Config Config => viewer.Config;
-        private RenderWindow Window => viewer.Window;
-        private WindowManager WindowManager => viewer.WindowManager;
+        /// <summary>If true will use the fast speed for zooming, moving and adjusting transparency.</summary>
+        public bool ZoomFaster = false;
+
+        /// <summary>If true will zoom from the top-left corner of the window instead of the center.</summary>
+        private bool ZoomAlt = false;
+
+        /// <summary>If true will resize based on working area instead of bounds (ie: screen area minus task bar).</summary>
+        private bool FitToMonitorAlt = false;
+
+        /// <summary>View center to use after the current arguments have been applied.</summary>
+        private Vector2f ArgumentCenter = new();
+        private bool ViewChangedByArguments = false;
+
+        /// <summary>Amount to adjust the zoom by.</summary>
+        public float ZoomStep => (ZoomFaster ? Config.ZoomSpeedFast : Config.ZoomSpeed) / 100f;
+
+        private WindowManager WindowManager => Viewer.WindowManager;
+
+        public override void Setup()
+        {
+            AddModifier(Action.ZoomFaster, held => ZoomFaster = held);
+            AddModifier(Action.ZoomAlt, held => ZoomAlt = held);
+            AddModifier(Action.FitToMonitorAlt, held => FitToMonitorAlt = held);
+
+            AddAction(
+                Action.ZoomIn,
+                () => Zoom(Math.Min(CurrentZoom + ZoomStep, ZOOM_MAX), !ZoomAlt, true),
+                whileHeld: true
+            );
+            AddAction(
+                Action.ZoomOut,
+                () => Zoom(Math.Max(CurrentZoom - ZoomStep, ZOOM_MIN), !ZoomAlt, true),
+                whileHeld: true
+            );
+            AddAction(Action.RotateClockwise, () => RotateImage(Rotation + 90));
+            AddAction(Action.RotateAntiClockwise, () => RotateImage(Rotation - 90));
+            AddAction(Action.Flip, () => FlipImage(), isChecked: () => FlippedX);
+            AddAction(
+                Action.FitToMonitorHeight,
+                () => ToggleFitToMonitor(LimitImagesToMonitorOption.Height),
+                isChecked: () => FitToMonitorHeight
+            );
+            AddAction(
+                Action.FitToMonitorWidth,
+                () => ToggleFitToMonitor(LimitImagesToMonitorOption.Width),
+                isChecked: () => FitToMonitorWidth
+            );
+            AddAction(
+                Action.FitToMonitorAuto,
+                () => ToggleFitToMonitor(LimitImagesToMonitorOption.Auto)
+            );
+            AddAction(Action.ResetImage, ResetImage);
+            AddAction(Action.RerenderSVG, RenderSVGAtCurrentZoom);
+
+            AddArgument<uint>("-sizeX", x => SetViewFromArgument(() => Size.X = x));
+            AddArgument<uint>("-sizeY", y => SetViewFromArgument(() => Size.Y = y));
+            AddArgument<float>("-centerX", x => SetViewFromArgument(() => ArgumentCenter.X = x));
+            AddArgument<float>("-centerY", y => SetViewFromArgument(() => ArgumentCenter.Y = y));
+            AddArgument<float>("-zoom", ZoomFromArgument);
+            AddArgument<int>("-rotation", RotateFromArgument);
+            AddArgument("-reset", ResetImage);
+            AddArgument("-rerenderSVG", RenderSVGAtCurrentZoom);
+            AddArgument(
+                "-fitToMonitorHeight",
+                () => ToggleFitToMonitor(LimitImagesToMonitorOption.Height)
+            );
+            AddArgument(
+                "-fitToMonitorWidth",
+                () => ToggleFitToMonitor(LimitImagesToMonitorOption.Width)
+            );
+            AddArgument(
+                "-fitToMonitorAuto",
+                () => ToggleFitToMonitor(LimitImagesToMonitorOption.Auto)
+            );
+            AddToggleArgument("-flip", FlipImage);
+
+            Viewer.Arguments.Applied += OnArgumentsApplied;
+        }
 
         /// <summary>True if the image is rotated 90 or 270 degrees (so its width and height are swapped).</summary>
         public bool IsSideways => Rotation == 90 || Rotation == 270;
@@ -81,6 +157,38 @@ namespace vimage.Modules
             Window.Size = WindowManager.NextWindowSize;
         }
 
+        /// <summary>Changes the size/center of the view (the view is updated after all arguments have been applied).</summary>
+        private void SetViewFromArgument(System.Action set)
+        {
+            if (!ViewChangedByArguments)
+            {
+                ViewChangedByArguments = true;
+                ArgumentCenter = Window.GetView().Center;
+            }
+            set();
+            Viewer.Updated = true;
+        }
+
+        private void OnArgumentsApplied()
+        {
+            if (!ViewChangedByArguments)
+                return;
+            ViewChangedByArguments = false;
+            ApplyView(ArgumentCenter);
+        }
+
+        private void ZoomFromArgument(float value)
+        {
+            if (value != 0)
+                Zoom(value, true);
+        }
+
+        private void RotateFromArgument(int rotation)
+        {
+            if (Rotation != rotation)
+                RotateImage(rotation);
+        }
+
         /// <summary>Window position that keeps the window centered on the same point when resized to the new size.</summary>
         private Vector2i PositionKeepingCenter(Vector2u newSize)
         {
@@ -96,14 +204,14 @@ namespace vimage.Modules
         public void Zoom(float value, bool center = false, bool manualZoom = false)
         {
             // Prevent zooming while cropping
-            if (viewer.Crop.Cropping)
+            if (Viewer.Crop.Cropping)
                 return;
 
             // Limit zooming to prevent the going past the GPU's max texture size
             if (value > CurrentZoom && (uint)Math.Ceiling(Size.X * value) >= Texture.MaximumSize)
                 value = CurrentZoom;
 
-            var dragLimitToBoundsMod = viewer.Input.DragLimitToBoundsMod;
+            var dragLimitToBoundsMod = WindowManager.DragLimitToBoundsMod;
             var currentBounds = new IntRect();
             if (dragLimitToBoundsMod)
             {
@@ -121,7 +229,7 @@ namespace vimage.Modules
             float originalZoom = CurrentZoom;
             CurrentZoom = value;
 
-            viewer.Input.Dragging = false;
+            WindowManager.Dragging = false;
             WindowManager.UnforceAlwaysOnTop();
 
             if (WindowManager.ShowTitleBar && CurrentZoom <= originalZoom && ZoomedSize().X < 130)
@@ -186,7 +294,7 @@ namespace vimage.Modules
                 FitToMonitorWidth = false;
             }
 
-            viewer.Updated = true;
+            Viewer.Updated = true;
         }
 
         public void RotateImage(
@@ -226,7 +334,7 @@ namespace vimage.Modules
             if (WindowManager.ShowTitleBar && updateWindowSize)
                 Zoom(CurrentZoom, true); // make sure image is not too thin if title bar is on
 
-            viewer.Updated = true;
+            Viewer.Updated = true;
         }
 
         public bool FlipImage(int val = -1)
@@ -238,19 +346,19 @@ namespace vimage.Modules
                 IsSideways ? Math.Abs(view.Size.Y) * (FlippedX ? -1 : 1) : view.Size.Y
             );
             Window.SetView(view);
-            viewer.Redraw();
+            Viewer.Redraw();
 
             return FlippedX;
         }
 
         public void ToggleFitToMonitor(LimitImagesToMonitorOption dimension)
         {
-            if (viewer.Crop.Cropping)
+            if (Viewer.Crop.Cropping)
                 return;
 
             WindowManager.UnforceAlwaysOnTop();
 
-            var fitToMonitorAlt = viewer.Input.FitToMonitorAlt;
+            var fitToMonitorAlt = FitToMonitorAlt;
             IntRect bounds;
             var workingArea = ImageViewerUtils.GetCurrentWorkingArea(Mouse.GetPosition());
             bounds = fitToMonitorAlt
@@ -352,8 +460,8 @@ namespace vimage.Modules
             ResetTransform();
 
             // Color
-            if (viewer.Appearance.ImageColor != Color.White)
-                viewer.Appearance.SetImageColor(Color.White);
+            if (Viewer.Appearance.ImageColor != Color.White)
+                Viewer.Appearance.SetImageColor(Color.White);
 
             // Click-Through-Able?
             if (WindowManager.ClickThroughAble)
@@ -402,19 +510,19 @@ namespace vimage.Modules
             // Temporarily set always on top to bring it infront of the taskbar?
             WindowManager.ForceAlwaysOnTopCheck(bounds, workingArea);
 
-            viewer.Crop.ViewStateHistory.Clear();
+            Viewer.Crop.ViewStateHistory.Clear();
 
             if (Config.ClearMemoryOnResetImage)
-                Graphics.ClearMemory(viewer.Image, viewer.File);
+                Graphics.ClearMemory(Viewer.Image, Viewer.File);
         }
 
         public void ResetSize()
         {
-            if (viewer.Image is AnimatedImage animatedImage)
+            if (Viewer.Image is AnimatedImage animatedImage)
                 Size = animatedImage.Texture.Size;
-            else if (viewer.Image is DisplayObject displayObject)
+            else if (Viewer.Image is DisplayObject displayObject)
                 Size = displayObject.Texture.Size;
-            else if (viewer.Image is Sprite sprite)
+            else if (Viewer.Image is Sprite sprite)
                 Size = sprite.Texture.Size;
         }
 
@@ -422,8 +530,8 @@ namespace vimage.Modules
         {
             if (
                 CurrentZoom == 1
-                || viewer.Image is null
-                || !viewer.File.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)
+                || Viewer.Image is null
+                || !Viewer.File.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)
             )
                 return;
 
@@ -434,7 +542,7 @@ namespace vimage.Modules
             var densityY = targetHeight / (Size.Y / 72.0);
 
             var texture = Graphics.GetTexture(
-                viewer.File,
+                Viewer.File,
                 new ImageMagick.MagickReadSettings
                 {
                     Density = new ImageMagick.Density(densityX, densityY),
@@ -447,7 +555,7 @@ namespace vimage.Modules
             if (texture == null || texture is not SingleTexture tex)
                 return;
 
-            viewer.Image = new Sprite(tex.Texture);
+            Viewer.Image = new Sprite(tex.Texture);
             ResetTransform();
         }
     }

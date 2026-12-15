@@ -5,26 +5,41 @@ using System.Linq;
 using System.Threading;
 using SFML.Graphics;
 using vimage.Display;
+using Action = vimage.Common.Action;
 
 namespace vimage.Modules
 {
     /// <summary>Actions on the current file or the app itself.</summary>
-    internal sealed class FileOperations(ImageViewer viewer)
+    internal sealed class FileOperations(ImageViewer viewer) : Module(viewer)
     {
+        public override void Setup()
+        {
+            AddAction(Action.Close, () => Viewer.CloseNextTick = true);
+            AddAction(Action.ExitAll, ExitAllInstances);
+            AddAction(Action.OpenSettings, OpenConfig);
+            AddAction(Action.VisitWebsite, VisitWebsite);
+            AddAction(Action.OpenAtLocation, OpenFileAtLocation);
+            AddAction(Action.Delete, DeleteFile);
+            AddAction(Action.Copy, CopyFile);
+            AddAction(Action.CopyAsImage, CopyAsImage);
+            AddAction(Action.OpenDuplicateImage, () => OpenDuplicateWindow());
+            AddAction(Action.OpenFullDuplicateImage, () => OpenDuplicateWindow(true));
+        }
+
         public void DeleteFile()
         {
-            if (viewer.File == "")
+            if (Viewer.File == "")
                 return;
 
-            var fileName = viewer.File;
-            var folder = viewer.Folder;
+            var fileName = Viewer.File;
+            var folder = Viewer.Folder;
 
             folder.GetFolderContents();
             if (folder.FolderContents.Count == 1)
             {
-                viewer.Image?.Dispose();
-                viewer.Image = null;
-                viewer.CloseNextTick = true;
+                Viewer.Image?.Dispose();
+                Viewer.Image = null;
+                Viewer.CloseNextTick = true;
             }
             else
             {
@@ -42,7 +57,7 @@ namespace vimage.Modules
 
         public void CopyFile()
         {
-            if (viewer.File == "")
+            if (Viewer.File == "")
             {
                 // No file (viewing clipboard image?) - copy as image instead
                 CopyAsImage();
@@ -51,7 +66,7 @@ namespace vimage.Modules
 
             var thread = new Thread(() =>
             {
-                System.Windows.Forms.Clipboard.SetFileDropList([viewer.File]);
+                System.Windows.Forms.Clipboard.SetFileDropList([Viewer.File]);
             });
             thread.SetApartmentState(ApartmentState.STA);
             thread.Start();
@@ -61,17 +76,17 @@ namespace vimage.Modules
         {
             var thread = new Thread(() =>
             {
-                if (viewer.File == "")
+                if (Viewer.File == "")
                 {
                     // No File (viewing clipboard image?)
-                    var clipboardBitmap = viewer.Loader.ClipboardBitmap;
+                    var clipboardBitmap = Viewer.Loader.ClipboardBitmap;
                     if (clipboardBitmap == null)
                         return;
                     System.Windows.Forms.Clipboard.SetImage(clipboardBitmap);
                 }
                 else
                 {
-                    using var image = Graphics.GetMagickImage(viewer.File);
+                    using var image = Graphics.GetMagickImage(Viewer.File);
                     if (image == null)
                         return;
                     using var ms = new MemoryStream();
@@ -88,13 +103,13 @@ namespace vimage.Modules
 
         public void OpenFileAtLocation()
         {
-            if (viewer.File == "")
+            if (Viewer.File == "")
                 return;
             _ = Process.Start(
                 new ProcessStartInfo
                 {
                     FileName = "explorer.exe",
-                    Arguments = $"/select,\"{viewer.File}\"",
+                    Arguments = $"/select,\"{Viewer.File}\"",
                     UseShellExecute = true,
                 }
             );
@@ -102,14 +117,14 @@ namespace vimage.Modules
 
         public void OpenDuplicateWindow(bool full = false)
         {
-            var transform = viewer.Transform;
-            var imageColor = viewer.Appearance.ImageColor;
+            var transform = Viewer.Transform;
+            var imageColor = Viewer.Appearance.ImageColor;
 
-            var view = viewer.Window.GetView();
+            var view = Viewer.Window.GetView();
             var startInfo = new ProcessStartInfo
             {
                 FileName = Environment.ProcessPath,
-                Arguments = $"\"{viewer.File}\"",
+                Arguments = $"\"{Viewer.File}\"",
             };
             if (full)
             {
@@ -123,7 +138,7 @@ namespace vimage.Modules
                     startInfo.Arguments += " -flip";
                 if (transform.Rotation != 0)
                     startInfo.Arguments += $" -rotation {transform.Rotation}";
-                if (viewer.WindowManager.AlwaysOnTop)
+                if (Viewer.WindowManager.AlwaysOnTop)
                     startInfo.Arguments += " -alwaysOnTop";
                 if (imageColor != Color.White)
                 {
@@ -135,8 +150,8 @@ namespace vimage.Modules
                         + imageColor.B.ToString("X2", null);
                     startInfo.Arguments += $" -colour {colour}";
                 }
-                startInfo.Arguments += $" -x {viewer.Window.Position.X}";
-                startInfo.Arguments += $" -y {viewer.Window.Position.Y}";
+                startInfo.Arguments += $" -x {Viewer.Window.Position.X}";
+                startInfo.Arguments += $" -y {Viewer.Window.Position.Y}";
             }
             Console.WriteLine(startInfo.Arguments);
             _ = Process.Start(startInfo);
@@ -156,7 +171,7 @@ namespace vimage.Modules
 
         public void OpenConfig()
         {
-            if (viewer.Config.OpenSettingsEXE)
+            if (Config.OpenSettingsEXE)
             {
                 string vimage_settings = Path.Combine(
                     AppContext.BaseDirectory,

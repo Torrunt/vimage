@@ -1,51 +1,54 @@
 using System;
-using SFML.Graphics;
+using System.Collections.Generic;
 using SFML.System;
 using SFML.Window;
 using vimage.Common;
-using Action = vimage.Common.Action;
+using vimage.Modules;
 
 namespace vimage.Input
 {
-    /// <summary>Mouse/keyboard events and held-down modifier states.</summary>
-    internal sealed class InputHandler(ImageViewer viewer)
+    /// <summary>
+    /// Runs actions based on mouse/keyboard input.
+    /// What each action does is registered by the modules.
+    /// </summary>
+    internal sealed class InputHandler(ImageViewer viewer) : Module(viewer)
     {
-        public Controls Controls = new(viewer.Config);
+        public readonly Controls Controls = new(viewer.Config, viewer.Actions);
 
-        public bool Dragging = false;
-        public Vector2i DragPos = new();
         public Vector2i MousePos = new();
-        public bool DragLimitToBoundsMod = false;
-        public bool ZoomAlt = false;
-        public bool ZoomFaster = false;
 
-        /// <summary>If true will resize based on working area instead of bounds (ie: screen area minus task bar).</summary>
-        public bool FitToMonitorAlt = false;
+        /// <summary>If true will ignore all input except for actions that can be used when locked.</summary>
+        public bool Locked = false;
 
-        private Action LastAction = Action.None;
+        /// <summary>If true; prevents an action on release (because one already happened while the key/button was down).</summary>
+        private bool BlockRelease = false;
 
-        public void Attach(RenderWindow window)
+        private readonly HashSet<ControlInput> HeldInputs = [];
+
+        /// <summary>Inputs that were held down when the window lost focus (so their release shouldn't do anything).</summary>
+        private readonly HashSet<ControlInput> InterruptedInputs = [];
+
+        public override void Setup()
         {
-            window.MouseButtonPressed += OnMouseDown;
-            window.MouseButtonReleased += OnMouseUp;
-            window.MouseWheelScrolled += OnMouseWheelScrolled;
-            window.MouseMoved += OnMouseMoved;
-            window.KeyReleased += OnKeyUp;
-            window.KeyPressed += OnKeyDown;
-            window.LostFocus += OnLostFocus;
+            Window.MouseButtonPressed += OnMouseDown;
+            Window.MouseButtonReleased += OnMouseUp;
+            Window.MouseWheelScrolled += OnMouseWheelScrolled;
+            Window.MouseMoved += OnMouseMoved;
+            Window.KeyReleased += OnKeyUp;
+            Window.KeyPressed += OnKeyDown;
+            Window.LostFocus += OnLostFocus;
         }
+
+        public override void OnConfigReloaded() => Controls.Update(Config);
 
         private void OnMouseMoved(object? sender, MouseMoveEventArgs e)
         {
             MousePos = new Vector2i(e.Position.X, e.Position.Y);
-
-            if (Dragging)
-                viewer.WindowManager.UnforceAlwaysOnTop();
         }
 
         private void OnMouseWheelScrolled(object? sender, MouseWheelScrollEventArgs e)
         {
-            if (viewer.WindowManager.Locked)
+            if (Locked)
                 return;
 
             var dir = e.Delta > 0 ? MouseWheel.ScrollUp : MouseWheel.ScrollDown;
@@ -56,14 +59,14 @@ namespace vimage.Input
 
             if (a is CustomAction customAction)
             {
-                viewer.Actions.DoCustomAction(customAction.Value);
+                Viewer.Actions.DoCustomAction(customAction.Value);
                 return;
             }
             if (a is not ActionEnum action)
                 return;
 
-            viewer.Actions.DoAction(action.Value);
-            LastAction = isKeyCombo ? action.Value : Action.None;
+            Viewer.Actions.DoAction(action.Value);
+            BlockRelease = isKeyCombo;
         }
 
         private void OnMouseDown(object? sender, MouseButtonEventArgs e)
@@ -74,7 +77,7 @@ namespace vimage.Input
         private void OnMouseUp(object? sender, MouseButtonEventArgs e)
         {
             ControlUp(new MouseInput(e.Button));
-            LastAction = Action.None;
+            BlockRelease = false;
         }
 
         private void OnKeyDown(object? sender, KeyEventArgs e)
@@ -85,120 +88,73 @@ namespace vimage.Input
         private void OnKeyUp(object? sender, KeyEventArgs e)
         {
             ControlUp(new KeyInput(e.Code));
-            LastAction = Action.None;
+            BlockRelease = false;
         }
 
         /// <summary>Reset held-down states to prevent them getting stuck.</summary>
         private void OnLostFocus(object? sender, EventArgs e)
         {
-            Dragging = false;
-            ZoomFaster = false;
-            ZoomAlt = false;
-            DragLimitToBoundsMod = false;
-            FitToMonitorAlt = false;
-            if (viewer.Crop.Cropping)
-            {
-                viewer.Crop.Cropping = false;
-                viewer.Redraw();
-            }
-            LastAction = Action.None;
+            foreach (var modifier in Viewer.Actions.Modifiers.Values)
+                modifier.Cancel();
+            BlockRelease = false;
+
+            InterruptedInputs.UnionWith(HeldInputs);
+            HeldInputs.Clear();
         }
 
         private void ControlUp(ControlInput value)
         {
-            var modifiers = Controls.GetModifierActionsFromInput(value);
-            if (modifiers.Count > 0)
-            {
-                foreach (var m in modifiers)
-                {
-                    switch (m)
-                    {
-                        case Action.Drag:
-                            Dragging = false;
-                            break;
-                        case Action.ZoomFaster:
-                            ZoomFaster = false;
-                            break;
-                        case Action.ZoomAlt:
-                            ZoomAlt = false;
-                            break;
-                        case Action.DragLimitToMonitorBounds:
-                            DragLimitToBoundsMod = false;
-                            break;
-                        case Action.FitToMonitorAlt:
-                            FitToMonitorAlt = false;
-                            break;
-                        case Action.Crop:
-                            if (viewer.Crop.Cropping)
-                                viewer.Crop.CropEnd();
-                            break;
-                    }
-                }
-            }
+            _ = HeldInputs.Remove(value);
+            var interrupted = InterruptedInputs.Remove(value);
+
+            foreach (var modifier in Controls.GetModifiersFromInput(value))
+                modifier.End();
 
             var (a, _) = Controls.GetActionFromInput(value);
             if (a == null)
                 return;
 
             // Prevent action from triggering on control up if an action just happened on control down
-            if (LastAction != Action.None)
+            // or the window lost focus since then
+            if (BlockRelease || interrupted)
                 return;
 
             if (a is CustomAction customAction)
             {
-                viewer.Actions.DoCustomAction(customAction.Value);
+                Viewer.Actions.DoCustomAction(customAction.Value);
                 return;
             }
             if (a is not ActionEnum action)
                 return;
 
-            // Prevent action if locked (unless unlocking or opening context menu)
+            // Prevent action if locked (unless it can be used when locked, ie: unlocking)
             if (
-                viewer.WindowManager.Locked
-                && !(action.Value == Action.ToggleLock || action.Value == Action.OpenContextMenu)
+                Locked
+                && !(
+                    Viewer.Actions.Registered.TryGetValue(action.Value, out var handler)
+                    && handler.WhenLocked
+                )
             )
                 return;
 
-            viewer.Actions.DoAction(action.Value);
+            Viewer.Actions.DoAction(action.Value);
         }
 
         private void ControlDown(ControlInput value)
         {
-            if (viewer.WindowManager.Locked)
+            _ = HeldInputs.Add(value);
+            _ = InterruptedInputs.Remove(value); // could have been released while the window wasn't focused
+
+            if (Locked)
                 return;
 
-            var modifiers = Controls.GetModifierActionsFromInput(value);
+            var modifiers = Controls.GetModifiersFromInput(value);
             if (modifiers.Count > 0)
             {
-                foreach (var m in modifiers)
-                {
-                    switch (m)
-                    {
-                        case Action.Drag:
-                            if (!Dragging)
-                                DragPos = MousePos;
-                            Dragging = true;
-                            break;
-                        case Action.ZoomFaster:
-                            ZoomFaster = true;
-                            break;
-                        case Action.ZoomAlt:
-                            ZoomAlt = true;
-                            break;
-                        case Action.DragLimitToMonitorBounds:
-                            DragLimitToBoundsMod = true;
-                            break;
-                        case Action.FitToMonitorAlt:
-                            FitToMonitorAlt = true;
-                            break;
-                        case Action.Crop:
-                            if (viewer.Crop.Cropping)
-                                break;
-                            viewer.Crop.CropStart();
-                            LastAction = Action.Crop;
-                            break;
-                    }
-                }
+                foreach (var modifier in modifiers)
+                    modifier.Start();
+                if (modifiers.Exists(m => m.BlocksRelease))
+                    BlockRelease = true;
                 return;
             }
 
@@ -209,8 +165,8 @@ namespace vimage.Input
             if (a is not ActionEnum action)
                 return;
 
-            viewer.Actions.DoAction(action.Value);
-            LastAction = action.Value;
+            Viewer.Actions.DoAction(action.Value);
+            BlockRelease = true;
         }
     }
 }

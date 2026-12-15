@@ -5,25 +5,42 @@ using SFML.System;
 using SFML.Window;
 using vimage.Display;
 using vimage.Utils;
+using Action = vimage.Common.Action;
 
 namespace vimage.Modules
 {
     /// <summary>Allows the user to visually crop the image.</summary>
-    internal sealed class CropTool(ImageViewer viewer)
+    internal sealed class CropTool(ImageViewer viewer) : Module(viewer)
     {
         public bool Cropping = false;
         private RectangleShape? CropRect;
         private Vector2i CropStartPos = new();
         public List<ViewState> ViewStateHistory = [];
 
-        private RenderWindow Window => viewer.Window;
-        private ImageTransform Transform => viewer.Transform;
-        private WindowManager WindowManager => viewer.WindowManager;
+        private ImageTransform Transform => Viewer.Transform;
+        private WindowManager WindowManager => Viewer.WindowManager;
+
+        public override void Setup()
+        {
+            AddModifier(
+                Action.Crop,
+                start: CropStart,
+                end: CropEnd,
+                cancel: CropCancel,
+                blocksRelease: true
+            );
+            AddAction(Action.UndoCrop, UndoCrop);
+        }
+
+        public override bool NeedsTick => Cropping;
 
         /// <summary>Resizes the crop rectangle to the mouse position (called every tick while cropping).</summary>
-        public void Update()
+        public override bool Update(float deltaTime)
         {
-            var input = viewer.Input;
+            if (!Cropping || WindowManager.Dragging)
+                return false;
+
+            var input = Viewer.Input;
             input.MousePos = Mouse.GetPosition(Window);
             if (input.MousePos.X < 0)
                 input.MousePos.X = 0;
@@ -35,9 +52,11 @@ namespace vimage.Modules
                 input.MousePos.Y = (int)Window.Size.Y;
             var m = Window.MapPixelToCoords(input.MousePos);
             CropRect?.Size = new Vector2f(m.X - CropRect.Position.X, m.Y - CropRect.Position.Y);
+
+            return true;
         }
 
-        public void Draw()
+        public override void Draw()
         {
             if (Cropping && CropRect != null)
                 Window.Draw(CropRect);
@@ -49,7 +68,7 @@ namespace vimage.Modules
                 return;
             Cropping = true;
 
-            var config = viewer.Config;
+            var config = Config;
             if (CropRect == null)
             {
                 CropRect = new RectangleShape
@@ -87,7 +106,7 @@ namespace vimage.Modules
             // Too small - cancel
             if (Math.Abs(CropRect.Size.X) < 10 || Math.Abs(CropRect.Size.Y) < 10)
             {
-                viewer.Redraw();
+                Viewer.Redraw();
                 return;
             }
 
@@ -124,7 +143,15 @@ namespace vimage.Modules
 
             CropRect.Size = new Vector2f();
 
-            viewer.Updated = true;
+            Viewer.Updated = true;
+        }
+
+        private void CropCancel()
+        {
+            if (!Cropping)
+                return;
+            Cropping = false;
+            Viewer.Redraw();
         }
 
         public void UndoCrop()
@@ -145,7 +172,7 @@ namespace vimage.Modules
 
             ViewStateHistory.RemoveAt(ViewStateHistory.Count - 1);
 
-            viewer.Updated = true;
+            Viewer.Updated = true;
         }
 
         public ViewState GetCurrentViewState()

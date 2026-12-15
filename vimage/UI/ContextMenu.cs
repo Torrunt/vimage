@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using SFML.System;
+using SFML.Window;
 using vimage.Common;
 using vimage.Display;
+using vimage.Modules;
 using Action = vimage.Common.Action;
 
 namespace vimage.UI
@@ -48,6 +50,11 @@ namespace vimage.UI
         {
             this.ImageViewer = ImageViewer;
 
+            ImageViewer.Actions.Register(
+                Action.OpenContextMenu,
+                new ActionHandler(() => Open(Mouse.GetPosition()), WhenLocked: true)
+            );
+
             SetupToolTip();
 
             // Keep the system rendering in high contrast mode
@@ -77,7 +84,20 @@ namespace vimage.UI
             Capture = true;
         }
 
-        public void LoadItems(
+        /// <summary>Loads the items from the config.</summary>
+        public void Reload()
+        {
+            var config = ImageViewer.Config;
+            FileNameCurrent = ".";
+            LoadItems(
+                config.ContextMenu,
+                config.ContextMenu_Animation,
+                config.ContextMenu_Animation_InsertAtIndex
+            );
+            Setup(true);
+        }
+
+        private void LoadItems(
             List<ContextMenuItem> General,
             List<ContextMenuItem> Animation,
             int AnimationInsertAtIndex
@@ -434,36 +454,11 @@ namespace vimage.UI
             )
                 return;
 
-            GetItemByFunc(Action.Flip)?.Checked = ImageViewer.Transform.FlippedX;
-            GetItemByFunc(Action.FitToMonitorHeight)?.Checked = ImageViewer
-                .Transform
-                .FitToMonitorHeight;
-            GetItemByFunc(Action.FitToMonitorWidth)?.Checked = ImageViewer
-                .Transform
-                .FitToMonitorWidth;
-            GetItemByFunc(Action.ToggleSmoothing)?.Checked = ImageViewer.Appearance.Smoothing();
-            GetItemByFunc(Action.ToggleBackground)?.Checked = ImageViewer
-                .Appearance
-                .BackgroundsForImagesWithTransparency;
-            GetItemByFunc(Action.ToggleLock)?.Checked = ImageViewer.WindowManager.Locked;
-            GetItemByFunc(Action.ToggleAlwaysOnTop)?.Checked = ImageViewer
-                .WindowManager
-                .AlwaysOnTop;
-            GetItemByFunc(Action.ToggleTitleBar)?.Checked = ImageViewer.Config.ShowTitleBar;
-            GetItemByFunc(Action.SortName)?.Checked =
-                ImageViewer.Folder.SortImagesBy == SortBy.Name;
-            GetItemByFunc(Action.SortDate)?.Checked =
-                ImageViewer.Folder.SortImagesBy == SortBy.Date;
-            GetItemByFunc(Action.SortDateModified)?.Checked =
-                ImageViewer.Folder.SortImagesBy == SortBy.DateModified;
-            GetItemByFunc(Action.SortDateCreated)?.Checked =
-                ImageViewer.Folder.SortImagesBy == SortBy.DateCreated;
-            GetItemByFunc(Action.SortSize)?.Checked =
-                ImageViewer.Folder.SortImagesBy == SortBy.Size;
-            GetItemByFunc(Action.SortAscending)?.Checked =
-                ImageViewer.Folder.SortImagesByDir == SortDirection.Ascending;
-            GetItemByFunc(Action.SortDescending)?.Checked =
-                ImageViewer.Folder.SortImagesByDir == SortDirection.Descending;
+            foreach (var (action, handler) in ImageViewer.Actions.Registered)
+            {
+                if (handler.IsChecked is not null)
+                    GetItemByFunc(action)?.Checked = handler.IsChecked();
+            }
         }
 
         private void ContexMenuItemClicked(object? sender, EventArgs e)
