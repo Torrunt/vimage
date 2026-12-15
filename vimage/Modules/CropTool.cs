@@ -12,7 +12,15 @@ namespace vimage.Modules
     /// <summary>Allows the user to visually crop the image.</summary>
     internal sealed class CropTool(ImageViewer viewer) : Module(viewer)
     {
-        public bool Cropping = false;
+        private bool Cropping
+        {
+            get;
+            set
+            {
+                field = value;
+                Transform.DisableZooming = value;
+            }
+        }
         private RectangleShape? CropRect;
         private Vector2i CropStartPos = new();
         private readonly List<ViewState> ViewStateHistory = [];

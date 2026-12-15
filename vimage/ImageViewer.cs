@@ -37,16 +37,13 @@ namespace vimage
         public readonly CommandLineArgs Arguments;
 
         private readonly List<Module> Modules = [];
-        public readonly ConfigManager ConfigManager;
+        private readonly ConfigManager ConfigManager;
         public readonly InputHandler Input;
         public readonly ImageTransform Transform;
-        public readonly CropTool Crop;
         public readonly WindowManager WindowManager;
         public readonly ImageAppearance Appearance;
-        public readonly AnimationController Animation;
         public readonly ImageLoader Loader;
         public readonly FolderNavigator Folder;
-        public readonly FileOperations FileOps;
 
         public Config Config => ConfigManager.Config;
 
@@ -85,15 +82,15 @@ namespace vimage
             Input = AddModule(new InputHandler(this));
             Transform = AddModule(new ImageTransform(this));
             WindowManager = AddModule(new WindowManager(this));
-            Crop = AddModule(new CropTool(this));
+            AddModule(new CropTool(this));
             Appearance = AddModule(new ImageAppearance(this));
-            Animation = AddModule(new AnimationController(this));
+            AddModule(new AnimationController(this));
             Loader = AddModule(new ImageLoader(this));
             Folder = AddModule(new FolderNavigator(this));
-            FileOps = AddModule(new FileOperations(this));
+            AddModule(new FileOperations(this));
 
             // Get Image
-            _ = Loader.ChangeImage(file);
+            Loader.ChangeImage(file);
 
             if (Image == null)
             {
@@ -111,7 +108,7 @@ namespace vimage
             WindowManager.ApplyNext();
             Redraw();
             Updated = false;
-            _ = Window.SetActive();
+            Window.SetActive();
 
             // Get/Set Folder Sorting
             Folder.DetectSorting(file);

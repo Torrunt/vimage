@@ -26,6 +26,9 @@ namespace vimage.Modules
         public bool FitToMonitorWidth = false;
         public bool FitToMonitorHeightForced = false;
 
+        /// <summary>If true will prevent zooming and fitting to the monitor.</summary>
+        public bool DisableZooming = false;
+
         /// <summary>If true will use the fast speed for zooming, moving and adjusting transparency.</summary>
         public bool ZoomFaster = false;
 
@@ -377,8 +380,7 @@ namespace vimage.Modules
 
         public void Zoom(float value, bool center = false, bool manualZoom = false)
         {
-            // Prevent zooming while cropping
-            if (Viewer.Crop.Cropping)
+            if (DisableZooming)
                 return;
 
             // Limit zooming to prevent the going past the GPU's max texture size
@@ -527,7 +529,7 @@ namespace vimage.Modules
 
         public void ToggleFitToMonitor(LimitImagesToMonitorOption dimension)
         {
-            if (Viewer.Crop.Cropping)
+            if (DisableZooming)
                 return;
 
             WindowManager.UnforceAlwaysOnTop();
