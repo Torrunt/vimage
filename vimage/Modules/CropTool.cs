@@ -4,14 +4,24 @@ using SFML.Graphics;
 using SFML.System;
 using SFML.Window;
 using vimage.Display;
+using vimage.Input;
 using vimage.Utils;
 using Action = vimage.Common.Action;
 
 namespace vimage.Modules
 {
     /// <summary>Allows the user to visually crop the image.</summary>
-    internal sealed class CropTool(ImageViewer viewer) : Module(viewer)
+    internal sealed class CropTool(
+        ViewerContext context,
+        InputHandler input,
+        ImageTransform transform,
+        WindowManager windowManager
+    ) : Module(context)
     {
+        private readonly InputHandler Input = input;
+        private readonly ImageTransform Transform = transform;
+        private readonly WindowManager WindowManager = windowManager;
+
         private bool Cropping
         {
             get;
@@ -24,9 +34,6 @@ namespace vimage.Modules
         private RectangleShape? CropRect;
         private Vector2i CropStartPos = new();
         private readonly List<ViewState> ViewStateHistory = [];
-
-        private ImageTransform Transform => Viewer.Transform;
-        private WindowManager WindowManager => Viewer.WindowManager;
 
         public override void Setup()
         {
@@ -52,17 +59,16 @@ namespace vimage.Modules
             if (!Cropping || WindowManager.Dragging)
                 return false;
 
-            var input = Viewer.Input;
-            input.MousePos = Mouse.GetPosition(Window);
-            if (input.MousePos.X < 0)
-                input.MousePos.X = 0;
-            else if (input.MousePos.X > Window.Size.X)
-                input.MousePos.X = (int)Window.Size.X;
-            if (input.MousePos.Y < 0)
-                input.MousePos.Y = 0;
-            else if (input.MousePos.Y > Window.Size.Y)
-                input.MousePos.Y = (int)Window.Size.Y;
-            var m = Window.MapPixelToCoords(input.MousePos);
+            Input.MousePos = Mouse.GetPosition(Window);
+            if (Input.MousePos.X < 0)
+                Input.MousePos.X = 0;
+            else if (Input.MousePos.X > Window.Size.X)
+                Input.MousePos.X = (int)Window.Size.X;
+            if (Input.MousePos.Y < 0)
+                Input.MousePos.Y = 0;
+            else if (Input.MousePos.Y > Window.Size.Y)
+                Input.MousePos.Y = (int)Window.Size.Y;
+            var m = Window.MapPixelToCoords(Input.MousePos);
             CropRect?.Size = new Vector2f(m.X - CropRect.Position.X, m.Y - CropRect.Position.Y);
 
             return true;
@@ -118,7 +124,7 @@ namespace vimage.Modules
             // Too small - cancel
             if (Math.Abs(CropRect.Size.X) < 10 || Math.Abs(CropRect.Size.Y) < 10)
             {
-                Viewer.Redraw();
+                Context.Redraw();
                 return;
             }
 
@@ -129,12 +135,11 @@ namespace vimage.Modules
             var pos = ImageViewerUtils.LimitToWindow(Mouse.GetPosition(), Window);
 
             // Apply crop
-            var transform = Transform;
-            transform.Size = new Vector2u(
+            Transform.Size = new Vector2u(
                 (uint)Math.Abs(CropRect.Size.X),
                 (uint)Math.Abs(CropRect.Size.Y)
             );
-            transform.ApplyView(
+            Transform.ApplyView(
                 new Vector2f(
                     CropRect.Position.X + (CropRect.Size.X / 2f),
                     CropRect.Position.Y + (CropRect.Size.Y / 2f)
@@ -142,8 +147,8 @@ namespace vimage.Modules
             );
 
             // Re-apply current zoom
-            if (transform.CurrentZoom != 1 || WindowManager.ShowTitleBar)
-                transform.Zoom(transform.CurrentZoom);
+            if (Transform.CurrentZoom != 1 || WindowManager.ShowTitleBar)
+                Transform.Zoom(Transform.CurrentZoom);
 
             // Position
             WindowManager.NextWindowPos = new Vector2i(
@@ -155,7 +160,7 @@ namespace vimage.Modules
 
             CropRect.Size = new Vector2f();
 
-            Viewer.Updated = true;
+            Context.Updated = true;
         }
 
         private void CropCancel()
@@ -163,7 +168,7 @@ namespace vimage.Modules
             if (!Cropping)
                 return;
             Cropping = false;
-            Viewer.Redraw();
+            Context.Redraw();
         }
 
         public void UndoCrop()
@@ -172,31 +177,29 @@ namespace vimage.Modules
                 return;
 
             var state = ViewStateHistory[^1];
-            var transform = Transform;
 
-            transform.Size = state.Size;
-            transform.Rotation = state.Rotation;
-            transform.CurrentZoom = state.Zoom;
-            transform.FlippedX = state.FlippedX;
-            WindowManager.NextWindowSize = transform.ZoomedWindowSize();
+            Transform.Size = state.Size;
+            Transform.Rotation = state.Rotation;
+            Transform.CurrentZoom = state.Zoom;
+            Transform.FlippedX = state.FlippedX;
+            WindowManager.NextWindowSize = Transform.ZoomedWindowSize();
             WindowManager.NextWindowPos = state.Position;
             Window.SetView(state.View);
 
             ViewStateHistory.RemoveAt(ViewStateHistory.Count - 1);
 
-            Viewer.Updated = true;
+            Context.Updated = true;
         }
 
         public ViewState GetCurrentViewState()
         {
-            var transform = Transform;
             return new ViewState(
                 Window.GetView(),
-                transform.Size,
+                Transform.Size,
                 WindowManager.NextWindowPos,
-                transform.CurrentZoom,
-                transform.Rotation,
-                transform.FlippedX
+                Transform.CurrentZoom,
+                Transform.Rotation,
+                Transform.FlippedX
             );
         }
     }

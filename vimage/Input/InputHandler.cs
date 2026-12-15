@@ -4,6 +4,7 @@ using SFML.System;
 using SFML.Window;
 using vimage.Common;
 using vimage.Modules;
+using Action = vimage.Common.Action;
 
 namespace vimage.Input
 {
@@ -11,14 +12,17 @@ namespace vimage.Input
     /// Runs actions based on mouse/keyboard input.
     /// What each action does is registered by the modules.
     /// </summary>
-    internal sealed class InputHandler(ImageViewer viewer) : Module(viewer)
+    internal sealed class InputHandler(ViewerContext context) : Module(context)
     {
-        public readonly Controls Controls = new(viewer.Config, viewer.Actions);
+        public readonly Controls Controls = new(context.Config, context.Actions);
 
         public Vector2i MousePos = new();
 
         /// <summary>If true will ignore all input except for actions that can be used when locked.</summary>
         public bool Locked = false;
+
+        /// <summary>If true will use the fast speed for zooming, moving and adjusting transparency.</summary>
+        public bool ZoomFaster = false;
 
         /// <summary>If true; prevents an action on release (because one already happened while the key/button was down).</summary>
         private bool BlockRelease = false;
@@ -30,6 +34,8 @@ namespace vimage.Input
 
         public override void Setup()
         {
+            AddModifier(Action.ZoomFaster, held => ZoomFaster = held);
+
             Window.MouseButtonPressed += OnMouseDown;
             Window.MouseButtonReleased += OnMouseUp;
             Window.MouseWheelScrolled += OnMouseWheelScrolled;
@@ -59,13 +65,13 @@ namespace vimage.Input
 
             if (a is CustomAction customAction)
             {
-                Viewer.Actions.DoCustomAction(customAction.Value);
+                Context.Actions.DoCustomAction(customAction.Value);
                 return;
             }
             if (a is not ActionEnum action)
                 return;
 
-            Viewer.Actions.DoAction(action.Value);
+            Context.Actions.DoAction(action.Value);
             BlockRelease = isKeyCombo;
         }
 
@@ -94,7 +100,7 @@ namespace vimage.Input
         /// <summary>Reset held-down states to prevent them getting stuck.</summary>
         private void OnLostFocus(object? sender, EventArgs e)
         {
-            foreach (var modifier in Viewer.Actions.Modifiers.Values)
+            foreach (var modifier in Context.Actions.Modifiers.Values)
                 modifier.Cancel();
             BlockRelease = false;
 
@@ -121,7 +127,7 @@ namespace vimage.Input
 
             if (a is CustomAction customAction)
             {
-                Viewer.Actions.DoCustomAction(customAction.Value);
+                Context.Actions.DoCustomAction(customAction.Value);
                 return;
             }
             if (a is not ActionEnum action)
@@ -131,13 +137,13 @@ namespace vimage.Input
             if (
                 Locked
                 && !(
-                    Viewer.Actions.Registered.TryGetValue(action.Value, out var handler)
+                    Context.Actions.Registered.TryGetValue(action.Value, out var handler)
                     && handler.WhenLocked
                 )
             )
                 return;
 
-            Viewer.Actions.DoAction(action.Value);
+            Context.Actions.DoAction(action.Value);
         }
 
         private void ControlDown(ControlInput value)
@@ -165,7 +171,7 @@ namespace vimage.Input
             if (a is not ActionEnum action)
                 return;
 
-            Viewer.Actions.DoAction(action.Value);
+            Context.Actions.DoAction(action.Value);
             BlockRelease = true;
         }
     }

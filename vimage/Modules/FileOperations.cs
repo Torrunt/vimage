@@ -10,11 +10,21 @@ using Action = vimage.Common.Action;
 namespace vimage.Modules
 {
     /// <summary>Actions on the current file or the app itself.</summary>
-    internal sealed class FileOperations(ImageViewer viewer) : Module(viewer)
+    /// <param name="getAllStateArguments">Gets the arguments that recreate the state of all modules (see Module.GetStateArguments).</param>
+    internal sealed class FileOperations(
+        ViewerContext context,
+        ImageLoader loader,
+        FolderNavigator folder,
+        Func<IEnumerable<string>> getAllStateArguments
+    ) : Module(context)
     {
+        private readonly ImageLoader Loader = loader;
+        private readonly FolderNavigator Folder = folder;
+        private readonly Func<IEnumerable<string>> GetAllStateArguments = getAllStateArguments;
+
         public override void Setup()
         {
-            AddAction(Action.Close, () => Viewer.CloseNextTick = true);
+            AddAction(Action.Close, () => Context.CloseNextTick = true);
             AddAction(Action.ExitAll, ExitAllInstances);
             AddAction(Action.OpenSettings, OpenConfig);
             AddAction(Action.VisitWebsite, VisitWebsite);
@@ -28,24 +38,23 @@ namespace vimage.Modules
 
         public void DeleteFile()
         {
-            if (Viewer.File == "")
+            if (Context.File == "")
                 return;
 
-            var fileName = Viewer.File;
-            var folder = Viewer.Folder;
+            var fileName = Context.File;
 
-            folder.GetFolderContents();
-            if (folder.FolderContents.Count == 1)
+            Folder.GetFolderContents();
+            if (Folder.FolderContents.Count == 1)
             {
-                Viewer.Image?.Dispose();
-                Viewer.Image = null;
-                Viewer.CloseNextTick = true;
+                Context.Image?.Dispose();
+                Context.Image = null;
+                Context.CloseNextTick = true;
             }
             else
             {
-                folder.NextImage();
+                Folder.NextImage();
                 Graphics.RemoveFileFromMemory(fileName);
-                folder.FolderContents.Remove(fileName);
+                Folder.FolderContents.Remove(fileName);
             }
 
             Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(
@@ -57,7 +66,7 @@ namespace vimage.Modules
 
         public void CopyFile()
         {
-            if (Viewer.File == "")
+            if (Context.File == "")
             {
                 // No file (viewing clipboard image?) - copy as image instead
                 CopyAsImage();
@@ -66,7 +75,7 @@ namespace vimage.Modules
 
             var thread = new Thread(() =>
             {
-                System.Windows.Forms.Clipboard.SetFileDropList([Viewer.File]);
+                System.Windows.Forms.Clipboard.SetFileDropList([Context.File]);
             });
             thread.SetApartmentState(ApartmentState.STA);
             thread.Start();
@@ -76,17 +85,17 @@ namespace vimage.Modules
         {
             var thread = new Thread(() =>
             {
-                if (Viewer.File == "")
+                if (Context.File == "")
                 {
                     // No File (viewing clipboard image?)
-                    var clipboardBitmap = Viewer.Loader.ClipboardBitmap;
+                    var clipboardBitmap = Loader.ClipboardBitmap;
                     if (clipboardBitmap == null)
                         return;
                     System.Windows.Forms.Clipboard.SetImage(clipboardBitmap);
                 }
                 else
                 {
-                    using var image = Graphics.GetMagickImage(Viewer.File);
+                    using var image = Graphics.GetMagickImage(Context.File);
                     if (image == null)
                         return;
                     using var ms = new MemoryStream();
@@ -103,13 +112,13 @@ namespace vimage.Modules
 
         public void OpenFileAtLocation()
         {
-            if (Viewer.File == "")
+            if (Context.File == "")
                 return;
             _ = Process.Start(
                 new ProcessStartInfo
                 {
                     FileName = "explorer.exe",
-                    Arguments = $"/select,\"{Viewer.File}\"",
+                    Arguments = $"/select,\"{Context.File}\"",
                     UseShellExecute = true,
                 }
             );
@@ -118,9 +127,9 @@ namespace vimage.Modules
         /// <param name="full">Whether to keep the current state (size, position, zoom, etc) in the new window.</param>
         public void OpenDuplicateWindow(bool full = false)
         {
-            List<string> arguments = [$"\"{Viewer.File}\""];
+            List<string> arguments = [$"\"{Context.File}\""];
             if (full)
-                arguments.AddRange(Viewer.GetStateArguments());
+                arguments.AddRange(GetAllStateArguments());
 
             _ = Process.Start(
                 new ProcessStartInfo

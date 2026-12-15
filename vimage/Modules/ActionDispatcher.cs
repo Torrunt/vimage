@@ -36,12 +36,12 @@ namespace vimage.Modules
     /// Runs actions (from controls, the context menu and custom actions).
     /// What each action does is registered by the modules.
     /// </summary>
-    internal sealed class ActionDispatcher(ImageViewer viewer)
+    internal sealed class ActionDispatcher(ViewerContext context)
     {
         private readonly Dictionary<Action, ActionHandler> Handlers = [];
         private readonly Dictionary<Action, ModifierHandler> ModifierHandlers = [];
 
-        private Config Config => viewer.Config;
+        private Config Config => context.Config;
 
         public IReadOnlyDictionary<Action, ActionHandler> Registered => Handlers;
 
@@ -69,11 +69,11 @@ namespace vimage.Modules
             if (action.StartsWith('-'))
             {
                 // Apply arguments to current instance of vimage
-                viewer.Arguments.ApplyArguments(action.Split(' '));
+                context.Arguments.ApplyArguments(action.Split(' '));
                 return;
             }
 
-            var file = viewer.File;
+            var file = context.File;
 
             // Open new process with arguments
             if (file == "" && (action.Contains("%f") || action.Contains("%d")))

@@ -20,7 +20,7 @@ namespace vimage.UI
 
     internal sealed partial class ContextMenu : ContextMenuStrip
     {
-        private readonly ImageViewer ImageViewer;
+        private readonly ViewerContext Context;
         private ContextMenuType Type = ContextMenuType.Default;
         private readonly List<string> Items_General = [];
         private readonly List<string> Items_Animation = [];
@@ -46,12 +46,12 @@ namespace vimage.UI
         private const int DWMWA_BORDER_COLOR = 34;
         private const int DWMWCP_ROUNDSMALL = 3;
 
-        public ContextMenu(ImageViewer ImageViewer)
+        public ContextMenu(ViewerContext context)
             : base()
         {
-            this.ImageViewer = ImageViewer;
+            Context = context;
 
-            ImageViewer.Actions.Register(
+            Context.Actions.Register(
                 Action.OpenContextMenu,
                 new ActionHandler(() => Open(Mouse.GetPosition()), WhenLocked: true)
             );
@@ -88,7 +88,7 @@ namespace vimage.UI
         /// <summary>Loads the items from the config.</summary>
         public void Reload()
         {
-            var config = ImageViewer.Config;
+            var config = Context.Config;
             FileNameCurrent = ".";
             LoadItems(
                 config.ContextMenu,
@@ -181,21 +181,21 @@ namespace vimage.UI
         /// </summary>
         private bool IsHidden(ContextMenuItem item)
         {
-            if (ImageViewer.File != "")
+            if (Context.File != "")
                 return false;
 
             if (IsSubmenu(item))
                 return item.Children!.Where(child => child.Name != "-").All(IsHidden);
 
             return item.Func is ActionEnum action
-                && ImageViewer.Actions.Registered.TryGetValue(action.Value, out var handler)
+                && Context.Actions.Registered.TryGetValue(action.Value, out var handler)
                 && handler.NeedsFile;
         }
 
         public void Setup(bool force = false)
         {
             var targetType =
-                ImageViewer.Image is AnimatedImage
+                Context.Image is AnimatedImage
                     ? ContextMenuType.AnimatedImage
                     : ContextMenuType.Default;
 
@@ -211,7 +211,7 @@ namespace vimage.UI
                 item.MouseLeave -= ItemMouseLeave;
             }
             Items.Clear();
-            ShowImageMargin = ImageViewer.Config.ContextMenuShowMargin;
+            ShowImageMargin = Context.Config.ContextMenuShowMargin;
 
             Type = targetType;
             var items = Type == ContextMenuType.AnimatedImage ? Items_Animation : Items_General;
@@ -236,9 +236,7 @@ namespace vimage.UI
                     {
                         if (dropDownItem.DropDown is ToolStripDropDownMenu dropDownMenu)
                         {
-                            dropDownMenu.ShowImageMargin = ImageViewer
-                                .Config
-                                .ContextMenuShowMarginSub;
+                            dropDownMenu.ShowImageMargin = Context.Config.ContextMenuShowMarginSub;
                         }
                         name = name[1..];
                         while (name.StartsWith(':'))
@@ -398,9 +396,9 @@ namespace vimage.UI
 
         public void RefreshItems()
         {
-            if (FileNameItem != -1 && FileNameCurrent != ImageViewer.File)
+            if (FileNameItem != -1 && FileNameCurrent != Context.File)
             {
-                FileNameCurrent = ImageViewer.File;
+                FileNameCurrent = Context.File;
                 var item = Items_General[FileNameItem];
                 if (item.Contains("[filename]"))
                 {
@@ -408,9 +406,9 @@ namespace vimage.UI
                     var fileNameItem = Items[item];
                     fileNameItem?.Text = item.Replace(
                         "[filename]",
-                        ImageViewer.File == ""
+                        Context.File == ""
                             ? "Clipboard Image"
-                            : ImageViewer.File[(ImageViewer.File.LastIndexOf('\\') + 1)..]
+                            : Context.File[(Context.File.LastIndexOf('\\') + 1)..]
                     );
                 }
                 else if (item.Contains("[filename"))
@@ -421,11 +419,11 @@ namespace vimage.UI
                     if (int.TryParse(item[a..b], out int nameLength))
                     {
                         var fileName =
-                            ImageViewer.File == ""
+                            Context.File == ""
                                 ? "Clipboard Image"
-                                : ImageViewer.File[(ImageViewer.File.LastIndexOf('\\') + 1)..];
+                                : Context.File[(Context.File.LastIndexOf('\\') + 1)..];
                         var extension =
-                            ImageViewer.File == "" ? "" : fileName[fileName.LastIndexOf('.')..];
+                            Context.File == "" ? "" : fileName[fileName.LastIndexOf('.')..];
                         if (
                             nameLength >= fileName.Length - 6
                             || fileName.LastIndexOf('.') <= nameLength
@@ -449,13 +447,10 @@ namespace vimage.UI
                 }
             }
 
-            if (
-                !ImageViewer.Config.ContextMenuShowMargin
-                && !ImageViewer.Config.ContextMenuShowMarginSub
-            )
+            if (!Context.Config.ContextMenuShowMargin && !Context.Config.ContextMenuShowMarginSub)
                 return;
 
-            foreach (var (action, handler) in ImageViewer.Actions.Registered)
+            foreach (var (action, handler) in Context.Actions.Registered)
             {
                 if (handler.IsChecked is not null)
                     GetItemByFunc(action)?.Checked = handler.IsChecked();
@@ -475,9 +470,9 @@ namespace vimage.UI
 
             var func = FuncByName[item.Name ?? ""];
             if (func is CustomAction customAction)
-                ImageViewer.Actions.DoCustomAction(customAction.Value);
+                Context.Actions.DoCustomAction(customAction.Value);
             else if (func is ActionEnum action)
-                ImageViewer.Actions.DoAction(action.Value);
+                Context.Actions.DoAction(action.Value);
         }
 
         /// <summary>returns the ToolStripMenuItem based on the name of the function.</summary>

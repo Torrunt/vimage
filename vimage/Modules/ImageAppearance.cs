@@ -8,14 +8,21 @@ using Action = vimage.Common.Action;
 namespace vimage.Modules
 {
     /// <summary>Controls the appearance of the image (smoothing, colour/transparency and the background).</summary>
-    internal sealed class ImageAppearance(ImageViewer viewer) : Module(viewer)
+    internal sealed class ImageAppearance(
+        ViewerContext context,
+        ImageTransform transform,
+        WindowManager windowManager
+    ) : Module(context)
     {
+        private readonly ImageTransform Transform = transform;
+        private readonly WindowManager WindowManager = windowManager;
+
         public Color ImageColor = Color.White;
-        public bool BackgroundsForImagesWithTransparency = viewer
+        public bool BackgroundsForImagesWithTransparency = context
             .Config
             .BackgroundForImagesWithTransparencyDefault;
         public Color BackgroundColour = ImageViewerUtils.ParseHexColour(
-            viewer.Config.BackgroundColour
+            context.Config.BackgroundColour
         );
 
         /// <summary>Colour to clear the window with before drawing the image.</summary>
@@ -24,7 +31,7 @@ namespace vimage.Modules
             get
             {
                 // Can't be transparent if there's a title bar
-                if (Viewer.WindowManager.ShowTitleBar)
+                if (WindowManager.ShowTitleBar)
                     return new Color(BackgroundColour.R, BackgroundColour.G, BackgroundColour.B);
                 return BackgroundsForImagesWithTransparency
                     ? BackgroundColour
@@ -51,10 +58,12 @@ namespace vimage.Modules
                 () => AdjustImageTransparency(1),
                 whileHeld: true
             );
+            AddAction(Action.RerenderSVG, RenderSVGAtCurrentZoom);
 
             AddArgument<string>("-color", SetImageColorFromHex);
             AddArgument<string>("-colour", SetImageColorFromHex);
             AddArgument<byte>("-alpha", SetImageTransparency);
+            AddArgument("-rerenderSVG", RenderSVGAtCurrentZoom);
             AddToggleArgument("-smoothing", ToggleSmoothing);
             AddToggleArgument("-background", ToggleBackground);
             AddToggleArgument("-defaultTransparency", ToggleImageTransparency);
@@ -67,7 +76,7 @@ namespace vimage.Modules
                 return;
             BackgroundColour = newBackColour;
             if (BackgroundsForImagesWithTransparency)
-                Viewer.Update();
+                Context.Update();
         }
 
         public override void OnChangeImage() => ApplyToImage();
@@ -89,16 +98,16 @@ namespace vimage.Modules
         /// <summary>Applies the default smoothing and the current colour to a new image.</summary>
         public void ApplyToImage()
         {
-            var size = Viewer.Transform.Size;
+            var size = Transform.Size;
             var smooth =
                 Config.SmoothingDefault && Math.Min(size.X, size.Y) >= Config.SmoothingMinImageSize;
 
-            if (Viewer.Image is AnimatedImage animatedImage)
+            if (Context.Image is AnimatedImage animatedImage)
             {
                 animatedImage.Data.Smooth = smooth;
                 animatedImage.Data.Mipmap = Config.Mipmapping;
             }
-            else if (Viewer.Image is Sprite sprite)
+            else if (Context.Image is Sprite sprite)
             {
                 sprite.Texture.Smooth = smooth;
                 if (Config.Mipmapping)
@@ -111,7 +120,7 @@ namespace vimage.Modules
 
         public bool ToggleSmoothing(int val = -1)
         {
-            var image = Viewer.Image;
+            var image = Context.Image;
             if (image is AnimatedImage animatedImage)
                 animatedImage.Data.Smooth = val == -1 ? !animatedImage.Data.Smooth : (val == 1);
             else if (image is Sprite sprite)
@@ -127,14 +136,14 @@ namespace vimage.Modules
                         val == -1 ? !childSprite.Texture.Smooth : (val == 1);
                 }
             }
-            Viewer.Updated = true;
+            Context.Updated = true;
 
             return Smoothing();
         }
 
         public bool Smoothing()
         {
-            var image = Viewer.Image;
+            var image = Context.Image;
             if (image is AnimatedImage animatedImage)
                 return animatedImage.Data.Smooth;
             else if (image is Sprite sprite)
@@ -152,7 +161,7 @@ namespace vimage.Modules
         {
             BackgroundsForImagesWithTransparency =
                 val == -1 ? !BackgroundsForImagesWithTransparency : val == 1;
-            Viewer.Updated = true;
+            Context.Updated = true;
 
             return BackgroundsForImagesWithTransparency;
         }
@@ -166,14 +175,14 @@ namespace vimage.Modules
             else
                 ImageColor = Color.White;
             SetImageColor(ImageColor);
-            Viewer.Updated = true;
+            Context.Updated = true;
 
             return true;
         }
 
         public void AdjustImageTransparency(int amount = 1)
         {
-            var adjustment = amount * 255 * Viewer.Transform.ZoomStep;
+            var adjustment = amount * 255 * Transform.ZoomStep;
             SetImageColor(
                 new Color(
                     ImageColor.R,
@@ -182,28 +191,64 @@ namespace vimage.Modules
                     (byte)Math.Clamp(ImageColor.A + adjustment, 2, 255)
                 )
             );
-            Viewer.Updated = true;
+            Context.Updated = true;
         }
 
         public void SetImageTransparency(byte alpha = 255)
         {
             SetImageColor(new Color(ImageColor.R, ImageColor.G, ImageColor.B, alpha));
-            Viewer.Updated = true;
+            Context.Updated = true;
         }
 
         private void SetImageColorFromHex(string hex)
         {
             SetImageColor(ImageViewerUtils.ParseHexColour(hex));
-            Viewer.Updated = true;
+            Context.Updated = true;
         }
 
         public void SetImageColor(Color color)
         {
             ImageColor = color;
-            if (Viewer.Image is DisplayObject obj)
+            if (Context.Image is DisplayObject obj)
                 obj.Color = color;
-            else if (Viewer.Image is Sprite sprite)
+            else if (Context.Image is Sprite sprite)
                 sprite.Color = color;
+        }
+
+        /// <summary>Re-renders an SVG so it's sharp at the current zoom (becoming the new full size).</summary>
+        public void RenderSVGAtCurrentZoom()
+        {
+            if (
+                Transform.CurrentZoom == 1
+                || Context.Image is null
+                || !Context.File.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)
+            )
+                return;
+
+            var size = Transform.Size;
+            var targetWidth = (uint)(size.X * Transform.CurrentZoom);
+            var targetHeight = (uint)(size.Y * Transform.CurrentZoom);
+
+            var densityX = targetWidth / (size.X / 72.0);
+            var densityY = targetHeight / (size.Y / 72.0);
+
+            var texture = Graphics.GetTexture(
+                Context.File,
+                new ImageMagick.MagickReadSettings
+                {
+                    Density = new ImageMagick.Density(densityX, densityY),
+                    Width = targetWidth,
+                    Height = targetHeight,
+                    BackgroundColor = ImageMagick.MagickColors.None,
+                },
+                false
+            );
+            if (texture == null || texture is not SingleTexture tex)
+                return;
+
+            Context.Image = new Sprite(tex.Texture);
+            Transform.ResetTransform();
+            ApplyToImage();
         }
     }
 }

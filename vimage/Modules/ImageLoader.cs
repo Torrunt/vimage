@@ -7,13 +7,16 @@ using vimage.Display;
 namespace vimage.Modules
 {
     /// <summary>Loads images (from a file or the clipboard).</summary>
-    internal sealed class ImageLoader(ImageViewer viewer) : Module(viewer)
+    internal sealed class ImageLoader(ViewerContext context) : Module(context)
     {
         /// <summary>Bitmap of image loaded via Clipboard (used to copy it back into clipboard).</summary>
         public System.Drawing.Bitmap? ClipboardBitmap;
 
         /// <summary>Rotation the current image should have by default (from its EXIF data).</summary>
         public int DefaultRotation { get; private set; } = 0;
+
+        /// <summary>Called after a new image has been loaded successfully.</summary>
+        public event Action? ImageChanged;
 
         private bool LoadedClipboardImage = false;
 
@@ -32,11 +35,11 @@ namespace vimage.Modules
                 ClearMemory();
         }
 
-        private void ClearMemory() => Graphics.ClearMemory(Viewer.Image, Viewer.File);
+        private void ClearMemory() => Graphics.ClearMemory(Context.Image, Context.File);
 
         private bool LoadImage(string fileName)
         {
-            Viewer.File = fileName;
+            Context.File = fileName;
 
             // Check if file still exists
             if (!File.Exists(fileName))
@@ -46,9 +49,9 @@ namespace vimage.Modules
             }
 
             var loaded = Graphics.LoadImage(fileName);
-            Viewer.Image = loaded?.Image;
+            Context.Image = loaded?.Image;
 
-            if (Viewer.Image is null)
+            if (Context.Image is null)
                 return false;
 
             DefaultRotation = loaded!.Value.DefaultRotation;
@@ -58,7 +61,7 @@ namespace vimage.Modules
 
         private bool LoadImageFromClipboard()
         {
-            Viewer.File = "";
+            Context.File = "";
             LoadedClipboardImage = false;
 
             var thread = new Thread(() =>
@@ -88,9 +91,9 @@ namespace vimage.Modules
                 }
 
                 ClipboardBitmap = new System.Drawing.Bitmap(image);
-                Viewer.Image = new Sprite(new Texture(stream));
+                Context.Image = new Sprite(new Texture(stream));
 
-                if (Viewer.Image == null)
+                if (Context.Image == null)
                 {
                     LoadedClipboardImage = false;
                     return;
@@ -112,15 +115,15 @@ namespace vimage.Modules
         public bool ChangeImage(string fileName)
         {
             // Dispose of previous image
-            Viewer.Image?.Dispose();
-            Viewer.Image = null;
+            Context.Image?.Dispose();
+            Context.Image = null;
 
             // Load new image
             var loaded = fileName == "" ? LoadImageFromClipboard() : LoadImage(fileName);
             if (!loaded)
                 return false;
 
-            Viewer.OnChangeImage();
+            ImageChanged?.Invoke();
             return true;
         }
     }

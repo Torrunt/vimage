@@ -4,14 +4,17 @@ using SFML.Graphics;
 using SFML.System;
 using SFML.Window;
 using vimage.Display;
+using vimage.Input;
 using vimage.Utils;
 using Action = vimage.Common.Action;
 
 namespace vimage.Modules
 {
     /// <summary>Window management: position, size, always on top, click-through, etc.</summary>
-    internal sealed class WindowManager(ImageViewer viewer) : Module(viewer)
+    internal sealed class WindowManager(ViewerContext context, InputHandler input) : Module(context)
     {
+        private readonly InputHandler Input = input;
+
         /// <summary>
         /// Instead of setting the Window Position directly when the image is going to be Updated, this is set.
         /// This prevents the old image being shown at the new image location for a split-second before the new image is loaded.
@@ -20,6 +23,10 @@ namespace vimage.Modules
         public Vector2u NextWindowSize = new();
 
         public bool ShowTitleBar = false;
+
+        /// <summary>Called after the title bar has been enabled.</summary>
+        public event System.Action? TitleBarShown;
+
         public bool AlwaysOnTop = false;
         private bool AlwaysOnTopForced = false;
 
@@ -53,7 +60,7 @@ namespace vimage.Modules
                 Action.ToggleLock,
                 () => ToggleLock(),
                 whenLocked: true,
-                isChecked: () => Viewer.Input.Locked
+                isChecked: () => Input.Locked
             );
             AddAction(
                 Action.ToggleAlwaysOnTop,
@@ -88,7 +95,7 @@ namespace vimage.Modules
         {
             Dragging = false;
 
-            var file = Viewer.File;
+            var file = Context.File;
             Window.SetTitle(file == "" ? "vimage" : Path.GetFileName(file) + " - vimage");
         }
 
@@ -127,14 +134,19 @@ namespace vimage.Modules
         private void DragStart()
         {
             if (!Dragging)
-                DragPos = Viewer.Input.MousePos;
+                DragPos = Input.MousePos;
             Dragging = true;
         }
 
         /// <summary>Where to position the window when first opening an image.</summary>
-        public Vector2i GetInitialPosition(Vector2i mousePos)
+        /// <param name="imageSize">Size of the image on screen.</param>
+        /// <param name="fitToMonitorHeight">Whether the image was resized to fit the height of the monitor.</param>
+        public Vector2i GetInitialPosition(
+            Vector2i mousePos,
+            Vector2f imageSize,
+            bool fitToMonitorHeight
+        )
         {
-            var transform = Viewer.Transform;
             var config = Config;
 
             // Position window at mouse position?
@@ -142,8 +154,8 @@ namespace vimage.Modules
             var bounds = ImageViewerUtils.GetCurrentBounds(winPos);
             if (
                 config.PositionLargeWideImagesInCorner
-                && transform.RealSize().X > transform.RealSize().Y
-                && transform.ZoomedSize().X >= bounds.Width
+                && imageSize.X > imageSize.Y
+                && imageSize.X >= bounds.Width
             )
             {
                 winPos = new Vector2i(bounds.Left, bounds.Top);
@@ -155,7 +167,7 @@ namespace vimage.Modules
                     mousePos.X - (int)(NextWindowSize.X / 2),
                     mousePos.Y - (int)(NextWindowSize.Y / 2)
                 );
-                if (!transform.FitToMonitorHeightForced)
+                if (!fitToMonitorHeight)
                 {
                     if (winPos.Y < bounds.Top)
                         winPos.Y = 0;
@@ -172,20 +184,19 @@ namespace vimage.Modules
             }
             else
             {
-                winPos = ImageViewerUtils.GetCenterPosition(transform.ZoomedSize(), bounds);
+                winPos = ImageViewerUtils.GetCenterPosition(imageSize, bounds);
             }
             return winPos;
         }
 
         /// <summary>Positions the window for a new image (after it has been zoomed).</summary>
+        /// <param name="imageSize">Size of the image on screen.</param>
         /// <param name="sizeChanged">Whether it's a different size to the previous image.</param>
-        public void PositionForImage(bool sizeChanged)
+        public void PositionForImage(Vector2f imageSize, bool sizeChanged)
         {
-            var transform = Viewer.Transform;
-            var size = transform.ZoomedSize();
-
             // Center of where the window will be
-            var boundsPos = NextWindowPos + new Vector2i((int)size.X / 2, (int)size.Y / 2);
+            var boundsPos =
+                NextWindowPos + new Vector2i((int)imageSize.X / 2, (int)imageSize.Y / 2);
             var bounds = ImageViewerUtils.GetCurrentBounds(boundsPos, false);
             if (bounds == default)
             {
@@ -197,8 +208,8 @@ namespace vimage.Modules
             // Otherwise, if image is hanging off monitor just center it.
             if (
                 Config.PositionLargeWideImagesInCorner
-                && transform.RealSize().X > transform.RealSize().Y
-                && size.X >= bounds.Width
+                && imageSize.X > imageSize.Y
+                && imageSize.X >= bounds.Width
             )
             {
                 NextWindowPos = new Vector2i(bounds.Left, bounds.Top);
@@ -207,12 +218,12 @@ namespace vimage.Modules
                 sizeChanged
                 && (
                     NextWindowPos.Y <= bounds.Top
-                    || NextWindowPos.X + size.X >= bounds.Left + bounds.Width
-                    || NextWindowPos.Y + size.Y >= bounds.Top + bounds.Height
+                    || NextWindowPos.X + imageSize.X >= bounds.Left + bounds.Width
+                    || NextWindowPos.Y + imageSize.Y >= bounds.Top + bounds.Height
                 )
             )
             {
-                NextWindowPos = ImageViewerUtils.GetCenterPosition(size, bounds);
+                NextWindowPos = ImageViewerUtils.GetCenterPosition(imageSize, bounds);
             }
 
             // Temporarily set always on top to bring it infront of the taskbar?
@@ -292,7 +303,7 @@ namespace vimage.Modules
         private void SetNextPosition(int x, int y)
         {
             NextWindowPos = new Vector2i(x, y);
-            Viewer.Updated = true;
+            Context.Updated = true;
         }
 
         /// <summary>Moves the window in the given direction immediately.</summary>
@@ -300,7 +311,7 @@ namespace vimage.Modules
         {
             if (Dragging)
                 return;
-            var speed = Viewer.Transform.ZoomFaster ? Config.MoveSpeedFast : Config.MoveSpeed;
+            var speed = Input.ZoomFaster ? Config.MoveSpeedFast : Config.MoveSpeed;
             NextWindowPos.X += x * speed;
             NextWindowPos.Y += y * speed;
             Window.Position = NextWindowPos;
@@ -308,11 +319,10 @@ namespace vimage.Modules
 
         public bool ToggleLock(int val = -1)
         {
-            var input = Viewer.Input;
-            input.Locked = val == -1 ? !input.Locked : val == 1;
+            Input.Locked = val == -1 ? !Input.Locked : val == 1;
             Dragging = false;
 
-            return input.Locked;
+            return Input.Locked;
         }
 
         public bool ToggleAlwaysOnTop(int val = -1)
@@ -401,12 +411,12 @@ namespace vimage.Modules
             if (ShowTitleBar)
             {
                 Window.Position -= DWM.GetTitleBarDifference(Window.NativeHandle);
-                Viewer.Transform.Zoom(Viewer.Transform.CurrentZoom, true);
+                TitleBarShown?.Invoke();
             }
             else
             {
                 NextWindowPos = Window.Position + diff;
-                Viewer.Updated = true;
+                Context.Updated = true;
             }
 
             return ShowTitleBar;

@@ -5,7 +5,7 @@ using Action = vimage.Common.Action;
 namespace vimage.Modules
 {
     /// <summary>Playback controls for animated images.</summary>
-    internal sealed class AnimationController(ImageViewer viewer) : Module(viewer)
+    internal sealed class AnimationController(ViewerContext context) : Module(context)
     {
         public override void Setup()
         {
@@ -29,44 +29,44 @@ namespace vimage.Modules
             AddToggleArgument("-animation", ToggleAnimation);
         }
 
-        public override bool NeedsTick => Viewer.Image is AnimatedImage { Playing: true };
+        public override bool NeedsTick => Context.Image is AnimatedImage { Playing: true };
 
         public override bool Update(float deltaTime) =>
-            Viewer.Image is AnimatedImage animatedImage && animatedImage.Update(deltaTime);
+            Context.Image is AnimatedImage animatedImage && animatedImage.Update(deltaTime);
 
         private void SetFrame(int frame)
         {
-            if (frame < 0 || Viewer.Image is not AnimatedImage animatedImage)
+            if (frame < 0 || Context.Image is not AnimatedImage animatedImage)
                 return;
             _ = animatedImage.SetFrame(frame);
-            Viewer.Updated = true;
+            Context.Updated = true;
         }
 
         public void NextFrame()
         {
-            if (Viewer.Image is not AnimatedImage animatedImage)
+            if (Context.Image is not AnimatedImage animatedImage)
                 return;
 
             if (animatedImage.Playing)
                 animatedImage.Stop();
             animatedImage.NextFrame();
-            Viewer.Update();
+            Context.Update();
         }
 
         public void PrevFrame()
         {
-            if (Viewer.Image is not AnimatedImage animatedImage)
+            if (Context.Image is not AnimatedImage animatedImage)
                 return;
 
             if (animatedImage.Playing)
                 animatedImage.Stop();
             animatedImage.PrevFrame();
-            Viewer.Update();
+            Context.Update();
         }
 
         public bool ToggleAnimation(int val = -1)
         {
-            if (Viewer.Image is not AnimatedImage animatedImage)
+            if (Context.Image is not AnimatedImage animatedImage)
                 return false;
 
             if ((val == -1 && animatedImage.Playing) || val == 0)
@@ -79,7 +79,7 @@ namespace vimage.Modules
 
         public void AdjustPlaybackSpeed(float increment = 1)
         {
-            if (Viewer.Image is not AnimatedImage animatedImage)
+            if (Context.Image is not AnimatedImage animatedImage)
                 return;
             animatedImage.SpeedMultiplier = Math.Max(
                 Config.AdjustPlaybackSpeedAmount / 100f,
@@ -89,7 +89,7 @@ namespace vimage.Modules
 
         public void SetPlaybackSpeed(float speed = 1)
         {
-            if (Viewer.Image is not AnimatedImage animatedImage)
+            if (Context.Image is not AnimatedImage animatedImage)
                 return;
 
             if (speed == 0)
@@ -104,7 +104,7 @@ namespace vimage.Modules
 
         public void ResetPlaybackSpeed()
         {
-            if (Viewer.Image is not AnimatedImage animatedImage)
+            if (Context.Image is not AnimatedImage animatedImage)
                 return;
             animatedImage.SpeedMultiplier = 1;
         }

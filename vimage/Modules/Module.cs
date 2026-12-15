@@ -10,17 +10,17 @@ namespace vimage.Modules
     /// Base class for modules that add functionality to the image viewer.
     /// Modules register their own actions, modifiers and command line arguments in Setup,
     /// and can override the other methods to hook into the main loop.
+    /// Any other modules they need are passed into their constructor.
     /// </summary>
-    internal abstract class Module(ImageViewer viewer)
+    internal abstract class Module(ViewerContext context)
     {
-        protected readonly ImageViewer Viewer = viewer;
+        protected readonly ViewerContext Context = context;
 
-        protected Config Config => Viewer.Config;
-        protected RenderWindow Window => Viewer.Window;
+        protected Config Config => Context.Config;
+        protected RenderWindow Window => Context.Window;
 
         /// <summary>
-        /// Called once when the module is added. Register actions, modifiers and arguments here.
-        /// (other modules might not exist yet, so only use them from within the registered functions)
+        /// Called once after all the modules have been created. Register actions, modifiers and arguments here.
         /// </summary>
         public virtual void Setup() { }
 
@@ -62,7 +62,7 @@ namespace vimage.Modules
             Func<bool>? isChecked = null,
             bool needsFile = false
         ) =>
-            Viewer.Actions.Register(
+            Context.Actions.Register(
                 action,
                 new ActionHandler(run, whileHeld, whenLocked, isChecked, needsFile)
             );
@@ -77,7 +77,7 @@ namespace vimage.Modules
             System.Action? cancel = null,
             bool blocksRelease = false
         ) =>
-            Viewer.Actions.RegisterModifier(
+            Context.Actions.RegisterModifier(
                 action,
                 new ModifierHandler(start, end, cancel ?? end, blocksRelease)
             );
@@ -88,17 +88,17 @@ namespace vimage.Modules
 
         /// <summary>Registers a command line argument that has no value (eg: -next).</summary>
         protected void AddArgument(string name, System.Action run) =>
-            Viewer.Arguments.Register(name, run);
+            Context.Arguments.Register(name, run);
 
         /// <summary>Registers a command line argument that takes a value (eg: -zoom 2). Ignored if the value isn't valid.</summary>
         protected void AddArgument<T>(string name, Action<T> apply)
-            where T : IParsable<T> => Viewer.Arguments.Register(name, apply);
+            where T : IParsable<T> => Context.Arguments.Register(name, apply);
 
         /// <summary>
         /// Registers a command line argument that toggles something, or sets it if followed by 0 or 1 (eg: -flip 1).
         /// </summary>
         /// <param name="toggle">Takes -1 (toggle), 0 (off) or 1 (on) and returns the new value.</param>
         protected void AddToggleArgument(string name, Func<int, bool> toggle) =>
-            Viewer.Arguments.RegisterToggle(name, toggle);
+            Context.Arguments.RegisterToggle(name, toggle);
     }
 }

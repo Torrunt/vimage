@@ -9,17 +9,19 @@ namespace vimage.Modules
     /// <summary>Manages the config file (loading, reloading and watching for changes).</summary>
     internal sealed class ConfigManager : Module
     {
-        public new Config Config;
+        /// <summary>Called after the config file has been changed and reloaded.</summary>
+        public event System.Action? Reloaded;
+
         private readonly FileSystemWatcher? ConfigFileWatcher;
         private bool ReloadConfigNextTick = false;
 
-        public ConfigManager(ImageViewer viewer)
-            : base(viewer)
+        public ConfigManager(ViewerContext context)
+            : base(context)
         {
             // Load Config File
             try
             {
-                Config = Config.Load(
+                Context.Config = Config.Load(
                     Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "config.json")
                 );
             }
@@ -29,7 +31,7 @@ namespace vimage.Modules
                     "vimage does not have write permissions for the folder it's located in.\nPlease place it somewhere else (or set it to run as admin).",
                     "vimage - Error"
                 );
-                Config = new Config();
+                Context.Config = new Config();
             }
 
             if (Config.ListenForConfigChanges)
@@ -60,10 +62,10 @@ namespace vimage.Modules
 
         private void ReloadConfig()
         {
-            Config = Config.Load(
+            Context.Config = Config.Load(
                 Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "config.json")
             );
-            Viewer.OnConfigReloaded();
+            Reloaded?.Invoke();
         }
 
         private void OnConfigChanged(object source, FileSystemEventArgs e)

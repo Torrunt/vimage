@@ -12,8 +12,11 @@ using Action = vimage.Common.Action;
 namespace vimage.Modules
 {
     /// <summary>Controls the navigation of images in the same folder.</summary>
-    internal sealed class FolderNavigator(ImageViewer viewer) : Module(viewer)
+    internal sealed class FolderNavigator(ViewerContext context, ImageLoader loader)
+        : Module(context)
     {
+        private readonly ImageLoader Loader = loader;
+
         public List<string> FolderContents = [];
         public int FolderPosition = 0;
 
@@ -139,7 +142,7 @@ namespace vimage.Modules
             if (!ChangeToFirstLoadableImage([.. files]))
                 return;
 
-            Viewer.Update();
+            Context.Update();
 
             // Preload next image?
             if (Config.PreloadNextImage)
@@ -165,7 +168,7 @@ namespace vimage.Modules
             if (!ChangeToFirstLoadableImage([.. files]))
                 return;
 
-            Viewer.Update();
+            Context.Update();
 
             // Preload next image?
             if (Config.PreloadNextImage)
@@ -197,10 +200,10 @@ namespace vimage.Modules
             if (files.Count == 0)
                 return false;
 
-            var currentFile = Viewer.File;
+            var currentFile = Context.File;
             foreach (var file in files)
             {
-                if (Viewer.Loader.ChangeImage(file))
+                if (Loader.ChangeImage(file))
                 {
                     FolderPosition = FolderContents.IndexOf(file);
                     return true;
@@ -211,14 +214,14 @@ namespace vimage.Modules
 
             // None of them loaded - go back to the current image
             // (ChangeImage disposes the current image before trying to load the new one)
-            if (!Viewer.Loader.ChangeImage(currentFile))
+            if (!Loader.ChangeImage(currentFile))
             {
                 // Can't load that either (ie: it was deleted)
-                Viewer.CloseNextTick = true;
+                Context.CloseNextTick = true;
                 return false;
             }
             FolderPosition = FolderContents.IndexOf(currentFile);
-            Viewer.Update();
+            Context.Update();
             return false;
         }
 
@@ -262,7 +265,7 @@ namespace vimage.Modules
             if (FolderContents.Count > 0)
                 return;
 
-            var file = Viewer.File;
+            var file = Context.File;
             if (file == "")
             {
                 FolderContents = [];
@@ -375,7 +378,7 @@ namespace vimage.Modules
             ];
 
             // Current image isn't in the window (ie: hidden file or the explorer window was closed)
-            var position = IndexOfFile(contents, Viewer.File);
+            var position = IndexOfFile(contents, Context.File);
             if (position < 0)
                 return false;
 

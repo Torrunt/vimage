@@ -12,13 +12,14 @@ using vimage.Input;
 using vimage.Modules;
 using vimage.UI;
 using vimage.Utils;
+using Action = vimage.Common.Action;
 using Module = vimage.Modules.Module;
 
 namespace vimage
 {
     /// <summary>
-    /// The image viewer window. Holds the window, the current image and the modules
-    /// (see the vimage.Modules namespace), and runs the main loop.
+    /// The image viewer window.
+    /// Creates the window and the modules and runs the main loop.
     /// </summary>
     internal sealed class ImageViewer
     {
@@ -28,27 +29,13 @@ namespace vimage
                 .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
                 ?.InformationalVersion?.Split('+')[0] ?? "#";
 
-        public RenderWindow Window;
-        public SFML.ObjectBase? Image;
-        public string File = "";
-        public readonly ContextMenu? ContextMenu;
+        private readonly RenderWindow Window;
+        private readonly ViewerContext Context;
+        private readonly ContextMenu? ContextMenu;
 
-        public readonly ActionDispatcher Actions;
-        public readonly CommandLineArgs Arguments;
-
-        private readonly List<Module> Modules = [];
-        private readonly ConfigManager ConfigManager;
-        public readonly InputHandler Input;
-        public readonly ImageTransform Transform;
-        public readonly WindowManager WindowManager;
-        public readonly ImageAppearance Appearance;
-        public readonly ImageLoader Loader;
-        public readonly FolderNavigator Folder;
-
-        public Config Config => ConfigManager.Config;
-
-        public bool Updated = false;
-        public bool CloseNextTick = false;
+        private readonly Module[] Modules;
+        private readonly WindowManager WindowManager;
+        private readonly ImageAppearance Appearance;
 
         public ImageViewer(string file, string[] args)
         {
@@ -56,12 +43,7 @@ namespace vimage
             var mousePos = Mouse.GetPosition();
 
             // Create Window
-            Window = new RenderWindow(
-                new VideoMode((0, 0)),
-                File + " - vimage",
-                Styles.None,
-                State.Windowed
-            )
+            Window = new RenderWindow(new VideoMode((0, 0)), "vimage", Styles.None, State.Windowed)
             {
                 Position = mousePos,
             };
@@ -75,58 +57,73 @@ namespace vimage
             };
             DWM.DwmEnableBlurBehindWindow(Window.NativeHandle, ref bb);
 
+            Context = new ViewerContext(Window) { Redraw = Redraw, Update = Update };
+
             // Modules
-            Actions = new ActionDispatcher(this);
-            Arguments = new CommandLineArgs();
-            ConfigManager = AddModule(new ConfigManager(this));
-            Input = AddModule(new InputHandler(this));
-            Transform = AddModule(new ImageTransform(this));
-            WindowManager = AddModule(new WindowManager(this));
-            AddModule(new CropTool(this));
-            Appearance = AddModule(new ImageAppearance(this));
-            AddModule(new AnimationController(this));
-            Loader = AddModule(new ImageLoader(this));
-            Folder = AddModule(new FolderNavigator(this));
-            AddModule(new FileOperations(this));
+            var config = new ConfigManager(Context);
+            var input = new InputHandler(Context);
+            var loader = new ImageLoader(Context);
+            var folder = new FolderNavigator(Context, loader);
+            WindowManager = new WindowManager(Context, input);
+            var transform = new ImageTransform(Context, input, WindowManager, loader);
+            Appearance = new ImageAppearance(Context, transform, WindowManager);
+
+            // Order they are updated and have their events called in
+            Modules =
+            [
+                config,
+                input,
+                transform,
+                WindowManager,
+                Appearance,
+                loader,
+                folder,
+                new CropTool(Context, input, transform, WindowManager),
+                new AnimationController(Context),
+                new FileOperations(Context, loader, folder, GetStateArguments),
+            ];
+            foreach (var module in Modules)
+                module.Setup();
+
+            config.Reloaded += OnConfigReloaded;
+            loader.ImageChanged += OnChangeImage;
+            Context.Actions.Register(Action.ResetImage, new ActionHandler(ResetImage));
+            Context.Arguments.Register("-reset", ResetImage);
 
             // Get Image
-            Loader.ChangeImage(file);
+            loader.ChangeImage(file);
 
-            if (Image == null)
+            if (Context.Image == null)
             {
                 Window.Close();
                 return;
             }
 
-            WindowManager.NextWindowPos = WindowManager.GetInitialPosition(mousePos);
+            WindowManager.NextWindowPos = WindowManager.GetInitialPosition(
+                mousePos,
+                transform.ZoomedSize(),
+                transform.FitToMonitorHeightForced
+            );
 
             // Arguments?
             if (args.Length > 1)
-                Arguments.ApplyArguments(args, true);
+                Context.Arguments.ApplyArguments(args, true);
 
             // Display Window
             WindowManager.ApplyNext();
             Redraw();
-            Updated = false;
+            Context.Updated = false;
             Window.SetActive();
 
             // Get/Set Folder Sorting
-            Folder.DetectSorting(file);
+            folder.DetectSorting(file);
 
             // Create Context Menu
-            ContextMenu = new ContextMenu(this);
+            ContextMenu = new ContextMenu(Context);
             ContextMenu.Reload();
 
             // Interaction
             Window.Closed += OnWindowClosed;
-        }
-
-        private T AddModule<T>(T module)
-            where T : Module
-        {
-            Modules.Add(module);
-            module.Setup();
-            return module;
         }
 
         /// <summary>Runs the main loop until the window is closed.</summary>
@@ -151,7 +148,7 @@ namespace vimage
                     clock.Restart();
                 }
 
-                if (CloseNextTick)
+                if (Context.CloseNextTick)
                 {
                     Window.Close();
                     break;
@@ -169,9 +166,9 @@ namespace vimage
                     doRedraw |= module.Update(deltaTime);
 
                 // Update Window
-                if (Updated)
+                if (Context.Updated)
                 {
-                    Updated = false;
+                    Context.Updated = false;
                     WindowManager.ApplyNext();
                     doRedraw = true;
                 }
@@ -189,13 +186,15 @@ namespace vimage
 
         /// <summary>Whether the main loop needs to update this frame.</summary>
         private bool NeedsTick() =>
-            CloseNextTick || Updated || Modules.Exists(module => module.NeedsTick);
+            Context.CloseNextTick
+            || Context.Updated
+            || Array.Exists(Modules, module => module.NeedsTick);
 
-        public void Redraw()
+        private void Redraw()
         {
             Window.Clear(Appearance.ClearColour);
             // Draw Image
-            if (Image is IDrawable drawable)
+            if (Context.Image is IDrawable drawable)
                 Window.Draw(drawable);
             // Draw Other
             foreach (var module in Modules)
@@ -204,14 +203,14 @@ namespace vimage
             Window.Display();
         }
 
-        public void OnConfigReloaded()
+        private void OnConfigReloaded()
         {
             foreach (var module in Modules)
                 module.OnConfigReloaded();
             ContextMenu?.Reload();
         }
 
-        public void OnChangeImage()
+        private void OnChangeImage()
         {
             foreach (var module in Modules)
                 module.OnChangeImage();
@@ -219,14 +218,14 @@ namespace vimage
         }
 
         /// <summary>Resets the image to how it was when first opened.</summary>
-        public void ResetImage()
+        private void ResetImage()
         {
             foreach (var module in Modules)
                 module.OnResetImage();
         }
 
         /// <summary>Command line arguments that recreate the current state of all modules.</summary>
-        public IEnumerable<string> GetStateArguments() =>
+        private IEnumerable<string> GetStateArguments() =>
             Modules.SelectMany(module => module.GetStateArguments());
 
         private void OnWindowClosed(object? sender, EventArgs e)
@@ -234,7 +233,8 @@ namespace vimage
             Window.Close();
         }
 
-        public void Update()
+        /// <summary>Updates the window to the next size/position and redraws (clearing it first).</summary>
+        private void Update()
         {
             Window.Clear(new Color(0, 0, 0, 0));
             Window.Display();
