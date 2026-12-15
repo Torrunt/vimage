@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using SFML.System;
@@ -128,39 +129,20 @@ namespace vimage.UI
             for (int i = 0; i < items.Count; i++)
             {
                 var item = items[i];
-                if (ImageViewer.File == "")
+                if (IsHidden(item))
                 {
-                    // Remove certain items if there is no file (looking at clipboard image)
-                    if (
-                        item.Name.StartsWith("sort", StringComparison.InvariantCultureIgnoreCase)
-                        && item.Children != null
-                        && item.Children.Count > 0
-                    )
-                    {
-                        // remove Sort By submenu (and separator if there is one after it)
-                        if (i + 1 < items.Count && items[i + 1].Name == "-")
-                            i++;
-                        continue;
-                    }
-                    if (item.Func is ActionEnum action)
-                    {
-                        // remove navigation and delete
-                        switch (action.Value)
-                        {
-                            case Action.NextImage:
-                            case Action.PrevImage:
-                            case Action.Delete:
-                                continue;
-                        }
-                    }
+                    // Also hide the separator after a submenu (if there is one)
+                    if (IsSubmenu(item) && i + 1 < items.Count && items[i + 1].Name == "-")
+                        i++;
+                    continue;
                 }
 
-                if (item.Children != null && item.Children.Count > 0)
+                if (IsSubmenu(item))
                 {
                     // Submenu
                     list.Add(VariableAmountOfStrings(depth, ":") + item.Name + ":");
                     FuncByName.Add(item.Name, new ActionEnum(Action.None));
-                    LoadItemsInto(list, item.Children, depth + 1);
+                    LoadItemsInto(list, item.Children!, depth + 1);
                 }
                 else
                 {
@@ -189,6 +171,25 @@ namespace vimage.UI
                         FuncByName.Add(itemName, item.Func);
                 }
             }
+        }
+
+        private static bool IsSubmenu(ContextMenuItem item) => item.Children is { Count: > 0 };
+
+        /// <summary>
+        /// Whether the item needs a file but there isn't one (viewing a clipboard image).
+        /// Submenus are hidden if everything in them is.
+        /// </summary>
+        private bool IsHidden(ContextMenuItem item)
+        {
+            if (ImageViewer.File != "")
+                return false;
+
+            if (IsSubmenu(item))
+                return item.Children!.Where(child => child.Name != "-").All(IsHidden);
+
+            return item.Func is ActionEnum action
+                && ImageViewer.Actions.Registered.TryGetValue(action.Value, out var handler)
+                && handler.NeedsFile;
         }
 
         public void Setup(bool force = false)

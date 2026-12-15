@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Reflection;
 using System.Threading;
 using SFML.Graphics;
@@ -25,8 +26,7 @@ namespace vimage
             Assembly
                 .GetExecutingAssembly()
                 .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
-                ?.InformationalVersion?.Split('+')[0]
-            ?? "#";
+                ?.InformationalVersion?.Split('+')[0] ?? "#";
 
         public RenderWindow Window;
         public SFML.ObjectBase? Image;
@@ -81,7 +81,7 @@ namespace vimage
             // Modules
             Actions = new ActionDispatcher(this);
             Arguments = new CommandLineArgs();
-            ConfigManager = AddModule(new ConfigManager(this)); // first, the others use the config
+            ConfigManager = AddModule(new ConfigManager(this));
             Input = AddModule(new InputHandler(this));
             Transform = AddModule(new ImageTransform(this));
             WindowManager = AddModule(new WindowManager(this));
@@ -91,13 +91,6 @@ namespace vimage
             Loader = AddModule(new ImageLoader(this));
             Folder = AddModule(new FolderNavigator(this));
             FileOps = AddModule(new FileOperations(this));
-
-            Graphics.MaxTextures = (uint)Config.MaxTextures;
-            Graphics.MaxAnimations = (uint)Config.MaxAnimations;
-            Graphics.TextureMaxSize = Math.Min(Graphics.TextureMaxSize, 8192);
-            WindowManager.ShowTitleBar = Config.ShowTitleBar;
-            if (WindowManager.ShowTitleBar)
-                DWM.TitleBarSetVisible(Window, true);
 
             // Get Image
             _ = Loader.ChangeImage(file);
@@ -115,12 +108,10 @@ namespace vimage
                 Arguments.ApplyArguments(args, true);
 
             // Display Window
-            Window.Size = WindowManager.NextWindowSize;
-            Window.Position = WindowManager.NextWindowPos;
+            WindowManager.ApplyNext();
             Redraw();
             Updated = false;
             _ = Window.SetActive();
-            Crop.ViewStateHistory.Clear();
 
             // Get/Set Folder Sorting
             Folder.DetectSorting(file);
@@ -184,8 +175,7 @@ namespace vimage
                 if (Updated)
                 {
                     Updated = false;
-                    Window.Size = WindowManager.NextWindowSize;
-                    Window.Position = WindowManager.NextWindowPos;
+                    WindowManager.ApplyNext();
                     doRedraw = true;
                 }
 
@@ -206,22 +196,7 @@ namespace vimage
 
         public void Redraw()
         {
-            var showTitleBar = WindowManager.ShowTitleBar;
-            var backgroundColour = Appearance.BackgroundColour;
-
-            // Clear screen
-            if (!Appearance.BackgroundsForImagesWithTransparency && !showTitleBar)
-            {
-                Window.Clear(new Color(0, 0, 0, 0));
-            }
-            else
-            {
-                Window.Clear(
-                    showTitleBar
-                        ? new Color(backgroundColour.R, backgroundColour.G, backgroundColour.B)
-                        : backgroundColour
-                );
-            }
+            Window.Clear(Appearance.ClearColour);
             // Draw Image
             if (Image is IDrawable drawable)
                 Window.Draw(drawable);
@@ -239,6 +214,24 @@ namespace vimage
             ContextMenu?.Reload();
         }
 
+        public void OnChangeImage()
+        {
+            foreach (var module in Modules)
+                module.OnChangeImage();
+            ContextMenu?.Setup();
+        }
+
+        /// <summary>Resets the image to how it was when first opened.</summary>
+        public void ResetImage()
+        {
+            foreach (var module in Modules)
+                module.OnResetImage();
+        }
+
+        /// <summary>Command line arguments that recreate the current state of all modules.</summary>
+        public IEnumerable<string> GetStateArguments() =>
+            Modules.SelectMany(module => module.GetStateArguments());
+
         private void OnWindowClosed(object? sender, EventArgs e)
         {
             Window.Close();
@@ -248,8 +241,7 @@ namespace vimage
         {
             Window.Clear(new Color(0, 0, 0, 0));
             Window.Display();
-            Window.Position = WindowManager.NextWindowPos;
-            Window.Size = WindowManager.NextWindowSize;
+            WindowManager.ApplyNext();
             Redraw();
         }
     }

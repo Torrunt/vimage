@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using SFML.Graphics;
 using vimage.Common;
 using Action = vimage.Common.Action;
@@ -26,6 +27,15 @@ namespace vimage.Modules
         /// <summary>Called after the config file has been changed and reloaded.</summary>
         public virtual void OnConfigReloaded() { }
 
+        /// <summary>Called after a new image has been loaded successfully.</summary>
+        public virtual void OnChangeImage() { }
+
+        /// <summary>Called when the image is being reset (undoing all state).</summary>
+        public virtual void OnResetImage() { }
+
+        /// <summary>Command line arguments that recreate the current state (used to open a duplicate window).</summary>
+        public virtual IEnumerable<string> GetStateArguments() => [];
+
         /// <summary>Whether the main loop needs to keep updating (instead of waiting for input).</summary>
         public virtual bool NeedsTick => false;
 
@@ -43,16 +53,18 @@ namespace vimage.Modules
         /// <param name="whileHeld">If true; will happen (repeatedly) while the key/button is down instead of on release.</param>
         /// <param name="whenLocked">If true; can still be used while the window is locked.</param>
         /// <param name="isChecked">If set; the action's context menu item will be ticked when this returns true.</param>
+        /// <param name="needsFile">If true; the action's context menu item will be hidden when there is no file (ie: viewing a clipboard image).</param>
         protected void AddAction(
             Action action,
             System.Action run,
             bool whileHeld = false,
             bool whenLocked = false,
-            Func<bool>? isChecked = null
+            Func<bool>? isChecked = null,
+            bool needsFile = false
         ) =>
             Viewer.Actions.Register(
                 action,
-                new ActionHandler(run, whileHeld, whenLocked, isChecked)
+                new ActionHandler(run, whileHeld, whenLocked, isChecked, needsFile)
             );
 
         /// <summary>Registers an action that is active while its key/button is held down.</summary>

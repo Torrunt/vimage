@@ -35,9 +35,9 @@ namespace vimage.Modules
 
         public override void Setup()
         {
-            AddAction(Action.NextImage, NextImage);
-            AddAction(Action.PrevImage, PrevImage);
-            AddAction(Action.RandomImage, RandomImage);
+            AddAction(Action.NextImage, NextImage, needsFile: true);
+            AddAction(Action.PrevImage, PrevImage, needsFile: true);
+            AddAction(Action.RandomImage, RandomImage, needsFile: true);
 
             AddSortBy(Action.SortName, SortBy.Name);
             AddSortBy(Action.SortDate, SortBy.Date);
@@ -53,13 +53,19 @@ namespace vimage.Modules
         }
 
         private void AddSortBy(Action action, SortBy by) =>
-            AddAction(action, () => ChangeSortBy(by), isChecked: () => SortImagesBy == by);
+            AddAction(
+                action,
+                () => ChangeSortBy(by),
+                isChecked: () => SortImagesBy == by,
+                needsFile: true
+            );
 
         private void AddSortDirection(Action action, SortDirection dir) =>
             AddAction(
                 action,
                 () => ChangeSortByDirection(dir),
-                isChecked: () => SortImagesByDir == dir
+                isChecked: () => SortImagesByDir == dir,
+                needsFile: true
             );
 
         public override bool NeedsTick => PreloadNextImageStart;
@@ -199,6 +205,8 @@ namespace vimage.Modules
                     FolderPosition = FolderContents.IndexOf(file);
                     return true;
                 }
+                if (!File.Exists(file))
+                    FolderContents.Remove(file);
             }
 
             // None of them loaded - go back to the current image
@@ -342,7 +350,7 @@ namespace vimage.Modules
                 }
             }
 
-            FolderPosition = FolderContents.IndexOf(file);
+            FolderPosition = IndexOfFile(FolderContents, file);
         }
 
         /// <summary>Uses the same order as the folder's Explorer window (if sorting by Folder and it's open).</summary>
@@ -367,12 +375,16 @@ namespace vimage.Modules
             ];
 
             // Current image isn't in the window (ie: hidden file or the explorer window was closed)
-            if (!contents.Contains(Viewer.File))
+            var position = IndexOfFile(contents, Viewer.File);
+            if (position < 0)
                 return false;
 
             FolderContents = contents;
-            FolderPosition = FolderContents.IndexOf(Viewer.File);
+            FolderPosition = position;
             return true;
         }
+
+        private static int IndexOfFile(List<string> files, string file) =>
+            files.FindIndex(f => string.Equals(f, file, StringComparison.OrdinalIgnoreCase));
     }
 }

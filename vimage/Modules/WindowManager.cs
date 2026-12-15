@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.IO;
 using SFML.Graphics;
 using SFML.System;
 using SFML.Window;
@@ -36,6 +38,10 @@ namespace vimage.Modules
 
         public override void Setup()
         {
+            ShowTitleBar = Config.ShowTitleBar;
+            if (ShowTitleBar)
+                DWM.TitleBarSetVisible(Window, true);
+
             AddModifier(Action.Drag, start: DragStart, end: () => Dragging = false);
             AddModifier(Action.DragLimitToMonitorBounds, held => DragLimitToBoundsMod = held);
 
@@ -76,6 +82,24 @@ namespace vimage.Modules
         {
             if (ShowTitleBar != Config.ShowTitleBar)
                 _ = ToggleTitleBar();
+        }
+
+        public override void OnChangeImage()
+        {
+            Dragging = false;
+
+            var file = Viewer.File;
+            Window.SetTitle(file == "" ? "vimage" : Path.GetFileName(file) + " - vimage");
+        }
+
+        public override void OnResetImage() => _ = ToggleClickThroughAble(0);
+
+        public override IEnumerable<string> GetStateArguments()
+        {
+            if (AlwaysOnTop)
+                yield return "-alwaysOnTop";
+            yield return $"-x {Window.Position.X}";
+            yield return $"-y {Window.Position.Y}";
         }
 
         public override bool NeedsTick => Dragging || ForceAlwaysOnTopNextTick;
@@ -151,6 +175,59 @@ namespace vimage.Modules
                 winPos = ImageViewerUtils.GetCenterPosition(transform.ZoomedSize(), bounds);
             }
             return winPos;
+        }
+
+        /// <summary>Positions the window for a new image (after it has been zoomed).</summary>
+        /// <param name="sizeChanged">Whether it's a different size to the previous image.</param>
+        public void PositionForImage(bool sizeChanged)
+        {
+            var transform = Viewer.Transform;
+            var size = transform.ZoomedSize();
+
+            // Center of where the window will be
+            var boundsPos = NextWindowPos + new Vector2i((int)size.X / 2, (int)size.Y / 2);
+            var bounds = ImageViewerUtils.GetCurrentBounds(boundsPos, false);
+            if (bounds == default)
+            {
+                boundsPos = Mouse.GetPosition();
+                bounds = ImageViewerUtils.GetCurrentBounds(boundsPos);
+            }
+
+            // Position Window at top-left if the image is wide (ie: a Desktop Wallpaper / Screenshot)
+            // Otherwise, if image is hanging off monitor just center it.
+            if (
+                Config.PositionLargeWideImagesInCorner
+                && transform.RealSize().X > transform.RealSize().Y
+                && size.X >= bounds.Width
+            )
+            {
+                NextWindowPos = new Vector2i(bounds.Left, bounds.Top);
+            }
+            else if (
+                sizeChanged
+                && (
+                    NextWindowPos.Y <= bounds.Top
+                    || NextWindowPos.X + size.X >= bounds.Left + bounds.Width
+                    || NextWindowPos.Y + size.Y >= bounds.Top + bounds.Height
+                )
+            )
+            {
+                NextWindowPos = ImageViewerUtils.GetCenterPosition(size, bounds);
+            }
+
+            // Temporarily set always on top to bring it infront of the taskbar?
+            ForceAlwaysOnTopCheck(bounds, ImageViewerUtils.GetCurrentWorkingArea(boundsPos));
+
+            // Prevent exlusive fullscreen when image is the same size as current screen
+            if (NextWindowSize.X == bounds.Width && NextWindowSize.Y == bounds.Height)
+                DWM.PreventExlusiveFullscreen(Window);
+        }
+
+        /// <summary>Updates the window to the next size and position.</summary>
+        public void ApplyNext()
+        {
+            Window.Size = NextWindowSize;
+            Window.Position = NextWindowPos;
         }
 
         /// <summary>Centers the window within the bounds.</summary>

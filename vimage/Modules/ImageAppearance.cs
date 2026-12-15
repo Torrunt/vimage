@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using SFML.Graphics;
 using vimage.Display;
 using vimage.Utils;
@@ -16,6 +17,20 @@ namespace vimage.Modules
         public Color BackgroundColour = ImageViewerUtils.ParseHexColour(
             viewer.Config.BackgroundColour
         );
+
+        /// <summary>Colour to clear the window with before drawing the image.</summary>
+        public Color ClearColour
+        {
+            get
+            {
+                // Can't be transparent if there's a title bar
+                if (Viewer.WindowManager.ShowTitleBar)
+                    return new Color(BackgroundColour.R, BackgroundColour.G, BackgroundColour.B);
+                return BackgroundsForImagesWithTransparency
+                    ? BackgroundColour
+                    : new Color(0, 0, 0, 0);
+            }
+        }
 
         public override void Setup()
         {
@@ -53,6 +68,45 @@ namespace vimage.Modules
             BackgroundColour = newBackColour;
             if (BackgroundsForImagesWithTransparency)
                 Viewer.Update();
+        }
+
+        public override void OnChangeImage() => ApplyToImage();
+
+        public override void OnResetImage()
+        {
+            if (ImageColor != Color.White)
+                SetImageColor(Color.White);
+        }
+
+        public override IEnumerable<string> GetStateArguments()
+        {
+            if (ImageColor == Color.White)
+                yield break;
+            var (a, r, g, b) = (ImageColor.A, ImageColor.R, ImageColor.G, ImageColor.B);
+            yield return $"-colour #{a:X2}{r:X2}{g:X2}{b:X2}";
+        }
+
+        /// <summary>Applies the default smoothing and the current colour to a new image.</summary>
+        public void ApplyToImage()
+        {
+            var size = Viewer.Transform.Size;
+            var smooth =
+                Config.SmoothingDefault && Math.Min(size.X, size.Y) >= Config.SmoothingMinImageSize;
+
+            if (Viewer.Image is AnimatedImage animatedImage)
+            {
+                animatedImage.Data.Smooth = smooth;
+                animatedImage.Data.Mipmap = Config.Mipmapping;
+            }
+            else if (Viewer.Image is Sprite sprite)
+            {
+                sprite.Texture.Smooth = smooth;
+                if (Config.Mipmapping)
+                    sprite.Texture.GenerateMipmap();
+            }
+
+            if (ImageColor != Color.White)
+                SetImageColor(ImageColor);
         }
 
         public bool ToggleSmoothing(int val = -1)

@@ -15,7 +15,7 @@ namespace vimage.Modules
         public bool Cropping = false;
         private RectangleShape? CropRect;
         private Vector2i CropStartPos = new();
-        public List<ViewState> ViewStateHistory = [];
+        private readonly List<ViewState> ViewStateHistory = [];
 
         private ImageTransform Transform => Viewer.Transform;
         private WindowManager WindowManager => Viewer.WindowManager;
@@ -31,6 +31,10 @@ namespace vimage.Modules
             );
             AddAction(Action.UndoCrop, UndoCrop);
         }
+
+        public override void OnChangeImage() => ViewStateHistory.Clear();
+
+        public override void OnResetImage() => ViewStateHistory.Clear();
 
         public override bool NeedsTick => Cropping;
 

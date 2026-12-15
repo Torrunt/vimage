@@ -12,11 +12,13 @@ namespace vimage.Modules
     /// <param name="WhileHeld">Happens while the key/button is down instead of on release.</param>
     /// <param name="WhenLocked">Can still be used while the window is locked.</param>
     /// <param name="IsChecked">Whether the action's context menu item should be ticked.</param>
+    /// <param name="NeedsFile">Hides the action's context menu item when there is no file (ie: viewing a clipboard image).</param>
     internal sealed record ActionHandler(
         System.Action Run,
         bool WhileHeld = false,
         bool WhenLocked = false,
-        Func<bool>? IsChecked = null
+        Func<bool>? IsChecked = null,
+        bool NeedsFile = false
     );
 
     /// <param name="Start">Called when the key/button is pressed (repeatedly while a key is held).</param>

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using SFML.Graphics;
 using SFML.System;
 using SFML.Window;
@@ -17,7 +18,7 @@ namespace vimage.Modules
 
         public Vector2u Size = new();
         public int Rotation = 0;
-        public int DefaultRotation = 0;
+        private int DefaultRotation = 0;
         public float CurrentZoom = 1;
         public bool AutomaticallyZoomed = false;
         public bool FlippedX = false;
@@ -76,7 +77,7 @@ namespace vimage.Modules
                 Action.FitToMonitorAuto,
                 () => ToggleFitToMonitor(LimitImagesToMonitorOption.Auto)
             );
-            AddAction(Action.ResetImage, ResetImage);
+            AddAction(Action.ResetImage, Viewer.ResetImage);
             AddAction(Action.RerenderSVG, RenderSVGAtCurrentZoom);
 
             AddArgument<uint>("-sizeX", x => SetViewFromArgument(() => Size.X = x));
@@ -85,7 +86,7 @@ namespace vimage.Modules
             AddArgument<float>("-centerY", y => SetViewFromArgument(() => ArgumentCenter.Y = y));
             AddArgument<float>("-zoom", ZoomFromArgument);
             AddArgument<int>("-rotation", RotateFromArgument);
-            AddArgument("-reset", ResetImage);
+            AddArgument("-reset", Viewer.ResetImage);
             AddArgument("-rerenderSVG", RenderSVGAtCurrentZoom);
             AddArgument(
                 "-fitToMonitorHeight",
@@ -102,6 +103,179 @@ namespace vimage.Modules
             AddToggleArgument("-flip", FlipImage);
 
             Viewer.Arguments.Applied += OnArgumentsApplied;
+        }
+
+        public override void OnChangeImage()
+        {
+            // State from the previous image
+            var prevSize = Size;
+            bool wasDefaultRotation = Rotation == DefaultRotation;
+            var bounds = ImageViewerUtils.GetCurrentBounds(
+                Window.Position
+                    + new Vector2i((int)(Size.X * CurrentZoom) / 2, (int)(Size.Y * CurrentZoom) / 2)
+            );
+
+            ResetSize();
+            DefaultRotation = Viewer.Loader.DefaultRotation;
+            ResetView();
+            RotateImage(wasDefaultRotation ? DefaultRotation : Rotation, false, false);
+
+            // Don't keep current zoom value if it wasn't set by user
+            if (
+                AutomaticallyZoomed
+                || FitToMonitorHeightForced
+                || Config.ImageSizing == SizingOption.FullSize
+            )
+            {
+                AutomaticallyZoomed = false;
+                FitToMonitorHeightForced = false;
+                CurrentZoom = 1;
+            }
+            else if (CurrentZoom != 1 && Config.ImageSizing != SizingOption.KeepZoom)
+            {
+                // Resize Image to be similar size to previous image
+                var actualPrevSize = IsSideways ? new Vector2u(prevSize.Y, prevSize.X) : prevSize;
+                CurrentZoom =
+                    Config.ImageSizing == SizingOption.FitHeight
+                    || (
+                        Config.ImageSizing == SizingOption.FitAuto
+                        && actualPrevSize.Y < actualPrevSize.X
+                    )
+                        ? actualPrevSize.Y * CurrentZoom / RealSize().Y
+                        : actualPrevSize.X * CurrentZoom / RealSize().X;
+            }
+
+            bool wasFitToMonitorDimension = FitToMonitorHeightForced;
+            if (Config.LimitImagesToMonitor != LimitImagesToMonitorOption.None)
+            {
+                // Fit to monitor height/width
+                var limit = ImageViewerUtils.GetLimitOption(Config.LimitImagesToMonitor, bounds);
+
+                if (
+                    limit == LimitImagesToMonitorOption.Height
+                    && (FitToMonitorHeight || ZoomedSize().Y > bounds.Height)
+                )
+                {
+                    Zoom((float)bounds.Height / RealSize().Y, true);
+
+                    bounds = ImageViewerUtils.GetCurrentBounds(WindowCenter());
+                    WindowManager.NextWindowPos = new Vector2i(
+                        WindowManager.NextWindowPos.X,
+                        bounds.Top
+                    );
+
+                    if (!FitToMonitorHeight)
+                        FitToMonitorHeightForced = true;
+
+                    wasFitToMonitorDimension = true;
+                }
+                else if (limit == LimitImagesToMonitorOption.Width && ZoomedSize().X > bounds.Width)
+                {
+                    Zoom((float)bounds.Width / RealSize().X, true);
+
+                    bounds = ImageViewerUtils.GetCurrentBounds(WindowCenter());
+                    WindowManager.NextWindowPos = new Vector2i(
+                        bounds.Left,
+                        WindowManager.NextWindowPos.Y
+                    );
+
+                    AutomaticallyZoomed = true;
+                    wasFitToMonitorDimension = true;
+                }
+            }
+            if (!wasFitToMonitorDimension)
+            {
+                if (FitToMonitorHeightForced)
+                {
+                    Zoom(1, true);
+                    FitToMonitorHeightForced = false;
+                }
+                else if (Math.Min(Size.X, Size.Y) * CurrentZoom < Config.MinImageSize)
+                {
+                    // Reisze images smaller than min size to min size
+                    if (Math.Min(Size.X, Size.Y) < Config.MinImageSize)
+                    {
+                        AutomaticallyZoomed = true;
+                        Zoom(Config.MinImageSize / Math.Min(Size.X, Size.Y), true);
+                    }
+                    else
+                        Zoom(1, true);
+                }
+                else
+                    Zoom(CurrentZoom, true);
+            }
+
+            WindowManager.PositionForImage(prevSize != Size);
+
+            // Center of where the window will be
+            Vector2i WindowCenter()
+            {
+                var size = ZoomedSize();
+                return WindowManager.NextWindowPos + new Vector2i((int)size.X / 2, (int)size.Y / 2);
+            }
+        }
+
+        public override void OnResetImage()
+        {
+            ResetTransform();
+
+            // Forcre Fit To Monitor Height?
+            var mousePos = Mouse.GetPosition();
+            var bounds = ImageViewerUtils.GetCurrentBounds(mousePos);
+            var imageSize = RealSize();
+            if (Config.LimitImagesToMonitor != LimitImagesToMonitorOption.None)
+            {
+                // Fit to monitor height/width
+                var limit = ImageViewerUtils.GetLimitOption(Config.LimitImagesToMonitor, bounds);
+
+                if (limit == LimitImagesToMonitorOption.Height && imageSize.Y > bounds.Height)
+                {
+                    Zoom((float)bounds.Height / imageSize.Y, true);
+                    FitToMonitorHeightForced = true;
+                }
+                else if (limit == LimitImagesToMonitorOption.Width && imageSize.X > bounds.Width)
+                {
+                    Zoom((float)bounds.Width / imageSize.X, true);
+                    AutomaticallyZoomed = true;
+                }
+            }
+            if (Math.Min(Size.X, Size.Y) < Config.MinImageSize)
+            {
+                // Reisze images smaller than min size to min size
+                AutomaticallyZoomed = true;
+                Zoom(Config.MinImageSize / Math.Min(Size.X, Size.Y), true);
+            }
+
+            // Center image or place in top-left corner if it's a large/wide image.
+            var workingArea = ImageViewerUtils.GetCurrentWorkingArea(mousePos);
+            var currentWorkingArea = !FitToMonitorHeightForced ? workingArea : bounds;
+
+            if (
+                Config.PositionLargeWideImagesInCorner
+                && imageSize.X > imageSize.Y
+                && ZoomedSize().X >= bounds.Width
+            )
+                WindowManager.NextWindowPos = new Vector2i(bounds.Left, bounds.Top);
+            else
+                WindowManager.CenterWithin(currentWorkingArea, ZoomedSize());
+
+            // Temporarily set always on top to bring it infront of the taskbar?
+            WindowManager.ForceAlwaysOnTopCheck(bounds, workingArea);
+        }
+
+        public override IEnumerable<string> GetStateArguments()
+        {
+            var center = Window.GetView().Center;
+            yield return $"-sizeX {Size.X}";
+            yield return $"-sizeY {Size.Y}";
+            yield return $"-centerX {center.X}";
+            yield return $"-centerY {center.Y}";
+            if (CurrentZoom != 1)
+                yield return $"-zoom {CurrentZoom}";
+            if (FlippedX)
+                yield return "-flip";
+            if (Rotation != 0)
+                yield return $"-rotation {Rotation}";
         }
 
         /// <summary>True if the image is rotated 90 or 270 degrees (so its width and height are swapped).</summary>
@@ -135,7 +309,7 @@ namespace vimage.Modules
         }
 
         /// <summary>Sets the view to show the whole image (unrotated and unflipped).</summary>
-        public void ResetView()
+        private void ResetView()
         {
             Window.SetView(
                 new View(Window.DefaultView)
@@ -455,68 +629,7 @@ namespace vimage.Modules
             RotateImage(DefaultRotation);
         }
 
-        public void ResetImage()
-        {
-            ResetTransform();
-
-            // Color
-            if (Viewer.Appearance.ImageColor != Color.White)
-                Viewer.Appearance.SetImageColor(Color.White);
-
-            // Click-Through-Able?
-            if (WindowManager.ClickThroughAble)
-                _ = WindowManager.ToggleClickThroughAble();
-
-            // Forcre Fit To Monitor Height?
-            var mousePos = Mouse.GetPosition();
-            var bounds = ImageViewerUtils.GetCurrentBounds(mousePos);
-            var imageSize = RealSize();
-            if (Config.LimitImagesToMonitor != LimitImagesToMonitorOption.None)
-            {
-                // Fit to monitor height/width
-                var limit = ImageViewerUtils.GetLimitOption(Config.LimitImagesToMonitor, bounds);
-
-                if (limit == LimitImagesToMonitorOption.Height && imageSize.Y > bounds.Height)
-                {
-                    Zoom((float)bounds.Height / imageSize.Y, true);
-                    FitToMonitorHeightForced = true;
-                }
-                else if (limit == LimitImagesToMonitorOption.Width && imageSize.X > bounds.Width)
-                {
-                    Zoom((float)bounds.Width / imageSize.X, true);
-                    AutomaticallyZoomed = true;
-                }
-            }
-            if (Math.Min(Size.X, Size.Y) < Config.MinImageSize)
-            {
-                // Reisze images smaller than min size to min size
-                AutomaticallyZoomed = true;
-                Zoom(Config.MinImageSize / Math.Min(Size.X, Size.Y), true);
-            }
-
-            // Center image or place in top-left corner if it's a large/wide image.
-            var workingArea = ImageViewerUtils.GetCurrentWorkingArea(mousePos);
-            var currentWorkingArea = !FitToMonitorHeightForced ? workingArea : bounds;
-
-            if (
-                Config.PositionLargeWideImagesInCorner
-                && imageSize.X > imageSize.Y
-                && ZoomedSize().X >= bounds.Width
-            )
-                WindowManager.NextWindowPos = new Vector2i(bounds.Left, bounds.Top);
-            else
-                WindowManager.CenterWithin(currentWorkingArea, ZoomedSize());
-
-            // Temporarily set always on top to bring it infront of the taskbar?
-            WindowManager.ForceAlwaysOnTopCheck(bounds, workingArea);
-
-            Viewer.Crop.ViewStateHistory.Clear();
-
-            if (Config.ClearMemoryOnResetImage)
-                Graphics.ClearMemory(Viewer.Image, Viewer.File);
-        }
-
-        public void ResetSize()
+        private void ResetSize()
         {
             if (Viewer.Image is AnimatedImage animatedImage)
                 Size = animatedImage.Texture.Size;
@@ -557,6 +670,7 @@ namespace vimage.Modules
 
             Viewer.Image = new Sprite(tex.Texture);
             ResetTransform();
+            Viewer.Appearance.ApplyToImage();
         }
     }
 }

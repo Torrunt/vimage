@@ -17,6 +17,8 @@ namespace vimage
                 file = args[0];
                 if (!System.IO.File.Exists(file))
                     return;
+                // Normalise file path (relative or has forward slashes)
+                file = System.IO.Path.GetFullPath(file);
             }
 
             // Extension supported?

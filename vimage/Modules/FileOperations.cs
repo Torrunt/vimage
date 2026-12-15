@@ -1,9 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading;
-using SFML.Graphics;
 using vimage.Display;
 using Action = vimage.Common.Action;
 
@@ -19,7 +19,7 @@ namespace vimage.Modules
             AddAction(Action.OpenSettings, OpenConfig);
             AddAction(Action.VisitWebsite, VisitWebsite);
             AddAction(Action.OpenAtLocation, OpenFileAtLocation);
-            AddAction(Action.Delete, DeleteFile);
+            AddAction(Action.Delete, DeleteFile, needsFile: true);
             AddAction(Action.Copy, CopyFile);
             AddAction(Action.CopyAsImage, CopyAsImage);
             AddAction(Action.OpenDuplicateImage, () => OpenDuplicateWindow());
@@ -115,46 +115,20 @@ namespace vimage.Modules
             );
         }
 
+        /// <param name="full">Whether to keep the current state (size, position, zoom, etc) in the new window.</param>
         public void OpenDuplicateWindow(bool full = false)
         {
-            var transform = Viewer.Transform;
-            var imageColor = Viewer.Appearance.ImageColor;
-
-            var view = Viewer.Window.GetView();
-            var startInfo = new ProcessStartInfo
-            {
-                FileName = Environment.ProcessPath,
-                Arguments = $"\"{Viewer.File}\"",
-            };
+            List<string> arguments = [$"\"{Viewer.File}\""];
             if (full)
-            {
-                startInfo.Arguments += $" -sizeX {transform.Size.X}";
-                startInfo.Arguments += $" -sizeY {transform.Size.Y}";
-                startInfo.Arguments += $" -centerX {view.Center.X}";
-                startInfo.Arguments += $" -centerY {view.Center.Y}";
-                if (transform.CurrentZoom != 1)
-                    startInfo.Arguments += $" -zoom {transform.CurrentZoom}";
-                if (transform.FlippedX)
-                    startInfo.Arguments += " -flip";
-                if (transform.Rotation != 0)
-                    startInfo.Arguments += $" -rotation {transform.Rotation}";
-                if (Viewer.WindowManager.AlwaysOnTop)
-                    startInfo.Arguments += " -alwaysOnTop";
-                if (imageColor != Color.White)
+                arguments.AddRange(Viewer.GetStateArguments());
+
+            _ = Process.Start(
+                new ProcessStartInfo
                 {
-                    string colour =
-                        "#"
-                        + imageColor.A.ToString("X2", null)
-                        + imageColor.R.ToString("X2", null)
-                        + imageColor.G.ToString("X2", null)
-                        + imageColor.B.ToString("X2", null);
-                    startInfo.Arguments += $" -colour {colour}";
+                    FileName = Environment.ProcessPath,
+                    Arguments = string.Join(' ', arguments),
                 }
-                startInfo.Arguments += $" -x {Viewer.Window.Position.X}";
-                startInfo.Arguments += $" -y {Viewer.Window.Position.Y}";
-            }
-            Console.WriteLine(startInfo.Arguments);
-            _ = Process.Start(startInfo);
+            );
         }
 
         public static void ExitAllInstances()
