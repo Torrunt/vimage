@@ -80,6 +80,7 @@ namespace vimage
                 folder,
                 new CropTool(Context, input, transform, WindowManager),
                 new AnimationController(Context),
+                new SVGRenderer(Context, transform, Appearance),
                 new FileOperations(Context, loader, folder, GetStateArguments),
             ];
             foreach (var module in Modules)

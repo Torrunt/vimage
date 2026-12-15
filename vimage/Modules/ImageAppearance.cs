@@ -58,12 +58,10 @@ namespace vimage.Modules
                 () => AdjustImageTransparency(1),
                 whileHeld: true
             );
-            AddAction(Action.RerenderSVG, RenderSVGAtCurrentZoom);
 
             AddArgument<string>("-color", SetImageColorFromHex);
             AddArgument<string>("-colour", SetImageColorFromHex);
             AddArgument<byte>("-alpha", SetImageTransparency);
-            AddArgument("-rerenderSVG", RenderSVGAtCurrentZoom);
             AddToggleArgument("-smoothing", ToggleSmoothing);
             AddToggleArgument("-background", ToggleBackground);
             AddToggleArgument("-defaultTransparency", ToggleImageTransparency);
@@ -213,42 +211,6 @@ namespace vimage.Modules
                 obj.Color = color;
             else if (Context.Image is Sprite sprite)
                 sprite.Color = color;
-        }
-
-        /// <summary>Re-renders an SVG so it's sharp at the current zoom (becoming the new full size).</summary>
-        public void RenderSVGAtCurrentZoom()
-        {
-            if (
-                Transform.CurrentZoom == 1
-                || Context.Image is null
-                || !Context.File.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)
-            )
-                return;
-
-            var size = Transform.Size;
-            var targetWidth = (uint)(size.X * Transform.CurrentZoom);
-            var targetHeight = (uint)(size.Y * Transform.CurrentZoom);
-
-            var densityX = targetWidth / (size.X / 72.0);
-            var densityY = targetHeight / (size.Y / 72.0);
-
-            var texture = Graphics.GetTexture(
-                Context.File,
-                new ImageMagick.MagickReadSettings
-                {
-                    Density = new ImageMagick.Density(densityX, densityY),
-                    Width = targetWidth,
-                    Height = targetHeight,
-                    BackgroundColor = ImageMagick.MagickColors.None,
-                },
-                false
-            );
-            if (texture == null || texture is not SingleTexture tex)
-                return;
-
-            Context.Image = new Sprite(tex.Texture);
-            Transform.ResetTransform();
-            ApplyToImage();
         }
     }
 }
