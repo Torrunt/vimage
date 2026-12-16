@@ -3,27 +3,54 @@ using System.Runtime.InteropServices;
 using SFML.Graphics;
 using SFML.System;
 
-namespace vimage.Display
+namespace vimage.Window
 {
-    /// <summary>
-    /// Desktop Window Manager
-    /// </summary>
-    internal sealed partial class DWM
+    /// <summary>Win32 functions for changing the style and position of a window.</summary>
+    internal static partial class Win32Window
     {
         // Make Window Background Transparent
         [DllImport("dwmapi.dll")]
-        public static extern void DwmEnableBlurBehindWindow(
+        private static extern void DwmEnableBlurBehindWindow(
             IntPtr hwnd,
             ref DWM_BLURBEHIND blurBehind
         );
 
         [LibraryImport("gdi32.dll")]
-        public static partial IntPtr CreateRectRgn(
+        private static partial IntPtr CreateRectRgn(
             int nLeftRect,
             int nTopRect,
             int nRightRect,
             int nBottomRect
         );
+
+        [Flags]
+        private enum DWM_BB
+        {
+            Enable = 1,
+            BlurRegion = 2,
+            TransitionOnMaximized = 4,
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct DWM_BLURBEHIND
+        {
+            public DWM_BB dwFlags;
+            public bool fEnable;
+            public IntPtr hRgnBlur;
+            public bool fTransitionOnMaximized;
+        }
+
+        /// <summary>Enables transparency for the specified window.</summary>
+        public static void EnableTransparency(IntPtr hWnd)
+        {
+            var bb = new DWM_BLURBEHIND
+            {
+                dwFlags = DWM_BB.Enable | DWM_BB.BlurRegion,
+                fEnable = true,
+                hRgnBlur = CreateRectRgn(0, 0, -1, -1),
+            };
+            DwmEnableBlurBehindWindow(hWnd, ref bb);
+        }
 
         // Show/Hide in Taskbar
         [LibraryImport("user32.dll", EntryPoint = "GetWindowLongPtrW", SetLastError = true)]
@@ -35,7 +62,6 @@ namespace vimage.Display
         private const int GWL_EX_STYLE = -20;
         private const uint WS_EX_APPWINDOW = 0x00040000,
             WS_EX_TOOLWINDOW = 0x00000080;
-        public static bool TaskbarIconVisible = true;
 
         [DllImport("user32.dll")]
         static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
@@ -45,10 +71,9 @@ namespace vimage.Display
 
         public static void TaskBarIconSetVisible(IntPtr hWnd, bool visible)
         {
-            TaskbarIconVisible = visible;
             bool isOlderThanWindows8 = Environment.OSVersion.Version < new Version(6, 2);
 
-            if (TaskbarIconVisible)
+            if (visible)
             {
                 _ = SetWindowLongPtr(
                     hWnd,
@@ -236,22 +261,5 @@ namespace vimage.Display
                     )
             );
         }
-    }
-
-    [Flags]
-    internal enum DWM_BB
-    {
-        Enable = 1,
-        BlurRegion = 2,
-        TransitionOnMaximized = 4,
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    internal struct DWM_BLURBEHIND
-    {
-        public DWM_BB dwFlags;
-        public bool fEnable;
-        public IntPtr hRgnBlur;
-        public bool fTransitionOnMaximized;
     }
 }

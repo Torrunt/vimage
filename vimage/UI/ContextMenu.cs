@@ -1,13 +1,15 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Runtime.InteropServices;
+using System.Linq;
 using System.Windows.Forms;
 using SFML.System;
+using SFML.Window;
 using vimage.Common;
+using vimage.Core;
 using vimage.Display;
 using Action = vimage.Common.Action;
 
-namespace vimage
+namespace vimage.UI
 {
     public enum ContextMenuType
     {
@@ -15,9 +17,9 @@ namespace vimage
         AnimatedImage,
     }
 
-    internal sealed partial class ContextMenu : ContextMenuStrip
+    internal sealed class ContextMenu : ContextMenuStrip
     {
-        private readonly ImageViewer ImageViewer;
+        private readonly ViewerContext Context;
         private ContextMenuType Type = ContextMenuType.Default;
         private readonly List<string> Items_General = [];
         private readonly List<string> Items_Animation = [];
@@ -31,29 +33,22 @@ namespace vimage
 
         private readonly Win11MenuRenderer? MenuRenderer;
 
-        [LibraryImport("dwmapi.dll")]
-        private static partial int DwmSetWindowAttribute(
-            IntPtr hwnd,
-            int attr,
-            ref int value,
-            int size
-        );
-
-        private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
-        private const int DWMWA_BORDER_COLOR = 34;
-        private const int DWMWCP_ROUNDSMALL = 3;
-
-        public ContextMenu(ImageViewer ImageViewer)
+        public ContextMenu(ViewerContext context)
             : base()
         {
-            this.ImageViewer = ImageViewer;
+            Context = context;
+
+            Context.Actions.Register(
+                Action.OpenContextMenu,
+                new ActionHandler(() => Open(Mouse.GetPosition()), WhenLocked: true)
+            );
 
             SetupToolTip();
 
             // Keep the system rendering in high contrast mode
             if (!SystemInformation.HighContrast)
             {
-                MenuRenderer = new Win11MenuRenderer(IsSystemDarkMode());
+                MenuRenderer = new Win11MenuRenderer(WindowsTheme.IsSystemDarkMode());
                 Renderer = MenuRenderer;
                 StyleDropDown(this);
                 ApplyTheme();
@@ -64,7 +59,7 @@ namespace vimage
         {
             if (MenuRenderer is not null)
             {
-                bool dark = IsSystemDarkMode();
+                bool dark = WindowsTheme.IsSystemDarkMode();
                 if (dark != MenuRenderer.Dark)
                 {
                     MenuRenderer.Dark = dark;
@@ -77,7 +72,20 @@ namespace vimage
             Capture = true;
         }
 
-        public void LoadItems(
+        /// <summary>Loads the items from the config.</summary>
+        public void Reload()
+        {
+            var config = Context.Config;
+            FileNameCurrent = ".";
+            LoadItems(
+                config.ContextMenu,
+                config.ContextMenu_Animation,
+                config.ContextMenu_Animation_InsertAtIndex
+            );
+            Setup(true);
+        }
+
+        private void LoadItems(
             List<ContextMenuItem> General,
             List<ContextMenuItem> Animation,
             int AnimationInsertAtIndex
@@ -108,39 +116,20 @@ namespace vimage
             for (int i = 0; i < items.Count; i++)
             {
                 var item = items[i];
-                if (ImageViewer.File == "")
+                if (IsHidden(item))
                 {
-                    // Remove certain items if there is no file (looking at clipboard image)
-                    if (
-                        item.Name.StartsWith("sort", StringComparison.InvariantCultureIgnoreCase)
-                        && item.Children != null
-                        && item.Children.Count > 0
-                    )
-                    {
-                        // remove Sort By submenu (and separator if there is one after it)
-                        if (i + 1 < items.Count && items[i + 1].Name == "-")
-                            i++;
-                        continue;
-                    }
-                    if (item.Func is ActionEnum action)
-                    {
-                        // remove navigation and delete
-                        switch (action.Value)
-                        {
-                            case Action.NextImage:
-                            case Action.PrevImage:
-                            case Action.Delete:
-                                continue;
-                        }
-                    }
+                    // Also hide the separator after a submenu (if there is one)
+                    if (IsSubmenu(item) && i + 1 < items.Count && items[i + 1].Name == "-")
+                        i++;
+                    continue;
                 }
 
-                if (item.Children != null && item.Children.Count > 0)
+                if (IsSubmenu(item))
                 {
                     // Submenu
                     list.Add(VariableAmountOfStrings(depth, ":") + item.Name + ":");
                     FuncByName.Add(item.Name, new ActionEnum(Action.None));
-                    LoadItemsInto(list, item.Children, depth + 1);
+                    LoadItemsInto(list, item.Children!, depth + 1);
                 }
                 else
                 {
@@ -171,10 +160,29 @@ namespace vimage
             }
         }
 
+        private static bool IsSubmenu(ContextMenuItem item) => item.Children is { Count: > 0 };
+
+        /// <summary>
+        /// Whether the item needs a file but there isn't one (viewing a clipboard image).
+        /// Submenus are hidden if everything in them is.
+        /// </summary>
+        private bool IsHidden(ContextMenuItem item)
+        {
+            if (Context.File != "")
+                return false;
+
+            if (IsSubmenu(item))
+                return item.Children!.Where(child => child.Name != "-").All(IsHidden);
+
+            return item.Func is ActionEnum action
+                && Context.Actions.Registered.TryGetValue(action.Value, out var handler)
+                && handler.NeedsFile;
+        }
+
         public void Setup(bool force = false)
         {
             var targetType =
-                ImageViewer.Image is AnimatedImage
+                Context.Image is AnimatedImage
                     ? ContextMenuType.AnimatedImage
                     : ContextMenuType.Default;
 
@@ -190,7 +198,7 @@ namespace vimage
                 item.MouseLeave -= ItemMouseLeave;
             }
             Items.Clear();
-            ShowImageMargin = ImageViewer.Config.ContextMenuShowMargin;
+            ShowImageMargin = Context.Config.ContextMenuShowMargin;
 
             Type = targetType;
             var items = Type == ContextMenuType.AnimatedImage ? Items_Animation : Items_General;
@@ -215,9 +223,7 @@ namespace vimage
                     {
                         if (dropDownItem.DropDown is ToolStripDropDownMenu dropDownMenu)
                         {
-                            dropDownMenu.ShowImageMargin = ImageViewer
-                                .Config
-                                .ContextMenuShowMarginSub;
+                            dropDownMenu.ShowImageMargin = Context.Config.ContextMenuShowMarginSub;
                         }
                         name = name[1..];
                         while (name.StartsWith(':'))
@@ -270,7 +276,7 @@ namespace vimage
         {
             base.OnHandleCreated(e);
             if (MenuRenderer is not null)
-                ApplyWindowStyle(Handle, MenuRenderer.Dark);
+                WindowsTheme.ApplyWindowStyle(Handle, MenuRenderer.Dark);
         }
 
         /// <summary>Applies Windows 11 sizing to items and their submenus.</summary>
@@ -298,7 +304,12 @@ namespace vimage
         private void StyleDropDown(ToolStripDropDownMenu dropDown)
         {
             int padding = LogicalToDeviceUnits(4);
-            dropDown.Padding = new Padding(dropDown.Padding.Left, padding, dropDown.Padding.Right, padding);
+            dropDown.Padding = new Padding(
+                dropDown.Padding.Left,
+                padding,
+                dropDown.Padding.Right,
+                padding
+            );
             if (dropDown != this)
                 dropDown.HandleCreated += DropDownHandleCreated;
         }
@@ -306,7 +317,7 @@ namespace vimage
         private void DropDownHandleCreated(object? sender, EventArgs e)
         {
             if (sender is Control control && MenuRenderer is not null)
-                ApplyWindowStyle(control.Handle, MenuRenderer.Dark);
+                WindowsTheme.ApplyWindowStyle(control.Handle, MenuRenderer.Dark);
         }
 
         /// <summary>Applies the current light/dark colours to the menu, submenus and tooltip.</summary>
@@ -319,7 +330,7 @@ namespace vimage
             ForeColor = MenuRenderer.Fore;
             ApplyThemeToDropDowns(Items);
             if (IsHandleCreated)
-                ApplyWindowStyle(Handle, MenuRenderer.Dark);
+                WindowsTheme.ApplyWindowStyle(Handle, MenuRenderer.Dark);
 
             ToolTip?.BackColor = MenuRenderer.Hover;
             ToolTip?.ForeColor = MenuRenderer.Fore;
@@ -336,40 +347,16 @@ namespace vimage
                 menuItem.DropDown.BackColor = MenuRenderer.Back;
                 menuItem.DropDown.ForeColor = MenuRenderer.Fore;
                 if (menuItem.DropDown.IsHandleCreated)
-                    ApplyWindowStyle(menuItem.DropDown.Handle, MenuRenderer.Dark);
+                    WindowsTheme.ApplyWindowStyle(menuItem.DropDown.Handle, MenuRenderer.Dark);
                 ApplyThemeToDropDowns(menuItem.DropDownItems);
-            }
-        }
-
-        /// <summary>Rounds the popup's corners and sets its border colour (Windows 11 only, ignored elsewhere).</summary>
-        private static void ApplyWindowStyle(IntPtr hwnd, bool dark)
-        {
-            int corner = DWMWCP_ROUNDSMALL;
-            _ = DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref corner, sizeof(int));
-            int border = dark ? 0x00404040 : 0x00E5E5E5; // 0x00BBGGRR
-            _ = DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, ref border, sizeof(int));
-        }
-
-        private static bool IsSystemDarkMode()
-        {
-            try
-            {
-                using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
-                    @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
-                );
-                return key?.GetValue("AppsUseLightTheme") is int value && value == 0;
-            }
-            catch
-            {
-                return false;
             }
         }
 
         public void RefreshItems()
         {
-            if (FileNameItem != -1 && FileNameCurrent != ImageViewer.File)
+            if (FileNameItem != -1 && FileNameCurrent != Context.File)
             {
-                FileNameCurrent = ImageViewer.File;
+                FileNameCurrent = Context.File;
                 var item = Items_General[FileNameItem];
                 if (item.Contains("[filename]"))
                 {
@@ -377,9 +364,9 @@ namespace vimage
                     var fileNameItem = Items[item];
                     fileNameItem?.Text = item.Replace(
                         "[filename]",
-                        ImageViewer.File == ""
+                        Context.File == ""
                             ? "Clipboard Image"
-                            : ImageViewer.File[(ImageViewer.File.LastIndexOf('\\') + 1)..]
+                            : Context.File[(Context.File.LastIndexOf('\\') + 1)..]
                     );
                 }
                 else if (item.Contains("[filename"))
@@ -390,11 +377,11 @@ namespace vimage
                     if (int.TryParse(item[a..b], out int nameLength))
                     {
                         var fileName =
-                            ImageViewer.File == ""
+                            Context.File == ""
                                 ? "Clipboard Image"
-                                : ImageViewer.File[(ImageViewer.File.LastIndexOf('\\') + 1)..];
+                                : Context.File[(Context.File.LastIndexOf('\\') + 1)..];
                         var extension =
-                            ImageViewer.File == "" ? "" : fileName[fileName.LastIndexOf('.')..];
+                            Context.File == "" ? "" : fileName[fileName.LastIndexOf('.')..];
                         if (
                             nameLength >= fileName.Length - 6
                             || fileName.LastIndexOf('.') <= nameLength
@@ -418,32 +405,14 @@ namespace vimage
                 }
             }
 
-            if (
-                !ImageViewer.Config.ContextMenuShowMargin
-                && !ImageViewer.Config.ContextMenuShowMarginSub
-            )
+            if (!Context.Config.ContextMenuShowMargin && !Context.Config.ContextMenuShowMarginSub)
                 return;
 
-            GetItemByFunc(Action.Flip)?.Checked = ImageViewer.FlippedX;
-            GetItemByFunc(Action.FitToMonitorHeight)?.Checked = ImageViewer.FitToMonitorHeight;
-            GetItemByFunc(Action.FitToMonitorWidth)?.Checked = ImageViewer.FitToMonitorWidth;
-            GetItemByFunc(Action.ToggleSmoothing)?.Checked = ImageViewer.Smoothing();
-            GetItemByFunc(Action.ToggleBackground)?.Checked =
-                ImageViewer.BackgroundsForImagesWithTransparency;
-            GetItemByFunc(Action.ToggleLock)?.Checked = ImageViewer.Locked;
-            GetItemByFunc(Action.ToggleAlwaysOnTop)?.Checked = ImageViewer.AlwaysOnTop;
-            GetItemByFunc(Action.ToggleTitleBar)?.Checked = ImageViewer.Config.ShowTitleBar;
-            GetItemByFunc(Action.SortName)?.Checked = ImageViewer.SortImagesBy == SortBy.Name;
-            GetItemByFunc(Action.SortDate)?.Checked = ImageViewer.SortImagesBy == SortBy.Date;
-            GetItemByFunc(Action.SortDateModified)?.Checked =
-                ImageViewer.SortImagesBy == SortBy.DateModified;
-            GetItemByFunc(Action.SortDateCreated)?.Checked =
-                ImageViewer.SortImagesBy == SortBy.DateCreated;
-            GetItemByFunc(Action.SortSize)?.Checked = ImageViewer.SortImagesBy == SortBy.Size;
-            GetItemByFunc(Action.SortAscending)?.Checked =
-                ImageViewer.SortImagesByDir == SortDirection.Ascending;
-            GetItemByFunc(Action.SortDescending)?.Checked =
-                ImageViewer.SortImagesByDir == SortDirection.Descending;
+            foreach (var (action, handler) in Context.Actions.Registered)
+            {
+                if (handler.IsChecked is not null)
+                    GetItemByFunc(action)?.Checked = handler.IsChecked();
+            }
         }
 
         private void ContexMenuItemClicked(object? sender, EventArgs e)
@@ -459,9 +428,9 @@ namespace vimage
 
             var func = FuncByName[item.Name ?? ""];
             if (func is CustomAction customAction)
-                ImageViewer.DoCustomAction(customAction.Value);
+                Context.Actions.DoCustomAction(customAction.Value);
             else if (func is ActionEnum action)
-                ImageViewer.DoAction(action.Value);
+                Context.Actions.DoAction(action.Value);
         }
 
         /// <summary>returns the ToolStripMenuItem based on the name of the function.</summary>
@@ -526,9 +495,10 @@ namespace vimage
 
         private void ToolTipPopup(object? sender, PopupEventArgs e)
         {
+            if (ToolTipItem is null)
+                return;
             // Match the height of the item it covers (Draw trims 1px off the bottom)
-            if (ToolTipItem is not null)
-                e.ToolTipSize = new System.Drawing.Size(e.ToolTipSize.Width, ToolTipItem.Height - 1);
+            e.ToolTipSize = new System.Drawing.Size(e.ToolTipSize.Width, ToolTipItem.Height - 1);
         }
 
         private void ToolTipDraw(object? sender, DrawToolTipEventArgs e)

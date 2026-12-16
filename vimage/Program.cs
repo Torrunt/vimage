@@ -2,6 +2,7 @@
 // Corey Zeke Womack (Torrunt) - me@torrunt.net
 
 using System;
+using vimage.Loading;
 
 namespace vimage
 {
@@ -17,6 +18,8 @@ namespace vimage
                 file = args[0];
                 if (!System.IO.File.Exists(file))
                     return;
+                // Normalise file path (relative or has forward slashes)
+                file = System.IO.Path.GetFullPath(file);
             }
 
             // Extension supported?
@@ -27,7 +30,7 @@ namespace vimage
                 {
                     imageInfo = new ImageMagick.MagickImageInfo(
                         file,
-                        Utils.ImageViewerUtils.GetDefaultMagickReadSettings()
+                        MagickUtils.GetDefaultMagickReadSettings()
                     );
                 }
                 catch (ImageMagick.MagickMissingDelegateErrorException)
@@ -46,7 +49,7 @@ namespace vimage
                     );
                     return;
                 }
-                if (!Utils.ImageViewerUtils.IsSupportedFileType(imageInfo.Format))
+                if (!MagickUtils.IsSupportedFileType(imageInfo.Format))
                 {
                     System.Windows.Forms.MessageBox.Show(
                         "vimage does not support this file format.",
@@ -78,7 +81,7 @@ namespace vimage
                 });
             }
 
-            _ = new ImageViewer(file, args);
+            new ImageViewer(file, args).Run();
         }
     }
 }

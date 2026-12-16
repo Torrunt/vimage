@@ -5,7 +5,7 @@ using System.Drawing.Text;
 using System.Linq;
 using System.Windows.Forms;
 
-namespace vimage
+namespace vimage.UI
 {
     /// <summary>Renders a ToolStrip menu to look like the Windows 11 context menu.</summary>
     internal sealed class Win11MenuRenderer : ToolStripProfessionalRenderer

@@ -1,0 +1,446 @@
+using System.Collections.Generic;
+using System.IO;
+using SFML.Graphics;
+using SFML.System;
+using SFML.Window;
+using vimage.Core;
+using vimage.Input;
+using Action = vimage.Common.Action;
+
+namespace vimage.Window
+{
+    /// <summary>Window management: position, size, always on top, click-through, etc.</summary>
+    internal sealed class WindowManager(ViewerContext context, InputHandler input) : Module(context)
+    {
+        private readonly InputHandler Input = input;
+
+        /// <summary>
+        /// Instead of setting the Window Position directly when the image is going to be Updated, this is set.
+        /// This prevents the old image being shown at the new image location for a split-second before the new image is loaded.
+        /// </summary>
+        public Vector2i NextWindowPos = new();
+        public Vector2u NextWindowSize = new();
+
+        public bool ShowTitleBar = false;
+
+        /// <summary>Called after the title bar has been enabled.</summary>
+        public event System.Action? TitleBarShown;
+
+        public bool AlwaysOnTop = false;
+        private bool AlwaysOnTopForced = false;
+
+        /// <summary>
+        /// If true will turn AlwaysOnTop mode on next update if the window height >= monitor height and window width is less than monitor width.
+        /// If the window is wider and taller than the monitor it will automatically be above the task bar anyway.
+        /// </summary>
+        private bool ForceAlwaysOnTopNextTick = false;
+        public bool ClickThroughAble = false;
+        public bool TaskbarIconVisible = true;
+
+        public bool Dragging = false;
+        private Vector2i DragPos = new();
+
+        /// <summary>If true will prevent the window going outside of the monitor bounds when dragging or zooming.</summary>
+        public bool DragLimitToBoundsMod = false;
+
+        public override void Setup()
+        {
+            ShowTitleBar = Config.ShowTitleBar;
+            if (ShowTitleBar)
+                Win32Window.TitleBarSetVisible(Window, true);
+
+            AddModifier(Action.Drag, start: DragStart, end: () => Dragging = false);
+            AddModifier(Action.DragLimitToMonitorBounds, held => DragLimitToBoundsMod = held);
+
+            AddAction(Action.MoveLeft, () => MoveInDirection(-1, 0), whileHeld: true);
+            AddAction(Action.MoveRight, () => MoveInDirection(1, 0), whileHeld: true);
+            AddAction(Action.MoveUp, () => MoveInDirection(0, -1), whileHeld: true);
+            AddAction(Action.MoveDown, () => MoveInDirection(0, 1), whileHeld: true);
+            AddAction(
+                Action.ToggleLock,
+                () => ToggleLock(),
+                whenLocked: true,
+                isChecked: () => Input.Locked
+            );
+            AddAction(
+                Action.ToggleAlwaysOnTop,
+                () => ToggleAlwaysOnTop(),
+                isChecked: () => AlwaysOnTop
+            );
+            AddAction(
+                Action.ToggleClickThroughAble,
+                () => ToggleClickThroughAble(),
+                isChecked: () => ClickThroughAble
+            );
+            AddAction(Action.ToggleTitleBar, () => ToggleTitleBar(), isChecked: () => ShowTitleBar);
+
+            AddArgument<int>("-x", x => SetNextPosition(x, NextWindowPos.Y));
+            AddArgument<int>("-y", y => SetNextPosition(NextWindowPos.X, y));
+            AddToggleArgument("-lock", ToggleLock);
+            AddToggleArgument("-alwaysOnTop", ToggleAlwaysOnTop);
+            AddToggleArgument("-clickThrough", ToggleClickThroughAble);
+            AddToggleArgument("-titleBar", ToggleTitleBar);
+            AddToggleArgument("-taskbarIcon", ToggleTaskBarIconVisible);
+
+            Window.MouseMoved += OnMouseMoved;
+        }
+
+        public override void OnConfigReloaded()
+        {
+            if (ShowTitleBar != Config.ShowTitleBar)
+                _ = ToggleTitleBar();
+        }
+
+        public override void OnChangeImage()
+        {
+            Dragging = false;
+
+            var file = Context.File;
+            Window.SetTitle(file == "" ? "vimage" : Path.GetFileName(file) + " - vimage");
+        }
+
+        public override void OnResetImage() => _ = ToggleClickThroughAble(0);
+
+        public override IEnumerable<string> GetStateArguments()
+        {
+            if (AlwaysOnTop)
+                yield return "-alwaysOnTop";
+            yield return $"-x {Window.Position.X}";
+            yield return $"-y {Window.Position.Y}";
+        }
+
+        public override bool NeedsTick => Dragging || ForceAlwaysOnTopNextTick;
+
+        public override bool Update(float deltaTime)
+        {
+            if (!Dragging)
+                return false;
+            UpdateDrag();
+            return true;
+        }
+
+        public override void LateUpdate()
+        {
+            if (ForceAlwaysOnTopNextTick)
+                ForceAlwaysOnTop();
+        }
+
+        private void OnMouseMoved(object? sender, MouseMoveEventArgs e)
+        {
+            if (Dragging)
+                UnforceAlwaysOnTop();
+        }
+
+        private void DragStart()
+        {
+            if (!Dragging)
+                DragPos = Input.MousePos;
+            Dragging = true;
+        }
+
+        /// <summary>Where to position the window when first opening an image.</summary>
+        /// <param name="imageSize">Size of the image on screen.</param>
+        /// <param name="fitToMonitorHeight">Whether the image was resized to fit the height of the monitor.</param>
+        public Vector2i GetInitialPosition(
+            Vector2i mousePos,
+            Vector2f imageSize,
+            bool fitToMonitorHeight
+        )
+        {
+            var config = Config;
+
+            // Position window at mouse position?
+            var winPos = mousePos;
+            var bounds = MonitorUtils.GetCurrentBounds(winPos);
+            if (
+                config.PositionLargeWideImagesInCorner
+                && imageSize.X > imageSize.Y
+                && imageSize.X >= bounds.Width
+            )
+            {
+                winPos = new Vector2i(bounds.Left, bounds.Top);
+            }
+            else if (config.OpenAtMousePosition)
+            {
+                // At Mouse Position
+                winPos = new Vector2i(
+                    mousePos.X - (int)(NextWindowSize.X / 2),
+                    mousePos.Y - (int)(NextWindowSize.Y / 2)
+                );
+                if (!fitToMonitorHeight)
+                {
+                    if (winPos.Y < bounds.Top)
+                        winPos.Y = 0;
+                    else if (winPos.Y + NextWindowSize.Y > bounds.Height)
+                        winPos.Y = bounds.Height - (int)NextWindowSize.Y;
+                }
+                else
+                    winPos.Y = bounds.Top;
+
+                if (winPos.X < bounds.Left)
+                    winPos.X = bounds.Left;
+                else if (winPos.X + NextWindowSize.X > bounds.Left + bounds.Width)
+                    winPos.X = bounds.Left + bounds.Width - (int)NextWindowSize.X;
+            }
+            else
+            {
+                winPos = MonitorUtils.GetCenterPosition(imageSize, bounds);
+            }
+            return winPos;
+        }
+
+        /// <summary>Positions the window for a new image (after it has been zoomed).</summary>
+        /// <param name="imageSize">Size of the image on screen.</param>
+        /// <param name="sizeChanged">Whether it's a different size to the previous image.</param>
+        public void PositionForImage(Vector2f imageSize, bool sizeChanged)
+        {
+            // Center of where the window will be
+            var boundsPos =
+                NextWindowPos + new Vector2i((int)imageSize.X / 2, (int)imageSize.Y / 2);
+            var bounds = MonitorUtils.GetCurrentBounds(boundsPos, false);
+            if (bounds == default)
+            {
+                boundsPos = Mouse.GetPosition();
+                bounds = MonitorUtils.GetCurrentBounds(boundsPos);
+            }
+
+            // Position Window at top-left if the image is wide (ie: a Desktop Wallpaper / Screenshot)
+            // Otherwise, if image is hanging off monitor just center it.
+            if (
+                Config.PositionLargeWideImagesInCorner
+                && imageSize.X > imageSize.Y
+                && imageSize.X >= bounds.Width
+            )
+            {
+                NextWindowPos = new Vector2i(bounds.Left, bounds.Top);
+            }
+            else if (
+                sizeChanged
+                && (
+                    NextWindowPos.Y <= bounds.Top
+                    || NextWindowPos.X + imageSize.X >= bounds.Left + bounds.Width
+                    || NextWindowPos.Y + imageSize.Y >= bounds.Top + bounds.Height
+                )
+            )
+            {
+                NextWindowPos = MonitorUtils.GetCenterPosition(imageSize, bounds);
+            }
+
+            // Temporarily set always on top to bring it infront of the taskbar?
+            ForceAlwaysOnTopCheck(bounds, MonitorUtils.GetCurrentWorkingArea(boundsPos));
+
+            // Prevent exlusive fullscreen when image is the same size as current screen
+            if (NextWindowSize.X == bounds.Width && NextWindowSize.Y == bounds.Height)
+                Win32Window.PreventExlusiveFullscreen(Window);
+        }
+
+        /// <summary>Updates the window to the next size and position.</summary>
+        public void ApplyNext()
+        {
+            Window.Size = NextWindowSize;
+            Window.Position = NextWindowPos;
+        }
+
+        /// <summary>The top-left position of the image area (taking the title bar into account).</summary>
+        public Vector2i ClientPosition =>
+            ShowTitleBar ? Win32Window.GetWindowClientPos(Window.NativeHandle) : Window.Position;
+
+        /// <summary>Offsets the next window position to account for the title bar (if enabled).</summary>
+        public void OffsetForTitleBar()
+        {
+            if (ShowTitleBar)
+                NextWindowPos -= Win32Window.GetTitleBarDifference(Window.NativeHandle);
+        }
+
+        /// <summary>Centers the window within the bounds.</summary>
+        /// <param name="contentSize">Size of the image on screen (used to work out the center).</param>
+        public void CenterWithin(IntRect bounds, Vector2f contentSize)
+        {
+            NextWindowPos = new Vector2i(
+                NextWindowSize.X >= bounds.Width - 2
+                    ? bounds.Left
+                    : bounds.Left + (bounds.Width / 2) - ((int)contentSize.X / 2),
+                NextWindowSize.Y >= bounds.Height - 2
+                    ? bounds.Top
+                    : bounds.Top + (bounds.Height / 2) - ((int)contentSize.Y / 2)
+            );
+        }
+
+        /// <summary>Moves the window to follow the mouse while dragging (called every tick).</summary>
+        private void UpdateDrag()
+        {
+            NextWindowPos = new Vector2i(
+                Mouse.GetPosition().X - DragPos.X,
+                Mouse.GetPosition().Y - DragPos.Y
+            );
+            if (DragLimitToBoundsMod)
+            {
+                // limit to monitor bounds
+                var currentBounds = MonitorUtils.GetCurrentBounds(Mouse.GetPosition());
+                var left = currentBounds.Left;
+                var top = currentBounds.Top;
+                var right = left + currentBounds.Width - (int)Window.Size.X;
+                var bottom = currentBounds.Top + currentBounds.Height - (int)Window.Size.Y;
+
+                if (Window.Size.X > currentBounds.Width)
+                {
+                    if (NextWindowPos.X > left)
+                        NextWindowPos.X = left;
+                    else if (NextWindowPos.X < right)
+                        NextWindowPos.X = right;
+                }
+                else if (NextWindowPos.X < left)
+                    NextWindowPos.X = left;
+                else if (NextWindowPos.X > right)
+                    NextWindowPos.X = right;
+
+                if (Window.Size.Y > currentBounds.Height)
+                {
+                    if (NextWindowPos.Y > top)
+                        NextWindowPos.Y = top;
+                    else if (NextWindowPos.Y < bottom)
+                        NextWindowPos.Y = bottom;
+                }
+                else if (NextWindowPos.Y < top)
+                    NextWindowPos.Y = top;
+                else if (NextWindowPos.Y > bottom)
+                    NextWindowPos.Y = bottom;
+            }
+            OffsetForTitleBar();
+            Window.Position = NextWindowPos;
+        }
+
+        private void SetNextPosition(int x, int y)
+        {
+            NextWindowPos = new Vector2i(x, y);
+            Context.Updated = true;
+        }
+
+        /// <summary>Moves the window in the given direction immediately.</summary>
+        private void MoveInDirection(int x, int y)
+        {
+            if (Dragging)
+                return;
+            var speed = Input.ZoomFaster ? Config.MoveSpeedFast : Config.MoveSpeed;
+            NextWindowPos.X += x * speed;
+            NextWindowPos.Y += y * speed;
+            Window.Position = NextWindowPos;
+        }
+
+        public bool ToggleLock(int val = -1)
+        {
+            Input.Locked = val == -1 ? !Input.Locked : val == 1;
+            Dragging = false;
+
+            return Input.Locked;
+        }
+
+        public bool ToggleAlwaysOnTop(int val = -1)
+        {
+            if (val != -1 && AlwaysOnTop == (val == 1))
+                return AlwaysOnTop;
+
+            AlwaysOnTop = val == -1 ? !AlwaysOnTop : val == 1;
+            AlwaysOnTopForced = false;
+            Win32Window.SetAlwaysOnTop(Window.NativeHandle, AlwaysOnTop);
+
+            return AlwaysOnTop;
+        }
+
+        private void ForceAlwaysOnTop()
+        {
+            ForceAlwaysOnTopNextTick = false;
+            AlwaysOnTop = true;
+            AlwaysOnTopForced = true;
+            Win32Window.SetAlwaysOnTop(Window.NativeHandle);
+        }
+
+        /// <summary>Turns Always On Top off if it was forced.</summary>
+        public void UnforceAlwaysOnTop()
+        {
+            ForceAlwaysOnTopNextTick = false;
+
+            if (!AlwaysOnTopForced)
+                return;
+
+            AlwaysOnTop = false;
+            AlwaysOnTopForced = false;
+            Win32Window.SetAlwaysOnTop(Window.NativeHandle, false);
+        }
+
+        public void ForceAlwaysOnTopCheck(IntRect bounds, IntRect workingArea)
+        {
+            if (
+                NextWindowSize.Y >= bounds.Height
+                && NextWindowSize.X < bounds.Width
+                && (
+                    (
+                        bounds.Height != workingArea.Height
+                        && (
+                            NextWindowPos.Y + NextWindowSize.Y
+                                >= workingArea.Top + workingArea.Height
+                            || NextWindowPos.Y <= workingArea.Top
+                        )
+                    )
+                    || (
+                        bounds.Width != workingArea.Width
+                        && (
+                            NextWindowPos.X <= workingArea.Left
+                            || NextWindowPos.X + NextWindowSize.X
+                                >= workingArea.Left + workingArea.Width
+                        )
+                    )
+                )
+            )
+                ForceAlwaysOnTopNextTick = true;
+        }
+
+        public bool ToggleClickThroughAble(int val = -1)
+        {
+            if (val != -1 && ClickThroughAble == (val == 1))
+                return ClickThroughAble;
+
+            ClickThroughAble = val == -1 ? !ClickThroughAble : val == 1;
+            Win32Window.SetClickThroughAble(Window.NativeHandle, ClickThroughAble);
+
+            return ClickThroughAble;
+        }
+
+        public bool ToggleTitleBar(int val = -1)
+        {
+            if (val != -1 && ShowTitleBar == (val == 1))
+                return ShowTitleBar;
+
+            var diff = ShowTitleBar
+                ? Win32Window.GetTitleBarDifference(Window.NativeHandle)
+                : new Vector2i();
+
+            ShowTitleBar = val == -1 ? !ShowTitleBar : val == 1;
+
+            Win32Window.TitleBarSetVisible(Window, ShowTitleBar);
+            if (ShowTitleBar)
+            {
+                Window.Position -= Win32Window.GetTitleBarDifference(Window.NativeHandle);
+                TitleBarShown?.Invoke();
+            }
+            else
+            {
+                NextWindowPos = Window.Position + diff;
+                Context.Updated = true;
+            }
+
+            return ShowTitleBar;
+        }
+
+        public bool ToggleTaskBarIconVisible(int val = -1)
+        {
+            if (val != -1 && TaskbarIconVisible == (val == 1))
+                return TaskbarIconVisible;
+
+            TaskbarIconVisible = val == -1 ? !TaskbarIconVisible : val == 1;
+            Win32Window.TaskBarIconSetVisible(Window.NativeHandle, TaskbarIconVisible);
+
+            return TaskbarIconVisible;
+        }
+    }
+}

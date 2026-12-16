@@ -13,11 +13,11 @@ namespace vimage_settings
         public About()
         {
             InitializeComponent();
-            var version =
-                Assembly
-                    .GetExecutingAssembly()
-                    .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
-                    ?.InformationalVersion.Split('+')[0] ?? "#";
+            var version = Assembly
+                .GetExecutingAssembly()
+                .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
+                ?.InformationalVersion.Split('+')[0]
+                ?? "#";
             VersionLabel.Content = $"version {version}";
         }
 

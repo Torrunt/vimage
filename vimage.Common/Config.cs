@@ -269,9 +269,9 @@ namespace vimage.Common
             }
 
             return System.Text.Json.JsonSerializer.Deserialize<Config>(
-                    File.ReadAllText(path),
-                    JsonOptions
-                ) ?? new Config();
+                File.ReadAllText(path),
+                JsonOptions
+            ) ?? new Config();
         }
     }
 }

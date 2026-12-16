@@ -80,34 +80,6 @@ namespace vimage.Common
 
     public static partial class Actions
     {
-        /// <summary>List of modifier actions that can be activated simultaneously.</summary>
-        public static readonly Action[] ModifierActions =
-        [
-            Action.Crop,
-            Action.Drag,
-            Action.DragLimitToMonitorBounds,
-            Action.FitToMonitorAlt,
-            Action.ZoomAlt,
-            Action.ZoomFaster,
-        ];
-
-        /// <summary>List of actions that occur while a key/button is down.</summary>
-        public static readonly Action[] HoldDownActions =
-        [
-            Action.NextFrame,
-            Action.PrevFrame,
-            Action.PlaybackSpeedIncrease,
-            Action.PlaybackSpeedDecrease,
-            Action.TransparencyIncrease,
-            Action.TransparencyDecrease,
-            Action.ZoomIn,
-            Action.ZoomOut,
-            Action.MoveLeft,
-            Action.MoveRight,
-            Action.MoveUp,
-            Action.MoveDown,
-        ];
-
         /// <summary>List of actions that can be used in the Context Menu.</summary>
         public static readonly Action[] MenuActions =
         [

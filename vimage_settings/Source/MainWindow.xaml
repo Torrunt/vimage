@@ -1,20 +1,32 @@
-﻿<Window x:Class="vimage_settings.MainWindow"
-        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:local="clr-namespace:vimage_settings"
-        mc:Ignorable="d"
-        Title="vimage settings"
-        Height="{Binding SettingsAppHeight, Mode=TwoWay}" Width="{Binding SettingsAppWidth, Mode=TwoWay}"
-        WindowStartupLocation="CenterScreen"
-        Icon="../Resources/icon.ico" MinWidth="450" MinHeight="300">
+﻿<Window
+    x:Class="vimage_settings.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:local="clr-namespace:vimage_settings"
+    mc:Ignorable="d"
+    Title="vimage settings"
+    Height="{Binding SettingsAppHeight, Mode=TwoWay}"
+    Width="{Binding SettingsAppWidth, Mode=TwoWay}"
+    WindowStartupLocation="CenterScreen"
+    Icon="../Resources/icon.ico"
+    MinWidth="450"
+    MinHeight="300"
+>
     <DockPanel>
         <DockPanel DockPanel.Dock="Bottom" Margin="4">
             <TextBlock VerticalAlignment="Center" Margin="5,0,0,0">
-                    <Hyperlink NavigateUri="http://torrunt.net/vimage" RequestNavigate="Hyperlink_RequestNavigate">torrunt.net/vimage</Hyperlink>
+                <Hyperlink
+                    NavigateUri="http://torrunt.net/vimage"
+                    RequestNavigate="Hyperlink_RequestNavigate"
+                >
+                    torrunt.net/vimage
+                </Hyperlink>
             </TextBlock>
-            <Button Width="70" Height="25" HorizontalAlignment="Right" Click="Save_Click">Save</Button>
+            <Button Width="70" Height="25" HorizontalAlignment="Right" Click="Save_Click">
+                Save
+            </Button>
         </DockPanel>
 
         <TabControl>

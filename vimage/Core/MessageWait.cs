@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Threading;
 
-namespace vimage.Utils
+namespace vimage.Core
 {
     /// <summary>
     /// Blocks the UI thread until it has window messages to process (or is woken from another thread),

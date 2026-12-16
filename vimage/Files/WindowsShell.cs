@@ -1,12 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
 
 // ComImport is used instead of GeneratedComInterface as the Explorer window comes from Shell.Application (which uses built-in COM)
 #pragma warning disable SYSLIB1096
 
-namespace vimage.Utils
+namespace vimage.Files
 {
     /// <summary>Gets info from Windows Explorer / the Windows Shell (for matching how a folder is sorted).</summary>
     internal static partial class WindowsShell
@@ -23,6 +24,61 @@ namespace vimage.Utils
             new Guid("14B81DA1-0135-4D31-96D9-6CBFC9671A99"),
             36867
         );
+
+        /// <summary>
+        /// Gets the sort column from an Explorer window that has the file's folder open.
+        /// Also gets the files in the order the window is showing them.
+        /// </summary>
+        public static (string? Sort, List<string>? Order) GetWindowsSortOrder(string fileName)
+        {
+            if (fileName == "")
+                return (null, null);
+            var directory = Path.GetDirectoryName(fileName);
+            if (directory is null)
+                return (null, null);
+            var parentFolder = Path.GetFileName(directory);
+            if (parentFolder is null)
+                return (null, null);
+
+            var shellWindowsType = Type.GetTypeFromProgID("Shell.Application");
+            if (shellWindowsType is null)
+                return (null, null);
+            dynamic? shell = Activator.CreateInstance(shellWindowsType);
+            if (shell is null)
+                return (null, null);
+            foreach (var window in shell.Windows())
+            {
+                var view = window.Document;
+                if (view is null)
+                    continue;
+
+                var folderPath = view.Folder?.Self?.Path;
+                if (string.IsNullOrEmpty(folderPath))
+                    continue;
+                if (!string.Equals(folderPath, directory, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                string sortColumns = view.SortColumns;
+
+                // can be sorted by multiple columns (eg: date then name) - just return first one
+                var firstSemi = sortColumns.IndexOf(';');
+                var firstProp = sortColumns[5..firstSemi]; // strip off "prop:" prefix
+
+                // Get actual file order from the explorer window (supports multiple column sorting)
+                List<string>? order = null;
+                try
+                {
+                    order = GetViewOrder(window);
+                }
+                catch (Exception)
+                {
+                    // Ignore errors - fallback to default sorting if we can't get the order from the window
+                }
+
+                return (firstProp, order);
+            }
+            return (null, null);
+        }
 
         /// <summary>
         /// Gets the files in the order they're being shown in an Explorer window.
@@ -123,7 +179,7 @@ namespace vimage.Utils
                             continue;
                         long ticks =
                             ((long)fileTime.dwHighDateTime << 32) | (uint)fileTime.dwLowDateTime;
-                        dates[System.IO.Path.GetFileName(path)] = DateTime.FromFileTimeUtc(ticks);
+                        dates[Path.GetFileName(path)] = DateTime.FromFileTimeUtc(ticks);
                     }
                     finally
                     {

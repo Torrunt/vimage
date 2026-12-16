@@ -2,8 +2,9 @@ using System.Collections.Generic;
 using System.Linq;
 using SFML.Window;
 using vimage.Common;
+using vimage.Core;
 
-namespace vimage
+namespace vimage.Input
 {
     public enum MouseWheel
     {
@@ -21,7 +22,7 @@ namespace vimage
 
     public sealed class ControlBinding : List<(ActionFunc Action, List<ControlInput> ComboKeys)>;
 
-    internal sealed class Controls(Config config)
+    internal sealed class Controls(Config config, ActionDispatcher actions)
     {
         private Dictionary<ControlInput, ControlBinding> Bindings = ParseBindings(config);
 
@@ -47,13 +48,10 @@ namespace vimage
             foreach (var b in binding)
             {
                 // Skip if action is not a hold-down action (if controlDown is true)
-                if (
-                    controlDown
-                    && (b.Action is not ActionEnum a || !Actions.HoldDownActions.Contains(a.Value))
-                )
+                if (controlDown && (b.Action is not ActionEnum a || !IsHoldDownAction(a.Value)))
                     continue;
                 // Skip if action is a modifier action
-                else if (b.Action is ActionEnum m && Actions.ModifierActions.Contains(m.Value))
+                else if (b.Action is ActionEnum m && actions.Modifiers.ContainsKey(m.Value))
                     continue;
 
                 // Skip if we already have an action unless this one is a longer combo
@@ -86,22 +84,28 @@ namespace vimage
         }
 
         /// <summary>
-        /// Returns the modifier actions that should happen based on control input
+        /// Returns the handlers of the modifier actions that should happen based on control input
         /// </summary>
         /// <param name="value"></param>
-        public List<Action> GetModifierActionsFromInput(ControlInput input)
+        public List<ModifierHandler> GetModifiersFromInput(ControlInput input)
         {
             if (!Bindings.TryGetValue(input, out var binding))
                 return [];
-            List<Action> actions = [];
+            List<ModifierHandler> modifiers = [];
             foreach (var b in binding)
             {
-                if (b.Action is not ActionEnum a || !Actions.ModifierActions.Contains(a.Value))
-                    continue;
-                actions.Add(a.Value);
+                if (
+                    b.Action is ActionEnum a
+                    && actions.Modifiers.TryGetValue(a.Value, out var modifier)
+                )
+                    modifiers.Add(modifier);
             }
-            return actions;
+            return modifiers;
         }
+
+        /// <summary>Whether the action occurs while a key/button is down.</summary>
+        private bool IsHoldDownAction(Action action) =>
+            actions.Registered.TryGetValue(action, out var handler) && handler.WhileHeld;
 
         private static Dictionary<ControlInput, ControlBinding> ParseBindings(Config config)
         {
