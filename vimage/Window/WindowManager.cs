@@ -170,9 +170,9 @@ namespace vimage.Window
                 if (!fitToMonitorHeight)
                 {
                     if (winPos.Y < bounds.Top)
-                        winPos.Y = 0;
-                    else if (winPos.Y + NextWindowSize.Y > bounds.Height)
-                        winPos.Y = bounds.Height - (int)NextWindowSize.Y;
+                        winPos.Y = bounds.Top;
+                    else if (winPos.Y + NextWindowSize.Y > bounds.Top + bounds.Height)
+                        winPos.Y = bounds.Top + bounds.Height - (int)NextWindowSize.Y;
                 }
                 else
                     winPos.Y = bounds.Top;
