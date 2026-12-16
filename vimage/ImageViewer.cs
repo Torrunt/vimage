@@ -40,14 +40,13 @@ namespace vimage
 
         public ImageViewer(string file, string[] args)
         {
-            // Save Mouse Position -> will open image at this position
-            var mousePos = Mouse.GetPosition();
-
             // Create Window
-            Window = new RenderWindow(new VideoMode((0, 0)), "vimage", Styles.None, State.Windowed)
-            {
-                Position = mousePos,
-            };
+            Window = new RenderWindow(new VideoMode((0, 0)), "vimage", Styles.None, State.Windowed);
+
+            // Get Mouse Position -> will open image at this position
+            // (read after creating window so it's not affected by DPI scaling)
+            var mousePos = Mouse.GetPosition();
+            Window.Position = mousePos;
 
             // Make Window Transparent (can only tell if image being viewed has transparency)
             Win32Window.EnableTransparency(Window.NativeHandle);
