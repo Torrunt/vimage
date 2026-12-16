@@ -4,7 +4,7 @@ using SFML.Graphics;
 using vimage.Common;
 using Action = vimage.Common.Action;
 
-namespace vimage.Modules
+namespace vimage.Core
 {
     /// <summary>
     /// Base class for modules that add functionality to the image viewer.

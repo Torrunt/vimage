@@ -1,9 +1,10 @@
 using System;
 using SFML.Graphics;
-using vimage.Display;
+using vimage.Core;
+using vimage.Loading;
 using Action = vimage.Common.Action;
 
-namespace vimage.Modules
+namespace vimage.Display
 {
     /// <summary>Re-renders SVGs at different sizes.</summary>
     internal sealed class SVGRenderer(

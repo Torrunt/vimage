@@ -6,14 +6,15 @@ using System.Reflection;
 using System.Threading;
 using SFML.Graphics;
 using SFML.Window;
-using vimage.Common;
+using vimage.Core;
 using vimage.Display;
+using vimage.Files;
 using vimage.Input;
-using vimage.Modules;
+using vimage.Loading;
 using vimage.UI;
-using vimage.Utils;
+using vimage.Window;
 using Action = vimage.Common.Action;
-using Module = vimage.Modules.Module;
+using Module = vimage.Core.Module;
 
 namespace vimage
 {
@@ -49,13 +50,7 @@ namespace vimage
             };
 
             // Make Window Transparent (can only tell if image being viewed has transparency)
-            var bb = new DWM_BLURBEHIND
-            {
-                dwFlags = DWM_BB.Enable | DWM_BB.BlurRegion,
-                fEnable = true,
-                hRgnBlur = DWM.CreateRectRgn(0, 0, -1, -1),
-            };
-            DWM.DwmEnableBlurBehindWindow(Window.NativeHandle, ref bb);
+            Win32Window.EnableTransparency(Window.NativeHandle);
 
             Context = new ViewerContext(Window) { Redraw = Redraw, Update = Update };
 
@@ -81,7 +76,8 @@ namespace vimage
                 new CropTool(Context, input, transform, WindowManager),
                 new AnimationController(Context),
                 new SVGRenderer(Context, transform, Appearance),
-                new FileOperations(Context, loader, folder, GetStateArguments),
+                new FileOperations(Context, loader, folder),
+                new AppOperations(Context, GetStateArguments),
             ];
             foreach (var module in Modules)
                 module.Setup();

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace vimage.Modules
+namespace vimage.Core
 {
     /// <summary>
     /// Applies command-line style arguments (from launch arguments or custom actions starting with '-').

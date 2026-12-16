@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using SFML.System;
 using SFML.Window;
 using vimage.Common;
-using vimage.Modules;
+using vimage.Core;
 using Action = vimage.Common.Action;
 
 namespace vimage.Input

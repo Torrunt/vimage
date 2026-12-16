@@ -1,8 +1,8 @@
 using System;
-using vimage.Display;
+using vimage.Core;
 using Action = vimage.Common.Action;
 
-namespace vimage.Modules
+namespace vimage.Display
 {
     /// <summary>Playback controls for animated images.</summary>
     internal sealed class AnimationController(ViewerContext context) : Module(context)

@@ -1,14 +1,21 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using vimage.Common;
-using vimage.Utils;
+using Action = vimage.Common.Action;
 
-namespace vimage.Modules
+namespace vimage.Core
 {
-    /// <summary>Manages the config file (loading, reloading and watching for changes).</summary>
+    /// <summary>Manages the config file (loading, reloading, watching for changes and opening it).</summary>
     internal sealed class ConfigManager : Module
     {
+        private const string ConfigFileName = "config.json";
+        private static readonly string ConfigPath = Path.Combine(
+            AppContext.BaseDirectory,
+            ConfigFileName
+        );
+
         /// <summary>Called after the config file has been changed and reloaded.</summary>
         public event System.Action? Reloaded;
 
@@ -21,9 +28,7 @@ namespace vimage.Modules
             // Load Config File
             try
             {
-                Context.Config = Config.Load(
-                    Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "config.json")
-                );
+                Context.Config = Config.Load(ConfigPath);
             }
             catch (UnauthorizedAccessException)
             {
@@ -36,10 +41,7 @@ namespace vimage.Modules
 
             if (Config.ListenForConfigChanges)
             {
-                ConfigFileWatcher = new FileSystemWatcher(
-                    AppDomain.CurrentDomain.BaseDirectory,
-                    "config.json"
-                )
+                ConfigFileWatcher = new FileSystemWatcher(AppContext.BaseDirectory, ConfigFileName)
                 {
                     NotifyFilter = NotifyFilters.LastWrite,
                 };
@@ -47,6 +49,8 @@ namespace vimage.Modules
                 ConfigFileWatcher.EnableRaisingEvents = true;
             }
         }
+
+        public override void Setup() => AddAction(Action.OpenSettings, OpenConfig);
 
         public override bool NeedsTick => ReloadConfigNextTick;
 
@@ -62,10 +66,29 @@ namespace vimage.Modules
 
         private void ReloadConfig()
         {
-            Context.Config = Config.Load(
-                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "config.json")
-            );
+            Context.Config = Config.Load(ConfigPath);
             Reloaded?.Invoke();
+        }
+
+        /// <summary>Opens the settings app (or the config file if it's not available).</summary>
+        public void OpenConfig()
+        {
+            if (Config.OpenSettingsEXE)
+            {
+                string vimage_settings = Path.Combine(
+                    AppContext.BaseDirectory,
+                    "vimage_settings.exe"
+                );
+                if (File.Exists(vimage_settings))
+                {
+                    _ = Process.Start(vimage_settings);
+                    return;
+                }
+            }
+
+            _ = Process.Start(
+                new ProcessStartInfo { FileName = ConfigPath, UseShellExecute = true }
+            );
         }
 
         private void OnConfigChanged(object source, FileSystemEventArgs e)

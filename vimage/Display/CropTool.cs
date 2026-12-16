@@ -3,12 +3,12 @@ using System.Collections.Generic;
 using SFML.Graphics;
 using SFML.System;
 using SFML.Window;
-using vimage.Display;
+using vimage.Core;
 using vimage.Input;
-using vimage.Utils;
+using vimage.Window;
 using Action = vimage.Common.Action;
 
-namespace vimage.Modules
+namespace vimage.Display
 {
     /// <summary>Allows the user to visually crop the image.</summary>
     internal sealed class CropTool(
@@ -91,12 +91,12 @@ namespace vimage.Modules
             {
                 CropRect = new RectangleShape
                 {
-                    FillColor = ImageViewerUtils.ParseHexColour(config.CropToolFillColour),
+                    FillColor = ColourUtils.ParseHexColour(config.CropToolFillColour),
                 };
 
                 if (config.CropToolOutlineThickness > 0)
                 {
-                    CropRect.OutlineColor = ImageViewerUtils.ParseHexColour(
+                    CropRect.OutlineColor = ColourUtils.ParseHexColour(
                         config.CropToolOutlineColour
                     );
                 }
@@ -104,14 +104,9 @@ namespace vimage.Modules
             CropRect.OutlineThickness =
                 config.CropToolOutlineThickness * (1 / Transform.CurrentZoom);
 
-            CropStartPos = ImageViewerUtils.LimitToWindow(Mouse.GetPosition(), Window);
+            CropStartPos = LimitToWindow(Mouse.GetPosition());
             CropRect.Position = Window.MapPixelToCoords(
-                CropStartPos
-                    - (
-                        WindowManager.ShowTitleBar
-                            ? DWM.GetWindowClientPos(Window.NativeHandle)
-                            : Window.Position
-                    )
+                CropStartPos - WindowManager.ClientPosition
             );
         }
 
@@ -132,7 +127,7 @@ namespace vimage.Modules
             ViewStateHistory.Add(GetCurrentViewState());
 
             // Get position
-            var pos = ImageViewerUtils.LimitToWindow(Mouse.GetPosition(), Window);
+            var pos = LimitToWindow(Mouse.GetPosition());
 
             // Apply crop
             Transform.Size = new Vector2u(
@@ -155,8 +150,7 @@ namespace vimage.Modules
                 pos.X < CropStartPos.X ? pos.X : CropStartPos.X,
                 pos.Y < CropStartPos.Y ? pos.Y : CropStartPos.Y
             );
-            if (WindowManager.ShowTitleBar)
-                WindowManager.NextWindowPos -= DWM.GetTitleBarDifference(Window.NativeHandle);
+            WindowManager.OffsetForTitleBar();
 
             CropRect.Size = new Vector2f();
 
@@ -201,6 +195,20 @@ namespace vimage.Modules
                 Transform.Rotation,
                 Transform.FlippedX
             );
+        }
+
+        /// <summary>Limits a screen position to within the bounds of the window.</summary>
+        private Vector2i LimitToWindow(Vector2i pos)
+        {
+            if (pos.X < Window.Position.X)
+                pos.X = Window.Position.X;
+            else if (pos.X > Window.Position.X + Window.Size.X)
+                pos.X = (int)(Window.Position.X + Window.Size.X);
+            if (pos.Y < Window.Position.Y)
+                pos.Y = Window.Position.Y;
+            else if (pos.Y > Window.Position.Y + Window.Size.Y)
+                pos.Y = (int)(Window.Position.Y + Window.Size.Y);
+            return pos;
         }
     }
 }

@@ -5,11 +5,11 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using vimage.Common;
-using vimage.Display;
-using vimage.Utils;
+using vimage.Core;
+using vimage.Loading;
 using Action = vimage.Common.Action;
 
-namespace vimage.Modules
+namespace vimage.Files
 {
     /// <summary>Controls the navigation of images in the same folder.</summary>
     internal sealed class FolderNavigator(ViewerContext context, ImageLoader loader)
@@ -87,7 +87,7 @@ namespace vimage.Modules
         {
             Task.Run(() =>
             {
-                var (sortBy, sortDir, folderOrder) = WindowsFileSorting.GetSorting(
+                var (sortBy, sortDir, folderOrder) = FolderSorting.GetSorting(
                     Config.DefaultSortBy,
                     Config.DefaultSortDir,
                     file
@@ -284,75 +284,10 @@ namespace vimage.Modules
                 .. new DirectoryInfo(directory)
                     .EnumerateFiles("*.*", SearchOption.TopDirectoryOnly)
                     .Select(f => (Path: Path.Join(directory, f.Name), Info: f))
-                    .Where(f => ImageViewerUtils.IsSupportedFileType(f.Path)),
+                    .Where(f => MagickUtils.IsSupportedFileType(f.Path)),
             ];
 
-            switch (SortImagesBy)
-            {
-                case SortBy.Name:
-                {
-                    FolderContents = [.. contents.Select(f => f.Path)];
-                    FolderContents.Sort(new WindowsFileSorting.NaturalStringComparer());
-                    if (SortImagesByDir == SortDirection.Descending)
-                        FolderContents.Reverse();
-                    break;
-                }
-                case SortBy.Date:
-                {
-                    // Get the same "Date" Windows Explorer uses for images - date taken or the earliest of date created/modified
-                    var datesTaken = WindowsShell.GetDatesTaken(directory);
-                    DateTime date((string Path, FileInfo Info) f)
-                    {
-                        if (datesTaken.TryGetValue(f.Info.Name, out var taken))
-                            return taken;
-                        var created = f.Info.CreationTimeUtc;
-                        var modified = f.Info.LastWriteTimeUtc;
-                        return created < modified ? created : modified;
-                    }
-                    FolderContents.AddRange(
-                        (
-                            SortImagesByDir == SortDirection.Ascending
-                                ? contents.OrderBy(date)
-                                : contents.OrderByDescending(date)
-                        ).Select(f => f.Path)
-                    );
-                    break;
-                }
-                case SortBy.DateModified:
-                {
-                    FolderContents.AddRange(
-                        (
-                            SortImagesByDir == SortDirection.Ascending
-                                ? contents.OrderBy(f => f.Info.LastWriteTime)
-                                : contents.OrderByDescending(f => f.Info.LastWriteTime)
-                        ).Select(f => f.Path)
-                    );
-                    break;
-                }
-                case SortBy.DateCreated:
-                {
-                    FolderContents.AddRange(
-                        (
-                            SortImagesByDir == SortDirection.Ascending
-                                ? contents.OrderBy(f => f.Info.CreationTime)
-                                : contents.OrderByDescending(f => f.Info.CreationTime)
-                        ).Select(f => f.Path)
-                    );
-                    break;
-                }
-                case SortBy.Size:
-                {
-                    FolderContents.AddRange(
-                        (
-                            SortImagesByDir == SortDirection.Ascending
-                                ? contents.OrderBy(f => f.Info.Length)
-                                : contents.OrderByDescending(f => f.Info.Length)
-                        ).Select(f => f.Path)
-                    );
-                    break;
-                }
-            }
-
+            FolderContents = FolderSorting.Sort(contents, SortImagesBy, SortImagesByDir, directory);
             FolderPosition = IndexOfFile(FolderContents, file);
         }
 
@@ -374,7 +309,7 @@ namespace vimage.Modules
                         )
                     )
                     .Select(p => Path.Join(directory, Path.GetFileName(p)))
-                    .Where(ImageViewerUtils.IsSupportedFileType),
+                    .Where(MagickUtils.IsSupportedFileType),
             ];
 
             // Current image isn't in the window (ie: hidden file or the explorer window was closed)

@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using SFML.Window;
 using vimage.Common;
-using vimage.Modules;
+using vimage.Core;
 
 namespace vimage.Input
 {

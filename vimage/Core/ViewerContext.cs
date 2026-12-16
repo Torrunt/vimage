@@ -1,7 +1,7 @@
 using SFML.Graphics;
 using vimage.Common;
 
-namespace vimage.Modules
+namespace vimage.Core
 {
     /// <summary>State that is shared between the image viewer and all of its modules.</summary>
     internal sealed class ViewerContext

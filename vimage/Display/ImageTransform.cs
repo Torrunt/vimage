@@ -4,12 +4,13 @@ using SFML.Graphics;
 using SFML.System;
 using SFML.Window;
 using vimage.Common;
-using vimage.Display;
+using vimage.Core;
 using vimage.Input;
-using vimage.Utils;
+using vimage.Loading;
+using vimage.Window;
 using Action = vimage.Common.Action;
 
-namespace vimage.Modules
+namespace vimage.Display
 {
     /// <summary>Controls the transform of the image (size, rotation, flipping).</summary>
     internal sealed class ImageTransform(
@@ -115,7 +116,7 @@ namespace vimage.Modules
             // State from the previous image
             var prevSize = Size;
             bool wasDefaultRotation = Rotation == DefaultRotation;
-            var bounds = ImageViewerUtils.GetCurrentBounds(
+            var bounds = MonitorUtils.GetCurrentBounds(
                 Window.Position
                     + new Vector2i((int)(Size.X * CurrentZoom) / 2, (int)(Size.Y * CurrentZoom) / 2)
             );
@@ -154,7 +155,7 @@ namespace vimage.Modules
             if (Config.LimitImagesToMonitor != LimitImagesToMonitorOption.None)
             {
                 // Fit to monitor height/width
-                var limit = ImageViewerUtils.GetLimitOption(Config.LimitImagesToMonitor, bounds);
+                var limit = GetLimitOption(Config.LimitImagesToMonitor, bounds);
 
                 if (
                     limit == LimitImagesToMonitorOption.Height
@@ -163,7 +164,7 @@ namespace vimage.Modules
                 {
                     Zoom((float)bounds.Height / RealSize().Y, true);
 
-                    bounds = ImageViewerUtils.GetCurrentBounds(WindowCenter());
+                    bounds = MonitorUtils.GetCurrentBounds(WindowCenter());
                     WindowManager.NextWindowPos = new Vector2i(
                         WindowManager.NextWindowPos.X,
                         bounds.Top
@@ -178,7 +179,7 @@ namespace vimage.Modules
                 {
                     Zoom((float)bounds.Width / RealSize().X, true);
 
-                    bounds = ImageViewerUtils.GetCurrentBounds(WindowCenter());
+                    bounds = MonitorUtils.GetCurrentBounds(WindowCenter());
                     WindowManager.NextWindowPos = new Vector2i(
                         bounds.Left,
                         WindowManager.NextWindowPos.Y
@@ -226,12 +227,12 @@ namespace vimage.Modules
 
             // Forcre Fit To Monitor Height?
             var mousePos = Mouse.GetPosition();
-            var bounds = ImageViewerUtils.GetCurrentBounds(mousePos);
+            var bounds = MonitorUtils.GetCurrentBounds(mousePos);
             var imageSize = RealSize();
             if (Config.LimitImagesToMonitor != LimitImagesToMonitorOption.None)
             {
                 // Fit to monitor height/width
-                var limit = ImageViewerUtils.GetLimitOption(Config.LimitImagesToMonitor, bounds);
+                var limit = GetLimitOption(Config.LimitImagesToMonitor, bounds);
 
                 if (limit == LimitImagesToMonitorOption.Height && imageSize.Y > bounds.Height)
                 {
@@ -252,7 +253,7 @@ namespace vimage.Modules
             }
 
             // Center image or place in top-left corner if it's a large/wide image.
-            var workingArea = ImageViewerUtils.GetCurrentWorkingArea(mousePos);
+            var workingArea = MonitorUtils.GetCurrentWorkingArea(mousePos);
             var currentWorkingArea = !FitToMonitorHeightForced ? workingArea : bounds;
 
             if (
@@ -393,7 +394,7 @@ namespace vimage.Modules
             var currentBounds = new IntRect();
             if (dragLimitToBoundsMod)
             {
-                currentBounds = ImageViewerUtils.GetCurrentBounds(Mouse.GetPosition());
+                currentBounds = MonitorUtils.GetCurrentBounds(Mouse.GetPosition());
                 if (
                     value >= CurrentZoom
                     && (
@@ -457,7 +458,7 @@ namespace vimage.Modules
                             : Window.Position;
                 }
 
-                WindowManager.NextWindowPos = ImageViewerUtils.LimitToBounds(
+                WindowManager.NextWindowPos = MonitorUtils.LimitToBounds(
                     WindowManager.NextWindowPos,
                     WindowManager.NextWindowSize,
                     currentBounds
@@ -538,12 +539,12 @@ namespace vimage.Modules
 
             var fitToMonitorAlt = FitToMonitorAlt;
             IntRect bounds;
-            var workingArea = ImageViewerUtils.GetCurrentWorkingArea(Mouse.GetPosition());
+            var workingArea = MonitorUtils.GetCurrentWorkingArea(Mouse.GetPosition());
             bounds = fitToMonitorAlt
                 ? workingArea
-                : ImageViewerUtils.GetCurrentBounds(Mouse.GetPosition());
+                : MonitorUtils.GetCurrentBounds(Mouse.GetPosition());
 
-            dimension = ImageViewerUtils.GetLimitOption(dimension, bounds);
+            dimension = GetLimitOption(dimension, bounds);
 
             bool center = false;
             if (
@@ -562,7 +563,7 @@ namespace vimage.Modules
                     WindowManager.NextWindowPos =
                         WindowManager.NextWindowSize.X >= WindowManager.NextWindowSize.Y
                         && bounds.Width > bounds.Height
-                            ? ImageViewerUtils.LimitToBounds(
+                            ? MonitorUtils.LimitToBounds(
                                 WindowManager.NextWindowPos,
                                 WindowManager.NextWindowSize,
                                 bounds
@@ -577,7 +578,7 @@ namespace vimage.Modules
                     WindowManager.NextWindowPos =
                         WindowManager.NextWindowSize.Y >= WindowManager.NextWindowSize.X
                         && bounds.Height > bounds.Width
-                            ? ImageViewerUtils.LimitToBounds(
+                            ? MonitorUtils.LimitToBounds(
                                 WindowManager.NextWindowPos,
                                 WindowManager.NextWindowSize,
                                 bounds
@@ -592,7 +593,7 @@ namespace vimage.Modules
                 if (FitToMonitorWidth && bounds.Width > bounds.Height)
                     center = true; // center image if returning to normal size after FitToMonitorWidth (landscape monitor only)
                 else
-                    WindowManager.NextWindowPos = ImageViewerUtils.LimitToBounds(
+                    WindowManager.NextWindowPos = MonitorUtils.LimitToBounds(
                         WindowManager.NextWindowPos,
                         WindowManager.NextWindowSize,
                         bounds
@@ -612,8 +613,7 @@ namespace vimage.Modules
             else if (center || RealSize().X >= bounds.Width) // Position Window at center if originally large
                 WindowManager.CenterWithin(bounds, ZoomedSize());
 
-            if (WindowManager.ShowTitleBar)
-                WindowManager.NextWindowPos -= DWM.GetTitleBarDifference(Window.NativeHandle);
+            WindowManager.OffsetForTitleBar();
 
             // Temporarily set always on top to bring it infront of the taskbar?
             if (!fitToMonitorAlt)
@@ -641,6 +641,19 @@ namespace vimage.Modules
                 Size = displayObject.Texture.Size;
             else if (Context.Image is Sprite sprite)
                 Size = sprite.Texture.Size;
+        }
+
+        /// <summary>Gets the limit option based on the monitor orientation.</summary>
+        private static LimitImagesToMonitorOption GetLimitOption(
+            LimitImagesToMonitorOption option,
+            IntRect bounds
+        )
+        {
+            if (option != LimitImagesToMonitorOption.Auto)
+                return option;
+            return bounds.Height < bounds.Width
+                ? LimitImagesToMonitorOption.Height
+                : LimitImagesToMonitorOption.Width;
         }
     }
 }

@@ -1,39 +1,28 @@
-using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
 using System.Threading;
-using vimage.Display;
+using vimage.Core;
+using vimage.Loading;
 using Action = vimage.Common.Action;
 
-namespace vimage.Modules
+namespace vimage.Files
 {
-    /// <summary>Actions on the current file or the app itself.</summary>
-    /// <param name="getAllStateArguments">Gets the arguments that recreate the state of all modules (see Module.GetStateArguments).</param>
+    /// <summary>Actions on the current file (copying, deleting, etc).</summary>
     internal sealed class FileOperations(
         ViewerContext context,
         ImageLoader loader,
-        FolderNavigator folder,
-        Func<IEnumerable<string>> getAllStateArguments
+        FolderNavigator folder
     ) : Module(context)
     {
         private readonly ImageLoader Loader = loader;
         private readonly FolderNavigator Folder = folder;
-        private readonly Func<IEnumerable<string>> GetAllStateArguments = getAllStateArguments;
 
         public override void Setup()
         {
-            AddAction(Action.Close, () => Context.CloseNextTick = true);
-            AddAction(Action.ExitAll, ExitAllInstances);
-            AddAction(Action.OpenSettings, OpenConfig);
-            AddAction(Action.VisitWebsite, VisitWebsite);
             AddAction(Action.OpenAtLocation, OpenFileAtLocation);
             AddAction(Action.Delete, DeleteFile, needsFile: true);
             AddAction(Action.Copy, CopyFile);
             AddAction(Action.CopyAsImage, CopyAsImage);
-            AddAction(Action.OpenDuplicateImage, () => OpenDuplicateWindow());
-            AddAction(Action.OpenFullDuplicateImage, () => OpenDuplicateWindow(true));
         }
 
         public void DeleteFile()
@@ -95,7 +84,7 @@ namespace vimage.Modules
                 }
                 else
                 {
-                    using var image = Graphics.GetMagickImage(Context.File);
+                    using var image = MagickUtils.GetMagickImage(Context.File);
                     if (image == null)
                         return;
                     using var ms = new MemoryStream();
@@ -119,69 +108,6 @@ namespace vimage.Modules
                 {
                     FileName = "explorer.exe",
                     Arguments = $"/select,\"{Context.File}\"",
-                    UseShellExecute = true,
-                }
-            );
-        }
-
-        /// <param name="full">Whether to keep the current state (size, position, zoom, etc) in the new window.</param>
-        public void OpenDuplicateWindow(bool full = false)
-        {
-            List<string> arguments = [$"\"{Context.File}\""];
-            if (full)
-                arguments.AddRange(GetAllStateArguments());
-
-            _ = Process.Start(
-                new ProcessStartInfo
-                {
-                    FileName = Environment.ProcessPath,
-                    Arguments = string.Join(' ', arguments),
-                }
-            );
-        }
-
-        public static void ExitAllInstances()
-        {
-            var current = Process.GetCurrentProcess();
-            Process
-                .GetProcessesByName(current.ProcessName)
-                .Where(t => t.Id != current.Id)
-                .ToList()
-                .ForEach(t => t.Kill());
-
-            current.Kill();
-        }
-
-        public void OpenConfig()
-        {
-            if (Config.OpenSettingsEXE)
-            {
-                string vimage_settings = Path.Combine(
-                    AppContext.BaseDirectory,
-                    "vimage_settings.exe"
-                );
-                if (File.Exists(vimage_settings))
-                {
-                    _ = Process.Start(vimage_settings);
-                    return;
-                }
-            }
-
-            _ = Process.Start(
-                new ProcessStartInfo
-                {
-                    FileName = Path.Combine(AppContext.BaseDirectory, "config.json"),
-                    UseShellExecute = true,
-                }
-            );
-        }
-
-        public static void VisitWebsite()
-        {
-            _ = Process.Start(
-                new ProcessStartInfo
-                {
-                    FileName = "http://torrunt.net/vimage",
                     UseShellExecute = true,
                 }
             );

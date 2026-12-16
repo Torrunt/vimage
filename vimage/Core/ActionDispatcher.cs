@@ -6,7 +6,7 @@ using System.Linq;
 using vimage.Common;
 using Action = vimage.Common.Action;
 
-namespace vimage.Modules
+namespace vimage.Core
 {
     /// <param name="Run">What the action does.</param>
     /// <param name="WhileHeld">Happens while the key/button is down instead of on release.</param>

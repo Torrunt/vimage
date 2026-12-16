@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
 using SFML.Graphics;
-using vimage.Display;
-using vimage.Utils;
+using vimage.Core;
+using vimage.Window;
 using Action = vimage.Common.Action;
 
-namespace vimage.Modules
+namespace vimage.Display
 {
     /// <summary>Controls the appearance of the image (smoothing, colour/transparency and the background).</summary>
     internal sealed class ImageAppearance(
@@ -21,9 +21,7 @@ namespace vimage.Modules
         public bool BackgroundsForImagesWithTransparency = context
             .Config
             .BackgroundForImagesWithTransparencyDefault;
-        public Color BackgroundColour = ImageViewerUtils.ParseHexColour(
-            context.Config.BackgroundColour
-        );
+        public Color BackgroundColour = ColourUtils.ParseHexColour(context.Config.BackgroundColour);
 
         /// <summary>Colour to clear the window with before drawing the image.</summary>
         public Color ClearColour
@@ -69,7 +67,7 @@ namespace vimage.Modules
 
         public override void OnConfigReloaded()
         {
-            var newBackColour = ImageViewerUtils.ParseHexColour(Config.BackgroundColour);
+            var newBackColour = ColourUtils.ParseHexColour(Config.BackgroundColour);
             if (BackgroundColour == newBackColour)
                 return;
             BackgroundColour = newBackColour;
@@ -168,7 +166,7 @@ namespace vimage.Modules
         {
             if ((val == -1 && ImageColor == Color.White) || val == 1)
             {
-                ImageColor = ImageViewerUtils.ParseHexColour(Config.TransparencyToggleValue);
+                ImageColor = ColourUtils.ParseHexColour(Config.TransparencyToggleValue);
             }
             else
                 ImageColor = Color.White;
@@ -200,7 +198,7 @@ namespace vimage.Modules
 
         private void SetImageColorFromHex(string hex)
         {
-            SetImageColor(ImageViewerUtils.ParseHexColour(hex));
+            SetImageColor(ColourUtils.ParseHexColour(hex));
             Context.Updated = true;
         }
 

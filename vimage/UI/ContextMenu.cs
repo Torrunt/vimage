@@ -1,13 +1,12 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using SFML.System;
 using SFML.Window;
 using vimage.Common;
+using vimage.Core;
 using vimage.Display;
-using vimage.Modules;
 using Action = vimage.Common.Action;
 
 namespace vimage.UI
@@ -18,7 +17,7 @@ namespace vimage.UI
         AnimatedImage,
     }
 
-    internal sealed partial class ContextMenu : ContextMenuStrip
+    internal sealed class ContextMenu : ContextMenuStrip
     {
         private readonly ViewerContext Context;
         private ContextMenuType Type = ContextMenuType.Default;
@@ -33,18 +32,6 @@ namespace vimage.UI
         private ToolStripItem? ToolTipItem;
 
         private readonly Win11MenuRenderer? MenuRenderer;
-
-        [LibraryImport("dwmapi.dll")]
-        private static partial int DwmSetWindowAttribute(
-            IntPtr hwnd,
-            int attr,
-            ref int value,
-            int size
-        );
-
-        private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
-        private const int DWMWA_BORDER_COLOR = 34;
-        private const int DWMWCP_ROUNDSMALL = 3;
 
         public ContextMenu(ViewerContext context)
             : base()
@@ -61,7 +48,7 @@ namespace vimage.UI
             // Keep the system rendering in high contrast mode
             if (!SystemInformation.HighContrast)
             {
-                MenuRenderer = new Win11MenuRenderer(IsSystemDarkMode());
+                MenuRenderer = new Win11MenuRenderer(WindowsTheme.IsSystemDarkMode());
                 Renderer = MenuRenderer;
                 StyleDropDown(this);
                 ApplyTheme();
@@ -72,7 +59,7 @@ namespace vimage.UI
         {
             if (MenuRenderer is not null)
             {
-                bool dark = IsSystemDarkMode();
+                bool dark = WindowsTheme.IsSystemDarkMode();
                 if (dark != MenuRenderer.Dark)
                 {
                     MenuRenderer.Dark = dark;
@@ -289,7 +276,7 @@ namespace vimage.UI
         {
             base.OnHandleCreated(e);
             if (MenuRenderer is not null)
-                ApplyWindowStyle(Handle, MenuRenderer.Dark);
+                WindowsTheme.ApplyWindowStyle(Handle, MenuRenderer.Dark);
         }
 
         /// <summary>Applies Windows 11 sizing to items and their submenus.</summary>
@@ -330,7 +317,7 @@ namespace vimage.UI
         private void DropDownHandleCreated(object? sender, EventArgs e)
         {
             if (sender is Control control && MenuRenderer is not null)
-                ApplyWindowStyle(control.Handle, MenuRenderer.Dark);
+                WindowsTheme.ApplyWindowStyle(control.Handle, MenuRenderer.Dark);
         }
 
         /// <summary>Applies the current light/dark colours to the menu, submenus and tooltip.</summary>
@@ -343,7 +330,7 @@ namespace vimage.UI
             ForeColor = MenuRenderer.Fore;
             ApplyThemeToDropDowns(Items);
             if (IsHandleCreated)
-                ApplyWindowStyle(Handle, MenuRenderer.Dark);
+                WindowsTheme.ApplyWindowStyle(Handle, MenuRenderer.Dark);
 
             ToolTip?.BackColor = MenuRenderer.Hover;
             ToolTip?.ForeColor = MenuRenderer.Fore;
@@ -360,37 +347,8 @@ namespace vimage.UI
                 menuItem.DropDown.BackColor = MenuRenderer.Back;
                 menuItem.DropDown.ForeColor = MenuRenderer.Fore;
                 if (menuItem.DropDown.IsHandleCreated)
-                    ApplyWindowStyle(menuItem.DropDown.Handle, MenuRenderer.Dark);
+                    WindowsTheme.ApplyWindowStyle(menuItem.DropDown.Handle, MenuRenderer.Dark);
                 ApplyThemeToDropDowns(menuItem.DropDownItems);
-            }
-        }
-
-        /// <summary>Rounds the popup's corners and sets its border colour (Windows 11 only, ignored elsewhere).</summary>
-        private static void ApplyWindowStyle(IntPtr hwnd, bool dark)
-        {
-            int corner = DWMWCP_ROUNDSMALL;
-            _ = DwmSetWindowAttribute(
-                hwnd,
-                DWMWA_WINDOW_CORNER_PREFERENCE,
-                ref corner,
-                sizeof(int)
-            );
-            int border = dark ? 0x00404040 : 0x00E5E5E5; // 0x00BBGGRR
-            _ = DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, ref border, sizeof(int));
-        }
-
-        private static bool IsSystemDarkMode()
-        {
-            try
-            {
-                using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
-                    @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
-                );
-                return key?.GetValue("AppsUseLightTheme") is int value && value == 0;
-            }
-            catch
-            {
-                return false;
             }
         }
 

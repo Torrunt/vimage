@@ -2,9 +2,9 @@ using System;
 using System.IO;
 using System.Threading;
 using SFML.Graphics;
-using vimage.Display;
+using vimage.Core;
 
-namespace vimage.Modules
+namespace vimage.Loading
 {
     /// <summary>Loads images (from a file or the clipboard).</summary>
     internal sealed class ImageLoader(ViewerContext context) : Module(context)

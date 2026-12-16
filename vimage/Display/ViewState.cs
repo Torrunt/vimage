@@ -1,7 +1,7 @@
 using SFML.Graphics;
 using SFML.System;
 
-namespace vimage.Modules
+namespace vimage.Display
 {
     internal sealed class ViewState(
         View view,

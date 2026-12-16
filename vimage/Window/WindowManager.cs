@@ -3,12 +3,11 @@ using System.IO;
 using SFML.Graphics;
 using SFML.System;
 using SFML.Window;
-using vimage.Display;
+using vimage.Core;
 using vimage.Input;
-using vimage.Utils;
 using Action = vimage.Common.Action;
 
-namespace vimage.Modules
+namespace vimage.Window
 {
     /// <summary>Window management: position, size, always on top, click-through, etc.</summary>
     internal sealed class WindowManager(ViewerContext context, InputHandler input) : Module(context)
@@ -36,6 +35,7 @@ namespace vimage.Modules
         /// </summary>
         private bool ForceAlwaysOnTopNextTick = false;
         public bool ClickThroughAble = false;
+        public bool TaskbarIconVisible = true;
 
         public bool Dragging = false;
         private Vector2i DragPos = new();
@@ -47,7 +47,7 @@ namespace vimage.Modules
         {
             ShowTitleBar = Config.ShowTitleBar;
             if (ShowTitleBar)
-                DWM.TitleBarSetVisible(Window, true);
+                Win32Window.TitleBarSetVisible(Window, true);
 
             AddModifier(Action.Drag, start: DragStart, end: () => Dragging = false);
             AddModifier(Action.DragLimitToMonitorBounds, held => DragLimitToBoundsMod = held);
@@ -151,7 +151,7 @@ namespace vimage.Modules
 
             // Position window at mouse position?
             var winPos = mousePos;
-            var bounds = ImageViewerUtils.GetCurrentBounds(winPos);
+            var bounds = MonitorUtils.GetCurrentBounds(winPos);
             if (
                 config.PositionLargeWideImagesInCorner
                 && imageSize.X > imageSize.Y
@@ -184,7 +184,7 @@ namespace vimage.Modules
             }
             else
             {
-                winPos = ImageViewerUtils.GetCenterPosition(imageSize, bounds);
+                winPos = MonitorUtils.GetCenterPosition(imageSize, bounds);
             }
             return winPos;
         }
@@ -197,11 +197,11 @@ namespace vimage.Modules
             // Center of where the window will be
             var boundsPos =
                 NextWindowPos + new Vector2i((int)imageSize.X / 2, (int)imageSize.Y / 2);
-            var bounds = ImageViewerUtils.GetCurrentBounds(boundsPos, false);
+            var bounds = MonitorUtils.GetCurrentBounds(boundsPos, false);
             if (bounds == default)
             {
                 boundsPos = Mouse.GetPosition();
-                bounds = ImageViewerUtils.GetCurrentBounds(boundsPos);
+                bounds = MonitorUtils.GetCurrentBounds(boundsPos);
             }
 
             // Position Window at top-left if the image is wide (ie: a Desktop Wallpaper / Screenshot)
@@ -223,15 +223,15 @@ namespace vimage.Modules
                 )
             )
             {
-                NextWindowPos = ImageViewerUtils.GetCenterPosition(imageSize, bounds);
+                NextWindowPos = MonitorUtils.GetCenterPosition(imageSize, bounds);
             }
 
             // Temporarily set always on top to bring it infront of the taskbar?
-            ForceAlwaysOnTopCheck(bounds, ImageViewerUtils.GetCurrentWorkingArea(boundsPos));
+            ForceAlwaysOnTopCheck(bounds, MonitorUtils.GetCurrentWorkingArea(boundsPos));
 
             // Prevent exlusive fullscreen when image is the same size as current screen
             if (NextWindowSize.X == bounds.Width && NextWindowSize.Y == bounds.Height)
-                DWM.PreventExlusiveFullscreen(Window);
+                Win32Window.PreventExlusiveFullscreen(Window);
         }
 
         /// <summary>Updates the window to the next size and position.</summary>
@@ -239,6 +239,17 @@ namespace vimage.Modules
         {
             Window.Size = NextWindowSize;
             Window.Position = NextWindowPos;
+        }
+
+        /// <summary>The top-left position of the image area (taking the title bar into account).</summary>
+        public Vector2i ClientPosition =>
+            ShowTitleBar ? Win32Window.GetWindowClientPos(Window.NativeHandle) : Window.Position;
+
+        /// <summary>Offsets the next window position to account for the title bar (if enabled).</summary>
+        public void OffsetForTitleBar()
+        {
+            if (ShowTitleBar)
+                NextWindowPos -= Win32Window.GetTitleBarDifference(Window.NativeHandle);
         }
 
         /// <summary>Centers the window within the bounds.</summary>
@@ -265,7 +276,7 @@ namespace vimage.Modules
             if (DragLimitToBoundsMod)
             {
                 // limit to monitor bounds
-                var currentBounds = ImageViewerUtils.GetCurrentBounds(Mouse.GetPosition());
+                var currentBounds = MonitorUtils.GetCurrentBounds(Mouse.GetPosition());
                 var left = currentBounds.Left;
                 var top = currentBounds.Top;
                 var right = left + currentBounds.Width - (int)Window.Size.X;
@@ -295,8 +306,7 @@ namespace vimage.Modules
                 else if (NextWindowPos.Y > bottom)
                     NextWindowPos.Y = bottom;
             }
-            if (ShowTitleBar)
-                NextWindowPos -= DWM.GetTitleBarDifference(Window.NativeHandle);
+            OffsetForTitleBar();
             Window.Position = NextWindowPos;
         }
 
@@ -332,7 +342,7 @@ namespace vimage.Modules
 
             AlwaysOnTop = val == -1 ? !AlwaysOnTop : val == 1;
             AlwaysOnTopForced = false;
-            DWM.SetAlwaysOnTop(Window.NativeHandle, AlwaysOnTop);
+            Win32Window.SetAlwaysOnTop(Window.NativeHandle, AlwaysOnTop);
 
             return AlwaysOnTop;
         }
@@ -342,7 +352,7 @@ namespace vimage.Modules
             ForceAlwaysOnTopNextTick = false;
             AlwaysOnTop = true;
             AlwaysOnTopForced = true;
-            DWM.SetAlwaysOnTop(Window.NativeHandle);
+            Win32Window.SetAlwaysOnTop(Window.NativeHandle);
         }
 
         /// <summary>Turns Always On Top off if it was forced.</summary>
@@ -355,7 +365,7 @@ namespace vimage.Modules
 
             AlwaysOnTop = false;
             AlwaysOnTopForced = false;
-            DWM.SetAlwaysOnTop(Window.NativeHandle, false);
+            Win32Window.SetAlwaysOnTop(Window.NativeHandle, false);
         }
 
         public void ForceAlwaysOnTopCheck(IntRect bounds, IntRect workingArea)
@@ -391,7 +401,7 @@ namespace vimage.Modules
                 return ClickThroughAble;
 
             ClickThroughAble = val == -1 ? !ClickThroughAble : val == 1;
-            DWM.SetClickThroughAble(Window.NativeHandle, ClickThroughAble);
+            Win32Window.SetClickThroughAble(Window.NativeHandle, ClickThroughAble);
 
             return ClickThroughAble;
         }
@@ -402,15 +412,15 @@ namespace vimage.Modules
                 return ShowTitleBar;
 
             var diff = ShowTitleBar
-                ? DWM.GetTitleBarDifference(Window.NativeHandle)
+                ? Win32Window.GetTitleBarDifference(Window.NativeHandle)
                 : new Vector2i();
 
             ShowTitleBar = val == -1 ? !ShowTitleBar : val == 1;
 
-            DWM.TitleBarSetVisible(Window, ShowTitleBar);
+            Win32Window.TitleBarSetVisible(Window, ShowTitleBar);
             if (ShowTitleBar)
             {
-                Window.Position -= DWM.GetTitleBarDifference(Window.NativeHandle);
+                Window.Position -= Win32Window.GetTitleBarDifference(Window.NativeHandle);
                 TitleBarShown?.Invoke();
             }
             else
@@ -424,11 +434,13 @@ namespace vimage.Modules
 
         public bool ToggleTaskBarIconVisible(int val = -1)
         {
-            bool visible = val == -1 ? !DWM.TaskbarIconVisible : (val == 1);
-            if (val != -1 && DWM.TaskbarIconVisible == visible)
-                return visible;
-            DWM.TaskBarIconSetVisible(Window.NativeHandle, visible);
-            return visible;
+            if (val != -1 && TaskbarIconVisible == (val == 1))
+                return TaskbarIconVisible;
+
+            TaskbarIconVisible = val == -1 ? !TaskbarIconVisible : val == 1;
+            Win32Window.TaskBarIconSetVisible(Window.NativeHandle, TaskbarIconVisible);
+
+            return TaskbarIconVisible;
         }
     }
 }
