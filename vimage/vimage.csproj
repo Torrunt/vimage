@@ -1,55 +1,55 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <TargetFramework>net10.0-windows</TargetFramework>
-    <RuntimeIdentifiers>win-x64;win-x86</RuntimeIdentifiers>
-    <OutputType>WinExe</OutputType>
-    <Nullable>enable</Nullable>
-    <PublishSingleFile>true</PublishSingleFile>
-    <UseWindowsForms>true</UseWindowsForms>
-    <ImportWindowsDesktopTargets>true</ImportWindowsDesktopTargets>
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <ApplicationIcon>Resources/icon.ico</ApplicationIcon>
-    <SatelliteResourceLanguages>en-US</SatelliteResourceLanguages>
-    <PublishReadyToRun>true</PublishReadyToRun>
-    <PublishSingleFile>true</PublishSingleFile>
-    <SelfContained>false</SelfContained>
-    <DebugType>embedded</DebugType>
-  </PropertyGroup>
+    <PropertyGroup>
+        <TargetFramework>net10.0-windows</TargetFramework>
+        <RuntimeIdentifiers>win-x64;win-x86</RuntimeIdentifiers>
+        <OutputType>WinExe</OutputType>
+        <Nullable>enable</Nullable>
+        <PublishSingleFile>true</PublishSingleFile>
+        <UseWindowsForms>true</UseWindowsForms>
+        <ImportWindowsDesktopTargets>true</ImportWindowsDesktopTargets>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <ApplicationIcon>Resources/icon.ico</ApplicationIcon>
+        <SatelliteResourceLanguages>en-US</SatelliteResourceLanguages>
+        <PublishReadyToRun>true</PublishReadyToRun>
+        <PublishSingleFile>true</PublishSingleFile>
+        <SelfContained>false</SelfContained>
+        <DebugType>embedded</DebugType>
+    </PropertyGroup>
 
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|AnyCPU'">
-    <DefineConstants>TRACE;RELEASE</DefineConstants>
-    <Optimize>true</Optimize>
-    <DebugSymbols>false</DebugSymbols>
-  </PropertyGroup>
+    <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|AnyCPU'">
+        <DefineConstants>TRACE;RELEASE</DefineConstants>
+        <Optimize>true</Optimize>
+        <DebugSymbols>false</DebugSymbols>
+    </PropertyGroup>
 
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
-    <DefineConstants>DEBUG;TRACE</DefineConstants>
-  </PropertyGroup>
+    <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
+        <DefineConstants>DEBUG;TRACE</DefineConstants>
+    </PropertyGroup>
 
-  <ItemGroup>
-    <PackageReference Include="Magick.NET-Q8-AnyCPU" Version="15.1.2" />
-    <PackageReference Include="Sentry" Version="7.1.0" />
-    <PackageReference Include="SFML.Graphics" Version="3.0.0" />
-    <PackageReference Include="SFML.System" Version="3.0.0" />
-    <PackageReference Include="SFML.Window" Version="3.0.0" />
-  </ItemGroup>
-  <ItemGroup>
-    <ProjectReference Include="..\vimage.Common\vimage.Common.csproj" />
-  </ItemGroup>
-  <ItemGroup>
-    <Compile Update="UI\ContextMenu.cs">
-      <SubType>Component</SubType>
-    </Compile>
-  </ItemGroup>
-
-  <!-- Remove junk .dlls from CSFML nuget package -->
-  <Target Name="RemoveUnusedDlls" AfterTargets="Publish">
     <ItemGroup>
-      <JunkFiles Include="$(PublishDir)csfml-audio.dll" />
-      <JunkFiles Include="$(PublishDir)openal32.dll" />
-      <JunkFiles Include="$(PublishDir)sfml-audio-3.dll" />
+        <PackageReference Include="Magick.NET-Q8-AnyCPU" Version="15.1.2" />
+        <PackageReference Include="Sentry" Version="7.1.0" />
+        <PackageReference Include="SFML.Graphics" Version="3.0.0" />
+        <PackageReference Include="SFML.System" Version="3.0.0" />
+        <PackageReference Include="SFML.Window" Version="3.0.0" />
+    </ItemGroup>
+    <ItemGroup>
+        <ProjectReference Include="..\vimage.Common\vimage.Common.csproj" />
+    </ItemGroup>
+    <ItemGroup>
+        <Compile Update="UI\ContextMenu.cs">
+            <SubType>Component</SubType>
+        </Compile>
     </ItemGroup>
 
-    <Delete Files="@(JunkFiles)" />
-  </Target>
+    <!-- Remove junk .dlls from CSFML nuget package -->
+    <Target Name="RemoveUnusedDlls" AfterTargets="Publish">
+        <ItemGroup>
+            <JunkFiles Include="$(PublishDir)csfml-audio.dll" />
+            <JunkFiles Include="$(PublishDir)openal32.dll" />
+            <JunkFiles Include="$(PublishDir)sfml-audio-3.dll" />
+        </ItemGroup>
+
+        <Delete Files="@(JunkFiles)" />
+    </Target>
 </Project>

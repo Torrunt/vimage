@@ -26,46 +26,35 @@ namespace vimage.Core
             Register("-toggleSync", () => ToggleSync = true);
         }
 
-        public void Register(string name, Action run) =>
-            Handlers.Add(
-                name,
-                _ =>
-                {
-                    run();
-                    return false;
-                }
-            );
+        public void Register(string name, Action run) => Handlers.Add(name, _ =>
+            {
+                run();
+                return false;
+            });
 
         public void Register<T>(string name, Action<T> apply)
-            where T : IParsable<T> =>
-            Handlers.Add(
-                name,
-                next =>
-                {
-                    if (!T.TryParse(next, null, out var value))
-                        return false;
-                    apply(value);
-                    return true;
-                }
-            );
+            where T : IParsable<T> => Handlers.Add(name, next =>
+            {
+                if (!T.TryParse(next, null, out var value))
+                    return false;
+                apply(value);
+                return true;
+            });
 
         public void RegisterToggle(string name, Func<int, bool> toggle) =>
-            Handlers.Add(
-                name,
-                next =>
+            Handlers.Add(name, next =>
+            {
+                if (int.TryParse(next, out var value) && value is 0 or 1)
                 {
-                    if (int.TryParse(next, out var value) && value is 0 or 1)
-                    {
-                        _ = toggle(value);
-                        return true;
-                    }
-
-                    var result = toggle(ToggleSyncValue);
-                    if (ToggleSync && ToggleSyncValue == -1)
-                        ToggleSyncValue = result ? 1 : 0;
-                    return false;
+                    _ = toggle(value);
+                    return true;
                 }
-            );
+
+                var result = toggle(ToggleSyncValue);
+                if (ToggleSync && ToggleSyncValue == -1)
+                    ToggleSyncValue = result ? 1 : 0;
+                return false;
+            });
 
         public void ApplyArguments(string[] args, bool ignoreFirst = false)
         {

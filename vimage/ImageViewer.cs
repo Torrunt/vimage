@@ -24,11 +24,11 @@ namespace vimage
     /// </summary>
     internal sealed class ImageViewer
     {
-        public static string VERSION_NO =
-            Assembly
-                .GetExecutingAssembly()
-                .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
-                ?.InformationalVersion?.Split('+')[0] ?? "#";
+        public static string VERSION_NO = Assembly
+            .GetExecutingAssembly()
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
+            ?.InformationalVersion?.Split('+')[0]
+            ?? "#";
 
         private readonly RenderWindow Window;
         private readonly ViewerContext Context;

@@ -82,9 +82,8 @@ namespace vimage.Display
                 () => ToggleFitToMonitor(LimitImagesToMonitorOption.Width),
                 isChecked: () => FitToMonitorWidth
             );
-            AddAction(
-                Action.FitToMonitorAuto,
-                () => ToggleFitToMonitor(LimitImagesToMonitorOption.Auto)
+            AddAction(Action.FitToMonitorAuto, () =>
+                ToggleFitToMonitor(LimitImagesToMonitorOption.Auto)
             );
 
             AddArgument<uint>("-sizeX", x => SetViewFromArgument(() => Size.X = x));
@@ -93,17 +92,14 @@ namespace vimage.Display
             AddArgument<float>("-centerY", y => SetViewFromArgument(() => ArgumentCenter.Y = y));
             AddArgument<float>("-zoom", ZoomFromArgument);
             AddArgument<int>("-rotation", RotateFromArgument);
-            AddArgument(
-                "-fitToMonitorHeight",
-                () => ToggleFitToMonitor(LimitImagesToMonitorOption.Height)
+            AddArgument("-fitToMonitorHeight", () =>
+                ToggleFitToMonitor(LimitImagesToMonitorOption.Height)
             );
-            AddArgument(
-                "-fitToMonitorWidth",
-                () => ToggleFitToMonitor(LimitImagesToMonitorOption.Width)
+            AddArgument("-fitToMonitorWidth", () =>
+                ToggleFitToMonitor(LimitImagesToMonitorOption.Width)
             );
-            AddArgument(
-                "-fitToMonitorAuto",
-                () => ToggleFitToMonitor(LimitImagesToMonitorOption.Auto)
+            AddArgument("-fitToMonitorAuto", () =>
+                ToggleFitToMonitor(LimitImagesToMonitorOption.Auto)
             );
             AddToggleArgument("-flip", FlipImage);
 
