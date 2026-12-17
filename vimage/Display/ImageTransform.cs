@@ -368,12 +368,11 @@ namespace vimage.Display
         /// <summary>Window position that keeps the window centered on the same point when resized to the new size.</summary>
         private Vector2i PositionKeepingCenter(Vector2u newSize)
         {
-            var difference =
-                new Vector2i((int)newSize.X, (int)newSize.Y)
-                - new Vector2i((int)Window.Size.X, (int)Window.Size.Y);
+            float centerX = Window.Position.X + (Window.Size.X / 2f);
+            float centerY = Window.Position.Y + (Window.Size.Y / 2f);
             return new Vector2i(
-                Window.Position.X - (difference.X / 2),
-                Window.Position.Y - (difference.Y / 2)
+                (int)MathF.Round(centerX - (newSize.X / 2f)),
+                (int)MathF.Round(centerY - (newSize.Y / 2f))
             );
         }
 

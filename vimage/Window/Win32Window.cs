@@ -224,7 +224,54 @@ namespace vimage.Window
 
         private const uint SWP_NOSIZE = 0x0001;
         private const uint SWP_NOMOVE = 0x0002;
+        private const uint SWP_NOZORDER = 0x0004;
+        private const uint SWP_NOACTIVATE = 0x0010;
         private const uint TOPMOST_FLAGS = SWP_NOMOVE | SWP_NOSIZE;
+
+        [LibraryImport("dwmapi.dll")]
+        private static partial int DwmFlush();
+
+        /// <summary>
+        /// Sets the window's position and size in a single call,
+        /// so the window doesn't visibly resize and move in two separate steps.
+        /// </summary>
+        public static void SetWindowBounds(
+            RenderWindow window,
+            Vector2i position,
+            Vector2u clientSize
+        )
+        {
+            var hWnd = window.NativeHandle;
+            var windowRect = GetWindowRect(hWnd);
+            var clientRect = GetClientRect(hWnd);
+            int frameW = windowRect.Right - windowRect.Left - (clientRect.Right - clientRect.Left);
+            int frameH = windowRect.Bottom - windowRect.Top - (clientRect.Bottom - clientRect.Top);
+
+            int width = (int)clientSize.X + frameW;
+            int height = (int)clientSize.Y + frameH;
+
+            if (
+                windowRect.Left == position.X
+                && windowRect.Top == position.Y
+                && windowRect.Right - windowRect.Left == width
+                && windowRect.Bottom - windowRect.Top == height
+            )
+                return;
+
+            // Wait for DWM to finish composing a frame, so the move/resize and the next redraw happen in the same frame.
+            // This reduces jitter when zooming around the center.
+            _ = DwmFlush();
+            _ = SetWindowPos(
+                hWnd,
+                IntPtr.Zero,
+                position.X,
+                position.Y,
+                width,
+                height,
+                SWP_NOZORDER | SWP_NOACTIVATE
+            );
+            window.Size = clientSize;
+        }
 
         public static void SetAlwaysOnTop(IntPtr hWnd, bool alwaysOnTop = true)
         {

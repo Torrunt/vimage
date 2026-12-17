@@ -235,11 +235,8 @@ namespace vimage.Window
         }
 
         /// <summary>Updates the window to the next size and position.</summary>
-        public void ApplyNext()
-        {
-            Window.Size = NextWindowSize;
-            Window.Position = NextWindowPos;
-        }
+        public void ApplyNext() =>
+            Win32Window.SetWindowBounds(Window, NextWindowPos, NextWindowSize);
 
         /// <summary>The top-left position of the image area (taking the title bar into account).</summary>
         public Vector2i ClientPosition =>
