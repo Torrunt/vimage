@@ -50,8 +50,8 @@ namespace vimage.Window
         /// </summary>
         public ZoomOverlay? Overlay { get; private set; }
 
-        /// <summary>If true; the next update is a zoom around the center (and can be shown on the overlay).</summary>
-        public bool CenteredZoomPending = false;
+        /// <summary>If true; the next update is a zoom that moves the window (and will use the zoom overlay if enabled).</summary>
+        public bool SmoothZoomPending = false;
 
         /// <summary>How long after the last zoom step until the image is moved back to the main window.</summary>
         private const long SmoothZoomIdleTimeout = 300;
@@ -295,10 +295,10 @@ namespace vimage.Window
         /// <summary>Updates the window to the next size and position.</summary>
         public void ApplyNext()
         {
-            if (CenteredZoomPending)
+            if (SmoothZoomPending)
             {
                 // Show the zoom on the overlay instead (moved back to the window once zooming stops)
-                CenteredZoomPending = false;
+                SmoothZoomPending = false;
                 if (Overlay?.Active != true)
                     BeginSmoothZoom();
                 Overlay!.SetImageRect(NextWindowPos, NextWindowSize);
@@ -331,7 +331,7 @@ namespace vimage.Window
         /// <summary>Moves the image from the overlay back to the window.</summary>
         private void EndSmoothZoom()
         {
-            CenteredZoomPending = false;
+            SmoothZoomPending = false;
             if (Overlay?.Active != true)
                 return;
 

@@ -40,7 +40,7 @@
         <CheckBox
             IsChecked="{Binding SmoothZoom}"
             Content="Smooth zooming (reduces shaking when zooming)"
-            ToolTip="Uses a temporary overlay window while zooming. Uses a bit more memory while zooming."
+            ToolTip="Uses a temporary overlay window while zooming. Uses a bit more memory to avoid shaking from windows being resized. Does not affect top-left zooming."
         />
         <CheckBox
             IsChecked="{Binding PositionLargeWideImagesInCorner}"
@@ -268,6 +268,32 @@
                 Width="100"
                 HorizontalAlignment="Right"
             />
+        </DockPanel>
+        <DockPanel ToolTip="The point the image zooms in/out around.">
+            <Label Content="Zoom Anchor" />
+            <ComboBox
+                SelectedIndex="{Binding ZoomAnchor, Converter={StaticResource EnumConverter}}"
+                Margin="10,0"
+                Width="100"
+                HorizontalAlignment="Right"
+            >
+                <System:String>Top Left</System:String>
+                <System:String>Center</System:String>
+                <System:String>Cursor</System:String>
+            </ComboBox>
+        </DockPanel>
+        <DockPanel ToolTip="The point the image zooms in/out around while holding down 'Zoom Alt' (CTRL by default).">
+            <Label Content="Zoom Anchor (Alt)" />
+            <ComboBox
+                SelectedIndex="{Binding ZoomAltAnchor, Converter={StaticResource EnumConverter}}"
+                Margin="10,0"
+                Width="100"
+                HorizontalAlignment="Right"
+            >
+                <System:String>Top Left</System:String>
+                <System:String>Center</System:String>
+                <System:String>Cursor</System:String>
+            </ComboBox>
         </DockPanel>
         <DockPanel ToolTip="Speed at which the image moves when using the movement key binds.">
             <Label Content="Move Speed" />

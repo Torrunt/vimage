@@ -40,6 +40,14 @@ namespace vimage.Common
         Auto,
     }
 
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public enum ZoomAnchorOption
+    {
+        TopLeft,
+        Center,
+        Cursor,
+    }
+
     public sealed class ContextMenuItem(
         string name,
         ActionFunc? func = null,
@@ -81,6 +89,8 @@ namespace vimage.Common
         public int SmoothingMinImageSize { get; set; } = 65;
         public int ZoomSpeed { get; set; } = 2;
         public int ZoomSpeedFast { get; set; } = 10;
+        public ZoomAnchorOption ZoomAnchor { get; set; } = ZoomAnchorOption.Center;
+        public ZoomAnchorOption ZoomAltAnchor { get; set; } = ZoomAnchorOption.TopLeft;
         public int MoveSpeed { get; set; } = 2;
         public int MoveSpeedFast { get; set; } = 10;
         public int AdjustPlaybackSpeedAmount { get; set; } = 10;
