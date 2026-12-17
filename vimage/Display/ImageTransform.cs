@@ -57,6 +57,14 @@ namespace vimage.Display
         public float ZoomStep =>
             (Input.ZoomFaster ? Config.ZoomSpeedFast : Config.ZoomSpeed) / 100f;
 
+        /// <summary>Zoom level after one zoom in step.</summary>
+        private float ZoomedIn =>
+            Config.ZoomRelativeToWindow ? CurrentZoom * (1 + ZoomStep) : CurrentZoom + ZoomStep;
+
+        /// <summary>Zoom level after one zoom out step.</summary>
+        private float ZoomedOut =>
+            Config.ZoomRelativeToWindow ? CurrentZoom / (1 + ZoomStep) : CurrentZoom - ZoomStep;
+
         public override void Setup()
         {
             AddModifier(Action.ZoomAlt, held => ZoomAlt = held);
@@ -64,12 +72,12 @@ namespace vimage.Display
 
             AddAction(
                 Action.ZoomIn,
-                () => Zoom(Math.Min(CurrentZoom + ZoomStep, ZOOM_MAX), ZoomAnchor, true),
+                () => Zoom(Math.Min(ZoomedIn, ZOOM_MAX), ZoomAnchor, true),
                 whileHeld: true
             );
             AddAction(
                 Action.ZoomOut,
-                () => Zoom(Math.Max(CurrentZoom - ZoomStep, ZOOM_MIN), ZoomAnchor, true),
+                () => Zoom(Math.Max(ZoomedOut, ZOOM_MIN), ZoomAnchor, true),
                 whileHeld: true
             );
             AddAction(Action.RotateClockwise, () => RotateImage(Rotation + 90));

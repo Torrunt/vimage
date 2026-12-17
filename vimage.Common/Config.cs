@@ -89,6 +89,7 @@ namespace vimage.Common
         public int SmoothingMinImageSize { get; set; } = 65;
         public int ZoomSpeed { get; set; } = 2;
         public int ZoomSpeedFast { get; set; } = 10;
+        public bool ZoomRelativeToWindow { get; set; } = true;
         public ZoomAnchorOption ZoomAnchor { get; set; } = ZoomAnchorOption.Center;
         public ZoomAnchorOption ZoomAltAnchor { get; set; } = ZoomAnchorOption.TopLeft;
         public int MoveSpeed { get; set; } = 2;

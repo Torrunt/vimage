@@ -38,6 +38,11 @@
             Content="Mipmapping (smoother images when zoomed out)"
         />
         <CheckBox
+            IsChecked="{Binding ZoomRelativeToWindow}"
+            Content="Zoom speed relative to the window size"
+            ToolTip="Each zoom step changes the window by the zoom speed % of its current size, instead of a % of the image's original size."
+        />
+        <CheckBox
             IsChecked="{Binding SmoothZoom}"
             Content="Smooth zooming (reduces shaking when zooming)"
             ToolTip="Uses a temporary overlay window while zooming. Uses a bit more memory to avoid shaking from windows being resized. Does not affect top-left zooming."
