@@ -168,6 +168,7 @@ namespace vimage.Window
         {
             if (
                 Overlay?.Active == true
+                && !SmoothZoomPending
                 && Environment.TickCount64 - LastSmoothZoomTicks > SmoothZoomIdleTimeout
             )
                 EndSmoothZoom();

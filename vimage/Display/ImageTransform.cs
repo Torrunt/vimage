@@ -59,11 +59,17 @@ namespace vimage.Display
 
         /// <summary>Zoom level after one zoom in step.</summary>
         private float ZoomedIn =>
-            Config.ZoomRelativeToWindow ? CurrentZoom * (1 + ZoomStep) : CurrentZoom + ZoomStep;
+            SnapToFullSize(
+                Config.ZoomRelativeToWindow ? CurrentZoom * (1 + ZoomStep) : CurrentZoom + ZoomStep
+            );
 
         /// <summary>Zoom level after one zoom out step.</summary>
         private float ZoomedOut =>
-            Config.ZoomRelativeToWindow ? CurrentZoom / (1 + ZoomStep) : CurrentZoom - ZoomStep;
+            SnapToFullSize(
+                Config.ZoomRelativeToWindow ? CurrentZoom / (1 + ZoomStep) : CurrentZoom - ZoomStep
+            );
+
+        private static float SnapToFullSize(float zoom) => Math.Abs(zoom - 1) < 0.0001f ? 1 : zoom;
 
         public override void Setup()
         {

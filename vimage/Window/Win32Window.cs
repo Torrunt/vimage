@@ -379,10 +379,19 @@ namespace vimage.Window
         private const uint WM_MOUSEACTIVATE = 0x0021;
         private const int MA_NOACTIVATE = 3;
 
-        /// <summary>Window procedure for the overlay: prevents it being activated when clicked (which would take focus from the main window).</summary>
+        [LibraryImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool SetForegroundWindow(IntPtr hWnd);
+
+        /// <summary>Window procedure for the overlay: activates the main window when the overlay is clicked (instead of the overlay itself).</summary>
         [UnmanagedCallersOnly]
-        private static IntPtr OverlayWndProc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam) =>
-            msg == WM_MOUSEACTIVATE ? MA_NOACTIVATE : DefWindowProc(hWnd, msg, wParam, lParam);
+        private static IntPtr OverlayWndProc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam)
+        {
+            if (msg != WM_MOUSEACTIVATE)
+                return DefWindowProc(hWnd, msg, wParam, lParam);
+            _ = SetForegroundWindow(GetWindow(hWnd, GW_OWNER));
+            return MA_NOACTIVATE;
+        }
 
         [LibraryImport("user32.dll")]
         private static partial int SetWindowRgn(
@@ -399,6 +408,7 @@ namespace vimage.Window
         private const uint WS_EX_NOACTIVATE = 0x08000000;
         private const int SW_SHOWNOACTIVATE = 4;
         private const uint GW_HWNDPREV = 3;
+        private const uint GW_OWNER = 4;
         private static bool OverlayClassRegistered = false;
 
         /// <summary>
