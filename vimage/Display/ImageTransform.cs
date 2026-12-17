@@ -368,8 +368,10 @@ namespace vimage.Display
         /// <summary>Window position that keeps the window centered on the same point when resized to the new size.</summary>
         private Vector2i PositionKeepingCenter(Vector2u newSize)
         {
-            float centerX = Window.Position.X + (Window.Size.X / 2f);
-            float centerY = Window.Position.Y + (Window.Size.Y / 2f);
+            var position = WindowManager.ImagePosition;
+            var size = WindowManager.ImageSize;
+            float centerX = position.X + (size.X / 2f);
+            float centerY = position.Y + (size.Y / 2f);
             return new Vector2i(
                 (int)MathF.Round(centerX - (newSize.X / 2f)),
                 (int)MathF.Round(centerY - (newSize.Y / 2f))
@@ -393,8 +395,8 @@ namespace vimage.Display
                 if (
                     value >= CurrentZoom
                     && (
-                        Window.Size.X >= currentBounds.Width
-                        || Window.Size.Y >= currentBounds.Height
+                        WindowManager.ImageSize.X >= currentBounds.Width
+                        || WindowManager.ImageSize.Y >= currentBounds.Height
                     )
                 )
                     return;
@@ -412,7 +414,7 @@ namespace vimage.Display
             WindowManager.NextWindowSize = ZoomedWindowSize(true);
             WindowManager.NextWindowPos = center
                 ? PositionKeepingCenter(WindowManager.NextWindowSize)
-                : Window.Position;
+                : WindowManager.ImagePosition;
 
             if (dragLimitToBoundsMod)
             {
@@ -450,7 +452,7 @@ namespace vimage.Display
                     WindowManager.NextWindowPos =
                         center && CurrentZoom != originalZoom
                             ? PositionKeepingCenter(WindowManager.NextWindowSize)
-                            : Window.Position;
+                            : WindowManager.ImagePosition;
                 }
 
                 WindowManager.NextWindowPos = MonitorUtils.LimitToBounds(
@@ -467,6 +469,10 @@ namespace vimage.Display
                 FitToMonitorHeight = false;
                 FitToMonitorWidth = false;
             }
+
+            // Zooming around the center (via input) can be shown on the overlay to avoid the window jittering
+            WindowManager.CenteredZoomPending =
+                Config.SmoothZoom && center && manualZoom && !WindowManager.ShowTitleBar;
 
             Context.Updated = true;
         }

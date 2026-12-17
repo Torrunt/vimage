@@ -48,15 +48,30 @@ namespace vimage.Core
         /// <summary>Actions that are active while held down (multiple can be active simultaneously).</summary>
         public IReadOnlyDictionary<Action, ModifierHandler> Modifiers => ModifierHandlers;
 
+        /// <summary>Called just before an action or modifier starts (with null for custom actions).</summary>
+        public event Action<Action?>? Starting;
+
         public void Register(Action action, ActionHandler handler) => Handlers.Add(action, handler);
 
         public void RegisterModifier(Action action, ModifierHandler handler) =>
-            ModifierHandlers.Add(action, handler);
+            ModifierHandlers.Add(
+                action,
+                handler with
+                {
+                    Start = () =>
+                    {
+                        Starting?.Invoke(action);
+                        handler.Start();
+                    },
+                }
+            );
 
         public void DoAction(Action action)
         {
-            if (Handlers.TryGetValue(action, out var handler))
-                handler.Run();
+            if (!Handlers.TryGetValue(action, out var handler))
+                return;
+            Starting?.Invoke(action);
+            handler.Run();
         }
 
         public void DoCustomAction(string actionKey)
@@ -65,6 +80,8 @@ namespace vimage.Core
             var action = a?.Func;
             if (action == null || action == "")
                 return;
+
+            Starting?.Invoke(null);
 
             if (action.StartsWith('-'))
             {

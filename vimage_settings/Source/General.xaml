@@ -38,6 +38,11 @@
             Content="Mipmapping (smoother images when zoomed out)"
         />
         <CheckBox
+            IsChecked="{Binding SmoothZoom}"
+            Content="Smooth zooming (reduces shaking when zooming)"
+            ToolTip="Uses a temporary overlay window while zooming. Uses a bit more memory while zooming."
+        />
+        <CheckBox
             IsChecked="{Binding PositionLargeWideImagesInCorner}"
             Content="Position large/wide images in corner (ie: wallpapers/screenshots)"
             ToolTip="Images that are wider than or the same width as the current monitor will be placed in the top left corner."

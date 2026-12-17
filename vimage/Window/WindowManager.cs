@@ -1,3 +1,4 @@
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using SFML.Graphics;
@@ -43,6 +44,36 @@ namespace vimage.Window
         /// <summary>If true will prevent the window going outside of the monitor bounds when dragging or zooming.</summary>
         public bool DragLimitToBoundsMod = false;
 
+        /// <summary>
+        /// Draws the image while it's being zoomed around its center (when SmoothZoom is on),
+        /// so the main window doesn't have to move/resize every step which can cause jittering.
+        /// </summary>
+        public ZoomOverlay? Overlay { get; private set; }
+
+        /// <summary>If true; the next update is a zoom around the center (and can be shown on the overlay).</summary>
+        public bool CenteredZoomPending = false;
+
+        /// <summary>How long after the last zoom step until the image is moved back to the main window.</summary>
+        private const long SmoothZoomIdleTimeout = 300;
+        private long LastSmoothZoomTicks = 0;
+
+        /// <summary>Where the image is on the screen (the window position unless it's being shown on the overlay).</summary>
+        public Vector2i ImagePosition =>
+            Overlay?.Active == true ? Overlay.ImagePos : Window.Position;
+
+        /// <summary>Size of the image on the screen (the window size unless it's being shown on the overlay).</summary>
+        public Vector2u ImageSize => Overlay?.Active == true ? Overlay.ImageSize : Window.Size;
+
+        /// <summary>Actions that can happen while smooth zooming (any other action ends it first).</summary>
+        private static readonly HashSet<Action> SmoothZoomActions =
+        [
+            Action.ZoomIn,
+            Action.ZoomOut,
+            Action.ZoomFaster,
+            Action.ZoomAlt,
+            Action.DragLimitToMonitorBounds,
+        ];
+
         public override void Setup()
         {
             ShowTitleBar = Config.ShowTitleBar;
@@ -83,12 +114,32 @@ namespace vimage.Window
             AddToggleArgument("-taskbarIcon", ToggleTaskBarIconVisible);
 
             Window.MouseMoved += OnMouseMoved;
+            Window.LostFocus += (_, _) => EndSmoothZoom();
+            Context.Actions.Starting += OnActionStarting;
+            UpdateSmoothZoomOverlay();
         }
 
         public override void OnConfigReloaded()
         {
             if (ShowTitleBar != Config.ShowTitleBar)
                 _ = ToggleTitleBar();
+            UpdateSmoothZoomOverlay();
+        }
+
+        /// <summary>Sets up the smooth zoom overlay (if enabled).</summary>
+        private void UpdateSmoothZoomOverlay()
+        {
+            if (Config.SmoothZoom)
+            {
+                Overlay ??= new ZoomOverlay(Window, Input.AttachWindow);
+                Overlay.Create();
+            }
+            else if (Overlay != null)
+            {
+                EndSmoothZoom();
+                Overlay.Dispose();
+                Overlay = null;
+            }
         }
 
         public override void OnChangeImage()
@@ -109,10 +160,17 @@ namespace vimage.Window
             yield return $"-y {Window.Position.Y}";
         }
 
-        public override bool NeedsTick => Dragging || ForceAlwaysOnTopNextTick;
+        public override bool NeedsTick =>
+            Dragging || ForceAlwaysOnTopNextTick || Overlay?.Active == true;
 
         public override bool Update(float deltaTime)
         {
+            if (
+                Overlay?.Active == true
+                && Environment.TickCount64 - LastSmoothZoomTicks > SmoothZoomIdleTimeout
+            )
+                EndSmoothZoom();
+
             if (!Dragging)
                 return false;
             UpdateDrag();
@@ -235,8 +293,69 @@ namespace vimage.Window
         }
 
         /// <summary>Updates the window to the next size and position.</summary>
-        public void ApplyNext() =>
+        public void ApplyNext()
+        {
+            if (CenteredZoomPending)
+            {
+                // Show the zoom on the overlay instead (moved back to the window once zooming stops)
+                CenteredZoomPending = false;
+                if (Overlay?.Active != true)
+                    BeginSmoothZoom();
+                Overlay!.SetImageRect(NextWindowPos, NextWindowSize);
+                LastSmoothZoomTicks = Environment.TickCount64;
+                return;
+            }
+
+            EndSmoothZoom();
             Win32Window.SetWindowBounds(Window, NextWindowPos, NextWindowSize);
+        }
+
+        /// <summary>Moves the image from the window to the overlay.</summary>
+        private void BeginSmoothZoom()
+        {
+            UpdateSmoothZoomOverlay();
+            Overlay!.Begin(Window.Position, Window.Size, AlwaysOnTop, ClickThroughAble);
+
+            // Draw the image on the overlay
+            Context.Redraw();
+            Win32Window.WaitForComposition();
+            Win32Window.WaitForComposition();
+            Overlay.Reveal();
+
+            // Hide the image in the main window
+            Win32Window.WaitForComposition();
+            Window.Clear(Color.Transparent);
+            Window.Display();
+        }
+
+        /// <summary>Moves the image from the overlay back to the window.</summary>
+        private void EndSmoothZoom()
+        {
+            CenteredZoomPending = false;
+            if (Overlay?.Active != true)
+                return;
+
+            // The window is invisible, so it can be moved without the image jumping
+            Overlay.Deactivate();
+            Win32Window.SetWindowBounds(Window, Overlay.ImagePos, Overlay.ImageSize);
+
+            // Mouse position was relative to where the window was
+            Input.MousePos = Mouse.GetPosition(Window);
+
+            Context.Redraw();
+
+            // Only hide the overlay once the window is showing the image
+            Win32Window.WaitForComposition();
+            Win32Window.WaitForComposition();
+            Overlay.Hide();
+        }
+
+        private void OnActionStarting(Action? action)
+        {
+            if (action is Action a && SmoothZoomActions.Contains(a))
+                return;
+            EndSmoothZoom();
+        }
 
         /// <summary>The top-left position of the image area (taking the title bar into account).</summary>
         public Vector2i ClientPosition =>

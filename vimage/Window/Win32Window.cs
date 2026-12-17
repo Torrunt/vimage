@@ -231,6 +231,9 @@ namespace vimage.Window
         [LibraryImport("dwmapi.dll")]
         private static partial int DwmFlush();
 
+        /// <summary>Waits until the desktop compositor has finished composing its next frame.</summary>
+        public static void WaitForComposition() => _ = DwmFlush();
+
         /// <summary>
         /// Sets the window's position and size in a single call,
         /// so the window doesn't visibly resize and move in two separate steps.
@@ -307,6 +310,181 @@ namespace vimage.Window
                             & ~WS_EX_TRANSPARENT
                     )
             );
+        }
+
+        // Overlay Window (used for smooth zooming)
+        [StructLayout(LayoutKind.Sequential)]
+        private struct WNDCLASSEX
+        {
+            public uint cbSize;
+            public uint style;
+            public IntPtr lpfnWndProc;
+            public int cbClsExtra;
+            public int cbWndExtra;
+            public IntPtr hInstance;
+            public IntPtr hIcon;
+            public IntPtr hCursor;
+            public IntPtr hbrBackground;
+            public IntPtr lpszMenuName;
+            public IntPtr lpszClassName;
+            public IntPtr hIconSm;
+        }
+
+        [LibraryImport("user32.dll", EntryPoint = "RegisterClassExW", SetLastError = true)]
+        private static partial ushort RegisterClassEx(in WNDCLASSEX lpwcx);
+
+        [LibraryImport(
+            "user32.dll",
+            EntryPoint = "CreateWindowExW",
+            SetLastError = true,
+            StringMarshalling = StringMarshalling.Utf16
+        )]
+        private static partial IntPtr CreateWindowEx(
+            uint dwExStyle,
+            string lpClassName,
+            string lpWindowName,
+            uint dwStyle,
+            int x,
+            int y,
+            int nWidth,
+            int nHeight,
+            IntPtr hWndParent,
+            IntPtr hMenu,
+            IntPtr hInstance,
+            IntPtr lpParam
+        );
+
+        [LibraryImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool DestroyWindow(IntPtr hWnd);
+
+        [LibraryImport("user32.dll", EntryPoint = "LoadCursorW")]
+        private static partial IntPtr LoadCursor(IntPtr hInstance, IntPtr lpCursorName);
+
+        [LibraryImport(
+            "kernel32.dll",
+            EntryPoint = "GetModuleHandleW",
+            StringMarshalling = StringMarshalling.Utf16
+        )]
+        private static partial IntPtr GetModuleHandle(string? lpModuleName);
+
+        [LibraryImport("user32.dll", EntryPoint = "DefWindowProcW")]
+        private static partial IntPtr DefWindowProc(
+            IntPtr hWnd,
+            uint msg,
+            IntPtr wParam,
+            IntPtr lParam
+        );
+
+        private const uint WM_MOUSEACTIVATE = 0x0021;
+        private const int MA_NOACTIVATE = 3;
+
+        /// <summary>Window procedure for the overlay: prevents it being activated when clicked (which would take focus from the main window).</summary>
+        [UnmanagedCallersOnly]
+        private static IntPtr OverlayWndProc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam) =>
+            msg == WM_MOUSEACTIVATE ? MA_NOACTIVATE : DefWindowProc(hWnd, msg, wParam, lParam);
+
+        [LibraryImport("user32.dll")]
+        private static partial int SetWindowRgn(
+            IntPtr hWnd,
+            IntPtr hRgn,
+            [MarshalAs(UnmanagedType.Bool)] bool bRedraw
+        );
+
+        [LibraryImport("user32.dll")]
+        private static partial IntPtr GetWindow(IntPtr hWnd, uint uCmd);
+
+        private const string OVERLAY_CLASS_NAME = "vimage_overlay";
+        private const uint CS_OWNDC = 0x0020;
+        private const uint WS_EX_NOACTIVATE = 0x08000000;
+        private const int SW_SHOWNOACTIVATE = 4;
+        private const uint GW_HWNDPREV = 3;
+        private static bool OverlayClassRegistered = false;
+
+        /// <summary>
+        /// Creates an invisible borderless window (that never takes focus and has no taskbar icon) that is always above the original window.
+        /// It's made visible with <see cref="SetWindowRegion"/>.
+        /// </summary>
+        public static unsafe IntPtr CreateOverlayWindow(IntPtr owner)
+        {
+            var instance = GetModuleHandle(null);
+            if (!OverlayClassRegistered)
+            {
+                var windowClass = new WNDCLASSEX
+                {
+                    cbSize = (uint)Marshal.SizeOf<WNDCLASSEX>(),
+                    style = CS_OWNDC,
+                    lpfnWndProc = (IntPtr)
+                        (delegate* unmanaged<IntPtr, uint, IntPtr, IntPtr, IntPtr>)&OverlayWndProc,
+                    hInstance = instance,
+                    hCursor = LoadCursor(IntPtr.Zero, 32512), // IDC_ARROW
+                    lpszClassName = Marshal.StringToHGlobalUni(OVERLAY_CLASS_NAME),
+                };
+                _ = RegisterClassEx(windowClass);
+                OverlayClassRegistered = true;
+            }
+
+            var hWnd = CreateWindowEx(
+                WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+                OVERLAY_CLASS_NAME,
+                "vimage",
+                WS_POPUP,
+                0,
+                0,
+                1,
+                1,
+                owner,
+                IntPtr.Zero,
+                instance,
+                IntPtr.Zero
+            );
+            if (hWnd == IntPtr.Zero)
+                return hWnd;
+
+            SetWindowRegion(hWnd, new IntRect());
+            EnableTransparency(hWnd);
+            _ = ShowWindow(hWnd, SW_SHOWNOACTIVATE);
+            return hWnd;
+        }
+
+        public static void DestroyOverlayWindow(IntPtr hWnd) => _ = DestroyWindow(hWnd);
+
+        /// <summary>Sets the position and size of a borderless window without activating it.</summary>
+        public static void SetWindowRect(IntPtr hWnd, IntRect rect) =>
+            _ = SetWindowPos(
+                hWnd,
+                IntPtr.Zero,
+                rect.Position.X,
+                rect.Position.Y,
+                rect.Size.X,
+                rect.Size.Y,
+                SWP_NOZORDER | SWP_NOACTIVATE
+            );
+
+        /// <summary>Limits the visible (and clickable) area of the window. An empty rect makes it completely invisible.</summary>
+        /// <param name="rect">Area relative to the window's top-left.</param>
+        public static void SetWindowRegion(IntPtr hWnd, IntRect rect) =>
+            _ = SetWindowRgn(
+                hWnd,
+                CreateRectRgn(
+                    rect.Position.X,
+                    rect.Position.Y,
+                    rect.Position.X + rect.Size.X,
+                    rect.Position.Y + rect.Size.Y
+                ),
+                false
+            );
+
+        /// <summary>Moves the window in the z-order to be directly above the target window.</summary>
+        public static void PlaceAbove(IntPtr hWnd, IntPtr target, bool topmost)
+        {
+            const uint flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+            _ = SetWindowPos(hWnd, new IntPtr(topmost ? -1 : -2), 0, 0, 0, 0, flags);
+
+            var above = GetWindow(target, GW_HWNDPREV);
+            if (above == hWnd)
+                return;
+            _ = SetWindowPos(hWnd, above, 0, 0, 0, 0, flags);
         }
     }
 }

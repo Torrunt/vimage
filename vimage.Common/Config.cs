@@ -62,6 +62,7 @@ namespace vimage.Common
         public bool OpenAtMousePosition { get; set; } = true;
         public bool SmoothingDefault { get; set; } = true;
         public bool Mipmapping { get; set; } = true;
+        public bool SmoothZoom { get; set; } = false;
         public bool BackgroundForImagesWithTransparencyDefault { get; set; } = false;
         public string BackgroundColour { get; set; } = "#4D000000";
         public string TransparencyToggleValue { get; set; } = "#BEFFFFFF";
