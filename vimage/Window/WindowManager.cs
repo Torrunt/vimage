@@ -71,6 +71,7 @@ namespace vimage.Window
             Action.ZoomOut,
             Action.ZoomFaster,
             Action.ZoomAlt,
+            Action.FitToMonitorAlt,
             Action.DragLimitToMonitorBounds,
         ];
 
@@ -316,14 +317,14 @@ namespace vimage.Window
             UpdateSmoothZoomOverlay();
             Overlay!.Begin(Window.Position, Window.Size, AlwaysOnTop, ClickThroughAble);
 
-            // Draw the image on the overlay
-            Context.Redraw();
-            Win32Window.WaitForComposition();
-            Win32Window.WaitForComposition();
+            // Make the overlay visible before anything is drawn on it
             Overlay.Reveal();
-
-            // Hide the image in the main window
             Win32Window.WaitForComposition();
+            Win32Window.WaitForComposition();
+
+            // Draw the image on the overlay and clear the window in the same frame
+            // (this prevents flashing with semi-transparent images)
+            Context.Redraw();
             Window.Clear(Color.Transparent);
             Window.Display();
         }
@@ -335,14 +336,20 @@ namespace vimage.Window
             if (Overlay?.Active != true)
                 return;
 
-            // The window is invisible, so it can be moved without the image jumping
+            // There is nothing drawn on the window, so it can be moved without the image jumping
             Overlay.Deactivate();
             Win32Window.SetWindowBounds(Window, Overlay.ImagePos, Overlay.ImageSize);
+            Window.Clear(Color.Transparent);
+            Window.Display();
 
             // Mouse position was relative to where the window was
             Input.MousePos = Mouse.GetPosition(Window);
 
+            // Draw the image on the window and clear the overlay in the same frame
+            Win32Window.WaitForComposition();
+            Win32Window.WaitForComposition();
             Context.Redraw();
+            Overlay.Clear();
 
             // Only hide the overlay once the window is showing the image
             Win32Window.WaitForComposition();

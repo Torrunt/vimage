@@ -71,9 +71,10 @@ namespace vimage.Window
             Active = true;
         }
 
-        /// <summary>Makes the overlay visible. Call after the image has been drawn.</summary>
+        /// <summary>Clears the overlay and makes it visible.</summary>
         public void Reveal()
         {
+            Clear();
             Revealed = true;
             SetRegion(ImageRect);
         }
@@ -95,7 +96,7 @@ namespace vimage.Window
             var rect = ImageRect;
             Window.Clear(Color.Transparent);
 
-            if (background.A > 0)
+            if (background != Color.Transparent)
             {
                 Window.SetView(new View(new FloatRect((0, 0), (size.X, size.Y))));
                 Window.Draw(
@@ -103,7 +104,8 @@ namespace vimage.Window
                     {
                         Position = (Vector2f)rect.Position,
                         FillColor = background,
-                    }
+                    },
+                    new RenderStates(BlendMode.None)
                 );
             }
 
@@ -130,6 +132,13 @@ namespace vimage.Window
             Window.Display();
         }
 
+        /// <summary>Removes the image from the overlay.</summary>
+        public void Clear()
+        {
+            Window?.Clear(Color.Transparent);
+            Window?.Display();
+        }
+
         /// <summary>Stops drawing the image on the overlay.</summary>
         public void Deactivate() => Active = false;
 
@@ -141,8 +150,6 @@ namespace vimage.Window
 
             Revealed = false;
             SetRegion(new IntRect());
-            Window.Clear(Color.Transparent);
-            Window.Display();
 
             // Shrink the overlay when not in use to reduce memory usage
             SetBounds(new IntRect(Bounds.Position, (1, 1)), false);
