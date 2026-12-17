@@ -71,6 +71,8 @@ namespace vimage.Display
 
         private static float SnapToFullSize(float zoom) => Math.Abs(zoom - 1) < 0.0001f ? 1 : zoom;
 
+        private float MinImageSizeZoom => (float)Config.MinImageSize / Math.Min(Size.X, Size.Y);
+
         public override void Setup()
         {
             AddModifier(Action.ZoomAlt, held => ZoomAlt = held);
@@ -215,10 +217,7 @@ namespace vimage.Display
                     if (Math.Min(Size.X, Size.Y) < Config.MinImageSize)
                     {
                         AutomaticallyZoomed = true;
-                        Zoom(
-                            Config.MinImageSize / Math.Min(Size.X, Size.Y),
-                            ZoomAnchorOption.Center
-                        );
+                        Zoom(MinImageSizeZoom, ZoomAnchorOption.Center);
                     }
                     else
                         Zoom(1, ZoomAnchorOption.Center);
@@ -265,7 +264,7 @@ namespace vimage.Display
             {
                 // Reisze images smaller than min size to min size
                 AutomaticallyZoomed = true;
-                Zoom(Config.MinImageSize / Math.Min(Size.X, Size.Y), ZoomAnchorOption.Center);
+                Zoom(MinImageSizeZoom, ZoomAnchorOption.Center);
             }
 
             // Center image or place in top-left corner if it's a large/wide image.
@@ -422,7 +421,10 @@ namespace vimage.Display
                 return;
 
             // Limit zooming to prevent the going past the GPU's max texture size
-            if (value > CurrentZoom && (uint)Math.Ceiling(Size.X * value) >= Texture.MaximumSize)
+            if (
+                value > CurrentZoom
+                && (uint)Math.Ceiling(Math.Max(Size.X, Size.Y) * value) >= Texture.MaximumSize
+            )
                 value = CurrentZoom;
 
             var dragLimitToBoundsMod = WindowManager.DragLimitToBoundsMod;
