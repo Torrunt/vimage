@@ -43,9 +43,17 @@
             ToolTip="Each zoom step changes the window by the zoom speed % of its current size, instead of a % of the image's original size."
         />
         <CheckBox
+            x:Name="SmoothZoomCheckBox"
             IsChecked="{Binding SmoothZoom}"
             Content="Smooth zooming (reduces shaking when zooming)"
             ToolTip="Uses a temporary overlay window while zooming. Uses a bit more memory to avoid shaking from windows being resized. Does not affect top-left zooming."
+        />
+        <CheckBox
+            x:Name="SmoothZoomAnimationCheckBox"
+            IsChecked="{Binding SmoothZoomAnimation}"
+            IsEnabled="{Binding IsChecked, ElementName=SmoothZoomCheckBox}"
+            Content="Animate zooming"
+            ToolTip="Eases the image between zoom steps instead of jumping straight to the new size. Requires Smooth zooming."
         />
         <CheckBox
             IsChecked="{Binding PositionLargeWideImagesInCorner}"
@@ -269,6 +277,36 @@
                 Value="{Binding ZoomSpeedFast}"
                 FormatString="0\%"
                 Minimum="0"
+                Margin="10,0"
+                Width="100"
+                HorizontalAlignment="Right"
+            />
+        </DockPanel>
+        <DockPanel ToolTip="How quickly the image eases to its new size when 'Animate zooming' is on.&#x0a;The image covers this percentage of the remaining distance each frame (100% = no animation).">
+            <DockPanel.Style>
+                <Style TargetType="{x:Type DockPanel}">
+                    <Style.Triggers>
+                        <DataTrigger
+                            Binding="{Binding IsEnabled, ElementName=SmoothZoomAnimationCheckBox}"
+                            Value="False"
+                        >
+                            <Setter Property="IsEnabled" Value="False" />
+                        </DataTrigger>
+                        <DataTrigger
+                            Binding="{Binding IsChecked, ElementName=SmoothZoomAnimationCheckBox}"
+                            Value="False"
+                        >
+                            <Setter Property="IsEnabled" Value="False" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </DockPanel.Style>
+            <Label Content="Zoom Animation Speed" />
+            <xctk:IntegerUpDown
+                Value="{Binding ZoomAnimationSpeed}"
+                FormatString="0\%"
+                Minimum="1"
+                Maximum="100"
                 Margin="10,0"
                 Width="100"
                 HorizontalAlignment="Right"

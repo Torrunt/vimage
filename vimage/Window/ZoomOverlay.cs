@@ -1,6 +1,7 @@
 using System;
 using SFML.Graphics;
 using SFML.System;
+using vimage.Core;
 
 namespace vimage.Window
 {
@@ -22,11 +23,32 @@ namespace vimage.Window
         private IntRect Bounds;
         private IntRect Region;
         private IntRect LastDrawnRect;
+        /// <summary>Where the image will end up on the screen (once any animation has finished).</summary>
         public Vector2i ImagePos { get; private set; }
         public Vector2u ImageSize { get; private set; }
 
-        /// <summary>The image's area relative to the overlay.</summary>
-        private IntRect ImageRect => new(ImagePos - Bounds.Position, (Vector2i)ImageSize);
+        /// <summary>Where the image is currently drawn on the screen (eases towards ImagePos/ImageSize when animating).</summary>
+        private Vector2f DrawnPos;
+        private Vector2f DrawnSize;
+
+        /// <summary>If true; the drawn image hasn't reached its target position/size yet.</summary>
+        public bool Animating => DrawnPos != (Vector2f)ImagePos || DrawnSize != (Vector2f)ImageSize;
+
+        /// <summary>The image's drawn area relative to the overlay.</summary>
+        private IntRect ImageRect
+        {
+            get
+            {
+                var left = (int)MathF.Round(DrawnPos.X);
+                var top = (int)MathF.Round(DrawnPos.Y);
+                var right = (int)MathF.Round(DrawnPos.X + DrawnSize.X);
+                var bottom = (int)MathF.Round(DrawnPos.Y + DrawnSize.Y);
+                return new IntRect(
+                    (left - Bounds.Position.X, top - Bounds.Position.Y),
+                    (right - left, bottom - top)
+                );
+            }
+        }
 
         /// <summary>Creates the overlay window.</summary>
         public void Create()
@@ -64,8 +86,7 @@ namespace vimage.Window
             Win32Window.PlaceAbove(Handle, Owner.NativeHandle, alwaysOnTop);
             Win32Window.SetClickThroughAble(Handle, clickThroughAble);
 
-            ImagePos = imagePos;
-            ImageSize = imageSize;
+            SetImageRect(imagePos, imageSize, false);
             LastDrawnRect = ImageRect;
             Revealed = false;
             Active = true;
@@ -80,10 +101,46 @@ namespace vimage.Window
         }
 
         /// <summary>Sets where the image is drawn on the screen.</summary>
-        public void SetImageRect(Vector2i pos, Vector2u size)
+        /// <param name="animate">If true; the image eases to the new position/size (see <see cref="Animate"/>) instead of jumping there.</param>
+        public void SetImageRect(Vector2i pos, Vector2u size, bool animate)
         {
             ImagePos = pos;
             ImageSize = size;
+            if (!animate)
+            {
+                DrawnPos = (Vector2f)pos;
+                DrawnSize = (Vector2f)size;
+            }
+        }
+
+        /// <summary>Moves the drawn image towards its target position/size.</summary>
+        /// <param name="speed">Fraction of the remaining distance to cover per 60fps frame (0-1).</param>
+        /// <param name="deltaTime">Milliseconds since the last tick.</param>
+        /// <returns>True if the drawn image changed (needs to be redrawn).</returns>
+        public bool Animate(float speed, float deltaTime)
+        {
+            if (!Animating)
+                return false;
+
+            var targetPos = (Vector2f)ImagePos;
+            var targetSize = (Vector2f)ImageSize;
+            var by = MathUtils.LerpFactor(speed, deltaTime);
+            DrawnPos = MathUtils.Lerp(DrawnPos, targetPos, by);
+            DrawnSize = MathUtils.Lerp(DrawnSize, targetSize, by);
+
+            // Snap to the target once close enough
+            if (
+                IsClose(DrawnPos, targetPos)
+                && IsClose(DrawnPos + DrawnSize, targetPos + targetSize)
+            )
+            {
+                DrawnPos = targetPos;
+                DrawnSize = targetSize;
+            }
+            return true;
+
+            static bool IsClose(Vector2f a, Vector2f b) =>
+                MathF.Abs(a.X - b.X) < 0.5f && MathF.Abs(a.Y - b.Y) < 0.5f;
         }
 
         /// <summary>Draws the image on the overlay using the specified view.</summary>

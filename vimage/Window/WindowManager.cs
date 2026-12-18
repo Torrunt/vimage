@@ -166,15 +166,27 @@ namespace vimage.Window
 
         public override bool Update(float deltaTime)
         {
-            if (
-                Overlay?.Active == true
-                && !SmoothZoomPending
-                && Environment.TickCount64 - LastSmoothZoomTicks > SmoothZoomIdleTimeout
-            )
-                EndSmoothZoom();
+            bool redraw = false;
+            if (Overlay?.Active == true)
+            {
+                redraw = Overlay.Animate(
+                    Math.Clamp(Config.ZoomAnimationSpeed, 1, 100) / 100f,
+                    deltaTime
+                );
+
+                if (
+                    !Overlay.Animating
+                    && !SmoothZoomPending
+                    && Environment.TickCount64 - LastSmoothZoomTicks > SmoothZoomIdleTimeout
+                )
+                {
+                    EndSmoothZoom();
+                    redraw = false;
+                }
+            }
 
             if (!Dragging)
-                return false;
+                return redraw;
             UpdateDrag();
             return true;
         }
@@ -303,7 +315,11 @@ namespace vimage.Window
                 SmoothZoomPending = false;
                 if (Overlay?.Active != true)
                     BeginSmoothZoom();
-                Overlay!.SetImageRect(NextWindowPos, NextWindowSize);
+                Overlay!.SetImageRect(
+                    NextWindowPos,
+                    NextWindowSize,
+                    Config.SmoothZoomAnimation
+                );
                 LastSmoothZoomTicks = Environment.TickCount64;
                 return;
             }
