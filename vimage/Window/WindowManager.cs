@@ -1,3 +1,4 @@
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using SFML.Graphics;
@@ -43,6 +44,37 @@ namespace vimage.Window
         /// <summary>If true will prevent the window going outside of the monitor bounds when dragging or zooming.</summary>
         public bool DragLimitToBoundsMod = false;
 
+        /// <summary>
+        /// Draws the image while it's being zoomed around its center (when SmoothZoom is on),
+        /// so the main window doesn't have to move/resize every step which can cause jittering.
+        /// </summary>
+        public ZoomOverlay? Overlay { get; private set; }
+
+        /// <summary>If true; the next update is a zoom that moves the window (and will use the zoom overlay if enabled).</summary>
+        public bool SmoothZoomPending = false;
+
+        /// <summary>How long after the last zoom step until the image is moved back to the main window.</summary>
+        private const long SmoothZoomIdleTimeout = 300;
+        private long LastSmoothZoomTicks = 0;
+
+        /// <summary>Where the image is on the screen (the window position unless it's being shown on the overlay).</summary>
+        public Vector2i ImagePosition =>
+            Overlay?.Active == true ? Overlay.ImagePos : Window.Position;
+
+        /// <summary>Size of the image on the screen (the window size unless it's being shown on the overlay).</summary>
+        public Vector2u ImageSize => Overlay?.Active == true ? Overlay.ImageSize : Window.Size;
+
+        /// <summary>Actions that can happen while smooth zooming (any other action ends it first).</summary>
+        private static readonly HashSet<Action> SmoothZoomActions =
+        [
+            Action.ZoomIn,
+            Action.ZoomOut,
+            Action.ZoomFaster,
+            Action.ZoomAlt,
+            Action.FitToMonitorAlt,
+            Action.DragLimitToMonitorBounds,
+        ];
+
         public override void Setup()
         {
             ShowTitleBar = Config.ShowTitleBar;
@@ -83,12 +115,32 @@ namespace vimage.Window
             AddToggleArgument("-taskbarIcon", ToggleTaskBarIconVisible);
 
             Window.MouseMoved += OnMouseMoved;
+            Window.LostFocus += (_, _) => EndSmoothZoom();
+            Context.Actions.Starting += OnActionStarting;
+            UpdateSmoothZoomOverlay();
         }
 
         public override void OnConfigReloaded()
         {
             if (ShowTitleBar != Config.ShowTitleBar)
                 _ = ToggleTitleBar();
+            UpdateSmoothZoomOverlay();
+        }
+
+        /// <summary>Sets up the smooth zoom overlay (if enabled).</summary>
+        private void UpdateSmoothZoomOverlay()
+        {
+            if (Config.SmoothZoom)
+            {
+                Overlay ??= new ZoomOverlay(Window, Input.AttachWindow);
+                Overlay.Create();
+            }
+            else if (Overlay != null)
+            {
+                EndSmoothZoom();
+                Overlay.Dispose();
+                Overlay = null;
+            }
         }
 
         public override void OnChangeImage()
@@ -109,10 +161,18 @@ namespace vimage.Window
             yield return $"-y {Window.Position.Y}";
         }
 
-        public override bool NeedsTick => Dragging || ForceAlwaysOnTopNextTick;
+        public override bool NeedsTick =>
+            Dragging || ForceAlwaysOnTopNextTick || Overlay?.Active == true;
 
         public override bool Update(float deltaTime)
         {
+            if (
+                Overlay?.Active == true
+                && !SmoothZoomPending
+                && Environment.TickCount64 - LastSmoothZoomTicks > SmoothZoomIdleTimeout
+            )
+                EndSmoothZoom();
+
             if (!Dragging)
                 return false;
             UpdateDrag();
@@ -237,8 +297,72 @@ namespace vimage.Window
         /// <summary>Updates the window to the next size and position.</summary>
         public void ApplyNext()
         {
-            Window.Size = NextWindowSize;
-            Window.Position = NextWindowPos;
+            if (SmoothZoomPending)
+            {
+                // Show the zoom on the overlay instead (moved back to the window once zooming stops)
+                SmoothZoomPending = false;
+                if (Overlay?.Active != true)
+                    BeginSmoothZoom();
+                Overlay!.SetImageRect(NextWindowPos, NextWindowSize);
+                LastSmoothZoomTicks = Environment.TickCount64;
+                return;
+            }
+
+            EndSmoothZoom();
+            Win32Window.SetWindowBounds(Window, NextWindowPos, NextWindowSize);
+        }
+
+        /// <summary>Moves the image from the window to the overlay.</summary>
+        private void BeginSmoothZoom()
+        {
+            UpdateSmoothZoomOverlay();
+            Overlay!.Begin(Window.Position, Window.Size, AlwaysOnTop, ClickThroughAble);
+
+            // Make the overlay visible before anything is drawn on it
+            Overlay.Reveal();
+            Win32Window.WaitForComposition();
+            Win32Window.WaitForComposition();
+
+            // Draw the image on the overlay and clear the window in the same frame
+            // (this prevents flashing with semi-transparent images)
+            Context.Redraw();
+            Window.Clear(Color.Transparent);
+            Window.Display();
+        }
+
+        /// <summary>Moves the image from the overlay back to the window.</summary>
+        private void EndSmoothZoom()
+        {
+            SmoothZoomPending = false;
+            if (Overlay?.Active != true)
+                return;
+
+            // There is nothing drawn on the window, so it can be moved without the image jumping
+            Overlay.Deactivate();
+            Win32Window.SetWindowBounds(Window, Overlay.ImagePos, Overlay.ImageSize);
+            Window.Clear(Color.Transparent);
+            Window.Display();
+
+            // Mouse position was relative to where the window was
+            Input.MousePos = Mouse.GetPosition(Window);
+
+            // Draw the image on the window and clear the overlay in the same frame
+            Win32Window.WaitForComposition();
+            Win32Window.WaitForComposition();
+            Context.Redraw();
+            Overlay.Clear();
+
+            // Only hide the overlay once the window is showing the image
+            Win32Window.WaitForComposition();
+            Win32Window.WaitForComposition();
+            Overlay.Hide();
+        }
+
+        private void OnActionStarting(Action? action)
+        {
+            if (action is Action a && SmoothZoomActions.Contains(a))
+                return;
+            EndSmoothZoom();
         }
 
         /// <summary>The top-left position of the image area (taking the title bar into account).</summary>

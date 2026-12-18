@@ -40,8 +40,11 @@ namespace vimage.Display
         /// <summary>If true will prevent zooming and fitting to the monitor.</summary>
         public bool DisableZooming = false;
 
-        /// <summary>If true will zoom from the top-left corner of the window instead of the center.</summary>
+        /// <summary>If true will zoom using the alternate anchor setting.</summary>
         private bool ZoomAlt = false;
+
+        /// <summary>How the window is anchored when zooming (top-left, center, or cursor).</summary>
+        private ZoomAnchorOption ZoomAnchor => ZoomAlt ? Config.ZoomAltAnchor : Config.ZoomAnchor;
 
         /// <summary>If true will resize based on working area instead of bounds (ie: screen area minus task bar).</summary>
         private bool FitToMonitorAlt = false;
@@ -54,6 +57,22 @@ namespace vimage.Display
         public float ZoomStep =>
             (Input.ZoomFaster ? Config.ZoomSpeedFast : Config.ZoomSpeed) / 100f;
 
+        /// <summary>Zoom level after one zoom in step.</summary>
+        private float ZoomedIn =>
+            SnapToFullSize(
+                Config.ZoomRelativeToWindow ? CurrentZoom * (1 + ZoomStep) : CurrentZoom + ZoomStep
+            );
+
+        /// <summary>Zoom level after one zoom out step.</summary>
+        private float ZoomedOut =>
+            SnapToFullSize(
+                Config.ZoomRelativeToWindow ? CurrentZoom / (1 + ZoomStep) : CurrentZoom - ZoomStep
+            );
+
+        private static float SnapToFullSize(float zoom) => Math.Abs(zoom - 1) < 0.0001f ? 1 : zoom;
+
+        private float MinImageSizeZoom => (float)Config.MinImageSize / Math.Min(Size.X, Size.Y);
+
         public override void Setup()
         {
             AddModifier(Action.ZoomAlt, held => ZoomAlt = held);
@@ -61,12 +80,12 @@ namespace vimage.Display
 
             AddAction(
                 Action.ZoomIn,
-                () => Zoom(Math.Min(CurrentZoom + ZoomStep, ZOOM_MAX), !ZoomAlt, true),
+                () => Zoom(Math.Min(ZoomedIn, ZOOM_MAX), ZoomAnchor, true),
                 whileHeld: true
             );
             AddAction(
                 Action.ZoomOut,
-                () => Zoom(Math.Max(CurrentZoom - ZoomStep, ZOOM_MIN), !ZoomAlt, true),
+                () => Zoom(Math.Max(ZoomedOut, ZOOM_MIN), ZoomAnchor, true),
                 whileHeld: true
             );
             AddAction(Action.RotateClockwise, () => RotateImage(Rotation + 90));
@@ -104,7 +123,7 @@ namespace vimage.Display
             AddToggleArgument("-flip", FlipImage);
 
             Context.Arguments.Applied += OnArgumentsApplied;
-            WindowManager.TitleBarShown += () => Zoom(CurrentZoom, true);
+            WindowManager.TitleBarShown += () => Zoom(CurrentZoom, ZoomAnchorOption.Center);
         }
 
         public override void OnChangeImage()
@@ -158,7 +177,7 @@ namespace vimage.Display
                     && (FitToMonitorHeight || ZoomedSize().Y > bounds.Height)
                 )
                 {
-                    Zoom((float)bounds.Height / RealSize().Y, true);
+                    Zoom((float)bounds.Height / RealSize().Y, ZoomAnchorOption.Center);
 
                     bounds = MonitorUtils.GetCurrentBounds(WindowCenter());
                     WindowManager.NextWindowPos = new Vector2i(
@@ -173,7 +192,7 @@ namespace vimage.Display
                 }
                 else if (limit == LimitImagesToMonitorOption.Width && ZoomedSize().X > bounds.Width)
                 {
-                    Zoom((float)bounds.Width / RealSize().X, true);
+                    Zoom((float)bounds.Width / RealSize().X, ZoomAnchorOption.Center);
 
                     bounds = MonitorUtils.GetCurrentBounds(WindowCenter());
                     WindowManager.NextWindowPos = new Vector2i(
@@ -189,7 +208,7 @@ namespace vimage.Display
             {
                 if (FitToMonitorHeightForced)
                 {
-                    Zoom(1, true);
+                    Zoom(1, ZoomAnchorOption.Center);
                     FitToMonitorHeightForced = false;
                 }
                 else if (Math.Min(Size.X, Size.Y) * CurrentZoom < Config.MinImageSize)
@@ -198,13 +217,13 @@ namespace vimage.Display
                     if (Math.Min(Size.X, Size.Y) < Config.MinImageSize)
                     {
                         AutomaticallyZoomed = true;
-                        Zoom(Config.MinImageSize / Math.Min(Size.X, Size.Y), true);
+                        Zoom(MinImageSizeZoom, ZoomAnchorOption.Center);
                     }
                     else
-                        Zoom(1, true);
+                        Zoom(1, ZoomAnchorOption.Center);
                 }
                 else
-                    Zoom(CurrentZoom, true);
+                    Zoom(CurrentZoom, ZoomAnchorOption.Center);
             }
 
             WindowManager.PositionForImage(ZoomedSize(), prevSize != Size);
@@ -232,12 +251,12 @@ namespace vimage.Display
 
                 if (limit == LimitImagesToMonitorOption.Height && imageSize.Y > bounds.Height)
                 {
-                    Zoom((float)bounds.Height / imageSize.Y, true);
+                    Zoom((float)bounds.Height / imageSize.Y, ZoomAnchorOption.Center);
                     FitToMonitorHeightForced = true;
                 }
                 else if (limit == LimitImagesToMonitorOption.Width && imageSize.X > bounds.Width)
                 {
-                    Zoom((float)bounds.Width / imageSize.X, true);
+                    Zoom((float)bounds.Width / imageSize.X, ZoomAnchorOption.Center);
                     AutomaticallyZoomed = true;
                 }
             }
@@ -245,7 +264,7 @@ namespace vimage.Display
             {
                 // Reisze images smaller than min size to min size
                 AutomaticallyZoomed = true;
-                Zoom(Config.MinImageSize / Math.Min(Size.X, Size.Y), true);
+                Zoom(MinImageSizeZoom, ZoomAnchorOption.Center);
             }
 
             // Center image or place in top-left corner if it's a large/wide image.
@@ -356,7 +375,7 @@ namespace vimage.Display
         private void ZoomFromArgument(float value)
         {
             if (value != 0)
-                Zoom(value, true);
+                Zoom(value, ZoomAnchorOption.Center);
         }
 
         private void RotateFromArgument(int rotation)
@@ -365,25 +384,47 @@ namespace vimage.Display
                 RotateImage(rotation);
         }
 
-        /// <summary>Window position that keeps the window centered on the same point when resized to the new size.</summary>
-        private Vector2i PositionKeepingCenter(Vector2u newSize)
+        /// <summary>Window position that keeps the anchor point of the image in the same place when resized to the new size.</summary>
+        private Vector2i PositionKeepingAnchor(Vector2u newSize, ZoomAnchorOption anchor)
         {
-            var difference =
-                new Vector2i((int)newSize.X, (int)newSize.Y)
-                - new Vector2i((int)Window.Size.X, (int)Window.Size.Y);
+            var position = WindowManager.ImagePosition;
+            if (anchor == ZoomAnchorOption.TopLeft)
+                return position;
+
+            var size = WindowManager.ImageSize;
+            var anchorX = 0.5f;
+            var anchorY = 0.5f;
+            if (anchor == ZoomAnchorOption.Cursor)
+            {
+                // Point of the image under the cursor (snapped to the image's edges if the cursor is outside it)
+                var imagePos = WindowManager.ShowTitleBar ? WindowManager.ClientPosition : position;
+                var mousePos = Mouse.GetPosition();
+                anchorX = Math.Clamp((float)(mousePos.X - imagePos.X) / size.X, 0, 1);
+                anchorY = Math.Clamp((float)(mousePos.Y - imagePos.Y) / size.Y, 0, 1);
+            }
+
             return new Vector2i(
-                Window.Position.X - (difference.X / 2),
-                Window.Position.Y - (difference.Y / 2)
+                position.X + (int)MathF.Round(anchorX * ((float)size.X - newSize.X)),
+                position.Y + (int)MathF.Round(anchorY * ((float)size.Y - newSize.Y))
             );
         }
 
-        public void Zoom(float value, bool center = false, bool manualZoom = false)
+        /// <param name="anchor">The point of the image that stays in place.</param>
+        /// <param name="manualZoom">If true; zooming was done via input (rather than to fit the image to the monitor, etc).</param>
+        public void Zoom(
+            float value,
+            ZoomAnchorOption anchor = ZoomAnchorOption.TopLeft,
+            bool manualZoom = false
+        )
         {
             if (DisableZooming)
                 return;
 
             // Limit zooming to prevent the going past the GPU's max texture size
-            if (value > CurrentZoom && (uint)Math.Ceiling(Size.X * value) >= Texture.MaximumSize)
+            if (
+                value > CurrentZoom
+                && (uint)Math.Ceiling(Math.Max(Size.X, Size.Y) * value) >= Texture.MaximumSize
+            )
                 value = CurrentZoom;
 
             var dragLimitToBoundsMod = WindowManager.DragLimitToBoundsMod;
@@ -394,8 +435,8 @@ namespace vimage.Display
                 if (
                     value >= CurrentZoom
                     && (
-                        Window.Size.X >= currentBounds.Width
-                        || Window.Size.Y >= currentBounds.Height
+                        WindowManager.ImageSize.X >= currentBounds.Width
+                        || WindowManager.ImageSize.Y >= currentBounds.Height
                     )
                 )
                     return;
@@ -411,9 +452,10 @@ namespace vimage.Display
                 CurrentZoom = Math.Max(130f / RealSize().X, CurrentZoom); // limit zoom if title bar is on
 
             WindowManager.NextWindowSize = ZoomedWindowSize(true);
-            WindowManager.NextWindowPos = center
-                ? PositionKeepingCenter(WindowManager.NextWindowSize)
-                : Window.Position;
+            WindowManager.NextWindowPos = PositionKeepingAnchor(
+                WindowManager.NextWindowSize,
+                anchor
+            );
 
             if (dragLimitToBoundsMod)
             {
@@ -449,9 +491,9 @@ namespace vimage.Display
                     CurrentZoom = (float)WindowManager.NextWindowSize.X / RealSize().X;
 
                     WindowManager.NextWindowPos =
-                        center && CurrentZoom != originalZoom
-                            ? PositionKeepingCenter(WindowManager.NextWindowSize)
-                            : Window.Position;
+                        CurrentZoom != originalZoom
+                            ? PositionKeepingAnchor(WindowManager.NextWindowSize, anchor)
+                            : WindowManager.ImagePosition;
                 }
 
                 WindowManager.NextWindowPos = MonitorUtils.LimitToBounds(
@@ -468,6 +510,13 @@ namespace vimage.Display
                 FitToMonitorHeight = false;
                 FitToMonitorWidth = false;
             }
+
+            // If window will be moved when zooming, use the zoom overlay if enabled
+            WindowManager.SmoothZoomPending =
+                Config.SmoothZoom
+                && anchor != ZoomAnchorOption.TopLeft
+                && manualZoom
+                && !WindowManager.ShowTitleBar;
 
             Context.Updated = true;
         }
@@ -507,7 +556,7 @@ namespace vimage.Display
                 : Window.Position;
 
             if (WindowManager.ShowTitleBar && updateWindowSize)
-                Zoom(CurrentZoom, true); // make sure image is not too thin if title bar is on
+                Zoom(CurrentZoom, ZoomAnchorOption.Center); // make sure image is not too thin if title bar is on
 
             Context.Updated = true;
         }
@@ -555,7 +604,12 @@ namespace vimage.Display
                 {
                     FitToMonitorWidth = false;
                     FitToMonitorHeight = true;
-                    Zoom((float)bounds.Height / imageSize.Y, imageSize.X < bounds.Width);
+                    Zoom(
+                        (float)bounds.Height / imageSize.Y,
+                        imageSize.X < bounds.Width
+                            ? ZoomAnchorOption.Center
+                            : ZoomAnchorOption.TopLeft
+                    );
                     WindowManager.NextWindowPos =
                         WindowManager.NextWindowSize.X >= WindowManager.NextWindowSize.Y
                         && bounds.Width > bounds.Height
@@ -570,7 +624,7 @@ namespace vimage.Display
                 {
                     FitToMonitorWidth = true;
                     FitToMonitorHeight = false;
-                    Zoom((float)bounds.Width / imageSize.X, true);
+                    Zoom((float)bounds.Width / imageSize.X, ZoomAnchorOption.Center);
                     WindowManager.NextWindowPos =
                         WindowManager.NextWindowSize.Y >= WindowManager.NextWindowSize.X
                         && bounds.Height > bounds.Width
@@ -585,7 +639,7 @@ namespace vimage.Display
             else
             {
                 // Full Size
-                Zoom(1, true);
+                Zoom(1, ZoomAnchorOption.Center);
                 if (FitToMonitorWidth && bounds.Width > bounds.Height)
                     center = true; // center image if returning to normal size after FitToMonitorWidth (landscape monitor only)
                 else

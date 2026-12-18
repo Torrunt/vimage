@@ -40,6 +40,14 @@ namespace vimage.Common
         Auto,
     }
 
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public enum ZoomAnchorOption
+    {
+        TopLeft,
+        Center,
+        Cursor,
+    }
+
     public sealed class ContextMenuItem(
         string name,
         ActionFunc? func = null,
@@ -62,6 +70,7 @@ namespace vimage.Common
         public bool OpenAtMousePosition { get; set; } = true;
         public bool SmoothingDefault { get; set; } = true;
         public bool Mipmapping { get; set; } = true;
+        public bool SmoothZoom { get; set; } = true;
         public bool BackgroundForImagesWithTransparencyDefault { get; set; } = false;
         public string BackgroundColour { get; set; } = "#4D000000";
         public string TransparencyToggleValue { get; set; } = "#BEFFFFFF";
@@ -78,8 +87,11 @@ namespace vimage.Common
         public bool ListenForConfigChanges { get; set; } = true;
         public int MinImageSize { get; set; } = 64;
         public int SmoothingMinImageSize { get; set; } = 65;
-        public int ZoomSpeed { get; set; } = 2;
+        public int ZoomSpeed { get; set; } = 4;
         public int ZoomSpeedFast { get; set; } = 10;
+        public bool ZoomRelativeToWindow { get; set; } = true;
+        public ZoomAnchorOption ZoomAnchor { get; set; } = ZoomAnchorOption.Center;
+        public ZoomAnchorOption ZoomAltAnchor { get; set; } = ZoomAnchorOption.TopLeft;
         public int MoveSpeed { get; set; } = 2;
         public int MoveSpeedFast { get; set; } = 10;
         public int AdjustPlaybackSpeedAmount { get; set; } = 10;

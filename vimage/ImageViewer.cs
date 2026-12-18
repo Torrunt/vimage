@@ -152,6 +152,7 @@ namespace vimage
 
                 // Process events
                 Window.DispatchEvents();
+                WindowManager.Overlay?.DispatchEvents();
 
                 doRedraw = false;
 
@@ -188,6 +189,17 @@ namespace vimage
 
         private void Redraw()
         {
+            // Image is being shown on the smooth zoom overlay instead
+            if (WindowManager.Overlay?.Active == true)
+            {
+                WindowManager.Overlay.Draw(
+                    Context.Image as IDrawable,
+                    Window.GetView(),
+                    Appearance.ClearColour
+                );
+                return;
+            }
+
             Window.Clear(Appearance.ClearColour);
             // Draw Image
             if (Context.Image is IDrawable drawable)

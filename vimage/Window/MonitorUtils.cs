@@ -71,6 +71,34 @@ namespace vimage.Window
                 : new IntRect();
         }
 
+        /// <summary>Get the area covered by all the monitors the rectangle overlaps (or the closest monitor if none).</summary>
+        public static IntRect GetBoundsOverlapping(IntRect rect)
+        {
+            int left = int.MaxValue,
+                top = int.MaxValue,
+                right = int.MinValue,
+                bottom = int.MinValue;
+            foreach (var screen in System.Windows.Forms.Screen.AllScreens)
+            {
+                var b = screen.Bounds;
+                if (
+                    b.Right <= rect.Position.X
+                    || b.Bottom <= rect.Position.Y
+                    || b.Left >= rect.Position.X + rect.Size.X
+                    || b.Top >= rect.Position.Y + rect.Size.Y
+                )
+                    continue;
+                left = System.Math.Min(left, b.Left);
+                top = System.Math.Min(top, b.Top);
+                right = System.Math.Max(right, b.Right);
+                bottom = System.Math.Max(bottom, b.Bottom);
+            }
+
+            if (left == int.MaxValue)
+                return GetCurrentBounds(rect.Position + (rect.Size / 2));
+            return new IntRect((left, top), (right - left, bottom - top));
+        }
+
         public static Vector2i LimitToBounds(Vector2i pos, Vector2u size, IntRect bounds)
         {
             if (pos.X < bounds.Left)
