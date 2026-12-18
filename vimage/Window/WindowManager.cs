@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
+using System.Threading;
 using SFML.Graphics;
 using SFML.System;
 using SFML.Window;
@@ -56,6 +58,9 @@ namespace vimage.Window
         /// <summary>How long after the last zoom step until the image is moved back to the main window.</summary>
         private const long SmoothZoomIdleTimeout = 300;
         private long LastSmoothZoomTicks = 0;
+
+        /// <summary>If true; the overlay is showing the open animation.</summary>
+        private bool OpenAnimating = false;
 
         /// <summary>Where the image is on the screen (the window position unless it's being shown on the overlay).</summary>
         public Vector2i ImagePosition =>
@@ -169,10 +174,8 @@ namespace vimage.Window
             bool redraw = false;
             if (Overlay?.Active == true)
             {
-                redraw = Overlay.Animate(
-                    Math.Clamp(Config.ZoomAnimationSpeed, 1, 100) / 100f,
-                    deltaTime
-                );
+                var speed = OpenAnimating ? Config.OpenAnimationSpeed : Config.ZoomAnimationSpeed;
+                redraw = Overlay.Animate(Math.Clamp(speed, 1, 100) / 100f, deltaTime);
 
                 if (
                     !Overlay.Animating
@@ -313,13 +316,10 @@ namespace vimage.Window
             {
                 // Show the zoom on the overlay instead (moved back to the window once zooming stops)
                 SmoothZoomPending = false;
+                OpenAnimating = false;
                 if (Overlay?.Active != true)
                     BeginSmoothZoom();
-                Overlay!.SetImageRect(
-                    NextWindowPos,
-                    NextWindowSize,
-                    Config.SmoothZoomAnimation
-                );
+                Overlay!.SetImageRect(NextWindowPos, NextWindowSize, Config.SmoothZoomAnimation);
                 LastSmoothZoomTicks = Environment.TickCount64;
                 return;
             }
@@ -327,6 +327,63 @@ namespace vimage.Window
             EndSmoothZoom();
             Win32Window.SetWindowBounds(Window, NextWindowPos, NextWindowSize);
         }
+
+        /// <summary>Animates the window opening if enabled, otherwise applies the next window state.</summary>
+        public void ApplyNextWithOpenAnimation()
+        {
+            if (!CanAnimateOpenClose)
+            {
+                ApplyNext();
+                return;
+            }
+
+            var start = new Vector2i(
+                NextWindowPos.X + (int)(NextWindowSize.X / 2),
+                NextWindowPos.Y + (int)(NextWindowSize.Y / 2)
+            );
+
+            // Keep the window invisible until the animation has finished (see EndSmoothZoom)
+            SmoothZoomPending = false;
+            Win32Window.SetWindowBounds(Window, start, new Vector2u());
+
+            Overlay!.Begin(NextWindowPos, NextWindowSize, AlwaysOnTop, ClickThroughAble);
+            Overlay.SetDrawnRect((Vector2f)start, new Vector2f());
+            Overlay.Reveal();
+
+            OpenAnimating = true;
+            LastSmoothZoomTicks = 0;
+        }
+
+        /// <summary>Animates the window closing if enabled. Blocks until the animation has finished.</summary>
+        public void AwaitCloseAnimation()
+        {
+            if (!CanAnimateOpenClose)
+                return;
+
+            var pos = ImagePosition;
+            var size = ImageSize;
+            var end = new Vector2i(pos.X + (int)(size.X / 2), pos.Y + (int)(size.Y / 2));
+
+            if (Overlay!.Active != true)
+                BeginSmoothZoom();
+            SmoothZoomPending = false;
+            OpenAnimating = false;
+            Overlay.SetImageRect(end, new Vector2u(), true);
+
+            var speed = Math.Clamp(Config.CloseAnimationSpeed, 1, 100) / 100f;
+            var clock = Stopwatch.StartNew();
+            while (Overlay.Animating)
+            {
+                Thread.Sleep(1);
+                Overlay.DispatchEvents();
+                Overlay.Animate(speed, (float)clock.Elapsed.TotalMilliseconds);
+                clock.Restart();
+                Context.Redraw();
+            }
+        }
+
+        private bool CanAnimateOpenClose =>
+            Config.OpenCloseAnimation && Config.SmoothZoom && !ShowTitleBar && Overlay != null;
 
         /// <summary>Moves the image from the window to the overlay.</summary>
         private void BeginSmoothZoom()
@@ -350,6 +407,7 @@ namespace vimage.Window
         private void EndSmoothZoom()
         {
             SmoothZoomPending = false;
+            OpenAnimating = false;
             if (Overlay?.Active != true)
                 return;
 

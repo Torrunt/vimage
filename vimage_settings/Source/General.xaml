@@ -24,6 +24,23 @@
                 </Trigger>
             </Style.Triggers>
         </Style>
+        <!-- Disabled unless the open/close animation is enabled -->
+        <Style x:Key="OpenCloseAnimationSetting" TargetType="{x:Type DockPanel}">
+            <Style.Triggers>
+                <DataTrigger
+                    Binding="{Binding IsEnabled, ElementName=OpenCloseAnimationCheckBox}"
+                    Value="False"
+                >
+                    <Setter Property="IsEnabled" Value="False" />
+                </DataTrigger>
+                <DataTrigger
+                    Binding="{Binding IsChecked, ElementName=OpenCloseAnimationCheckBox}"
+                    Value="False"
+                >
+                    <Setter Property="IsEnabled" Value="False" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
     </UserControl.Resources>
 
     <StackPanel>
@@ -54,6 +71,13 @@
             IsEnabled="{Binding IsChecked, ElementName=SmoothZoomCheckBox}"
             Content="Animate zooming"
             ToolTip="Eases the image between zoom steps instead of jumping straight to the new size. Requires Smooth zooming."
+        />
+        <CheckBox
+            x:Name="OpenCloseAnimationCheckBox"
+            IsChecked="{Binding OpenCloseAnimation}"
+            IsEnabled="{Binding IsChecked, ElementName=SmoothZoomCheckBox}"
+            Content="Open/close animation"
+            ToolTip="When vimage opens, the image grows from nothing to its starting size. When it closes, the image shrinks away. Requires Smooth zooming."
         />
         <CheckBox
             IsChecked="{Binding PositionLargeWideImagesInCorner}"
@@ -304,6 +328,36 @@
             <Label Content="Zoom Animation Speed" />
             <xctk:IntegerUpDown
                 Value="{Binding ZoomAnimationSpeed}"
+                FormatString="0\%"
+                Minimum="1"
+                Maximum="100"
+                Margin="10,0"
+                Width="100"
+                HorizontalAlignment="Right"
+            />
+        </DockPanel>
+        <DockPanel
+            Style="{StaticResource OpenCloseAnimationSetting}"
+            ToolTip="How quickly the image grows when vimage opens (if 'Open/close animation' is on).&#x0a;The image covers this percentage of the remaining distance each frame (100% = no animation)."
+        >
+            <Label Content="Open Animation Speed" />
+            <xctk:IntegerUpDown
+                Value="{Binding OpenAnimationSpeed}"
+                FormatString="0\%"
+                Minimum="1"
+                Maximum="100"
+                Margin="10,0"
+                Width="100"
+                HorizontalAlignment="Right"
+            />
+        </DockPanel>
+        <DockPanel
+            Style="{StaticResource OpenCloseAnimationSetting}"
+            ToolTip="How quickly the image shrinks when vimage closes (if 'Open/close animation' is on).&#x0a;The image covers this percentage of the remaining distance each frame (100% = no animation)."
+        >
+            <Label Content="Close Animation Speed" />
+            <xctk:IntegerUpDown
+                Value="{Binding CloseAnimationSpeed}"
                 FormatString="0\%"
                 Minimum="1"
                 Maximum="100"

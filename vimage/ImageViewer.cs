@@ -103,10 +103,18 @@ namespace vimage
 
             // Arguments?
             if (args.Length > 1)
+            {
                 Context.Arguments.ApplyArguments(args, true);
 
-            // Display Window
-            WindowManager.ApplyNext();
+                // Display Duplicate Window (skip open animation)
+                WindowManager.ApplyNext();
+            }
+            else
+            {
+                // Display Window
+                WindowManager.ApplyNextWithOpenAnimation();
+            }
+
             Redraw();
             Context.Updated = false;
             Window.SetActive();
@@ -146,7 +154,7 @@ namespace vimage
 
                 if (Context.CloseNextTick)
                 {
-                    Window.Close();
+                    Close();
                     break;
                 }
 
@@ -236,8 +244,19 @@ namespace vimage
         private IEnumerable<string> GetStateArguments() =>
             Modules.SelectMany(module => module.GetStateArguments());
 
-        private void OnWindowClosed(object? sender, EventArgs e)
+        private void OnWindowClosed(object? sender, EventArgs e) => Close();
+
+        private bool Closing = false;
+
+        /// <summary>Closes vimage (after playing the close animation if enabled).</summary>
+        private void Close()
         {
+            if (Closing)
+                return;
+            Closing = true;
+
+            if (Context.Image != null)
+                WindowManager.AwaitCloseAnimation();
             Window.Close();
         }
 

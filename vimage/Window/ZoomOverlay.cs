@@ -23,6 +23,7 @@ namespace vimage.Window
         private IntRect Bounds;
         private IntRect Region;
         private IntRect LastDrawnRect;
+
         /// <summary>Where the image will end up on the screen (once any animation has finished).</summary>
         public Vector2i ImagePos { get; private set; }
         public Vector2u ImageSize { get; private set; }
@@ -31,7 +32,6 @@ namespace vimage.Window
         private Vector2f DrawnPos;
         private Vector2f DrawnSize;
 
-        /// <summary>If true; the drawn image hasn't reached its target position/size yet.</summary>
         public bool Animating => DrawnPos != (Vector2f)ImagePos || DrawnSize != (Vector2f)ImageSize;
 
         /// <summary>The image's drawn area relative to the overlay.</summary>
@@ -113,6 +113,14 @@ namespace vimage.Window
             }
         }
 
+        /// <summary>Sets where the image is currently drawn (used for animation).</summary>
+        public void SetDrawnRect(Vector2f pos, Vector2f size)
+        {
+            DrawnPos = pos;
+            DrawnSize = size;
+            LastDrawnRect = ImageRect;
+        }
+
         /// <summary>Moves the drawn image towards its target position/size.</summary>
         /// <param name="speed">Fraction of the remaining distance to cover per 60fps frame (0-1).</param>
         /// <param name="deltaTime">Milliseconds since the last tick.</param>
@@ -153,7 +161,12 @@ namespace vimage.Window
             var rect = ImageRect;
             Window.Clear(Color.Transparent);
 
-            if (background != Color.Transparent)
+            if (rect.Size.X <= 0 || rect.Size.Y <= 0)
+            {
+                // Nothing to draw yet (ie: the start of the open animation)
+                image = null;
+            }
+            else if (background != Color.Transparent)
             {
                 Window.SetView(new View(new FloatRect((0, 0), (size.X, size.Y))));
                 Window.Draw(
