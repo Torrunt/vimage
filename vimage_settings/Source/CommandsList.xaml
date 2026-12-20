@@ -68,6 +68,7 @@
                     -alwaysOnTop<LineBreak />
                     -clickThrough<LineBreak />
                     -titleBar<LineBreak />
+                    -fullscreen<LineBreak />
                     -taskbarIcon<LineBreak />
                     -animation<LineBreak />
                     -defaultTransparency<LineBreak />
@@ -109,6 +110,7 @@
                     toggles Always On Top mode<LineBreak />
                     toggles Click-Through-Able mode<LineBreak />
                     toggles window Title Bar<LineBreak />
+                    toggles Fullscreen mode<LineBreak />
                     hides/shows window in the task bar<LineBreak />
                     pauses/plays animation<LineBreak />
                     toggles default image transparency<LineBreak />

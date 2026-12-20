@@ -66,6 +66,9 @@ namespace vimage.Window
         /// </summary>
         public bool Fullscreen { get; private set; }
 
+        private bool OpenInFullscreen = false;
+        private bool Opened = false;
+
         /// <summary>If true; the overlay is showing the open animation.</summary>
         private bool OpenAnimating = false;
 
@@ -96,6 +99,7 @@ namespace vimage.Window
         public override void Setup()
         {
             ShowTitleBar = Config.ShowTitleBar;
+            OpenInFullscreen = Config.Fullscreen;
             if (ShowTitleBar)
                 Win32Window.TitleBarSetVisible(Window, true);
 
@@ -136,6 +140,7 @@ namespace vimage.Window
             AddToggleArgument("-clickThrough", ToggleClickThroughAble);
             AddToggleArgument("-titleBar", ToggleTitleBar);
             AddToggleArgument("-taskbarIcon", ToggleTaskBarIconVisible);
+            AddToggleArgument("-fullscreen", ToggleFullscreen);
 
             Window.MouseMoved += OnMouseMoved;
             Window.LostFocus += OnLostFocus;
@@ -380,7 +385,8 @@ namespace vimage.Window
         /// <param name="animate">If true; uses the open animation (if enabled).</param>
         public void Open(bool animate)
         {
-            if (Config.Fullscreen)
+            Opened = true;
+            if (OpenInFullscreen)
             {
                 Win32Window.SetWindowBounds(Window, NextWindowPos, NextWindowSize);
                 Window.Clear(Color.Transparent);
@@ -399,8 +405,18 @@ namespace vimage.Window
                 ApplyNext();
         }
 
-        public bool ToggleFullscreen()
+        public bool ToggleFullscreen(int val = -1)
         {
+            if (!Opened)
+            {
+                // Not open yet (ie: set from launch argument)
+                OpenInFullscreen = val == -1 ? !OpenInFullscreen : val == 1;
+                return OpenInFullscreen;
+            }
+
+            if (val != -1 && Fullscreen == (val == 1))
+                return Fullscreen;
+
             if (Fullscreen)
                 ExitFullscreen();
             else
