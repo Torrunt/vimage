@@ -1,5 +1,7 @@
-﻿using System.Windows;
+﻿using System.Linq;
+using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using vimage.Common;
 
 namespace vimage_settings
@@ -55,15 +57,28 @@ namespace vimage_settings
             if (App.Config == null)
                 return;
 
+            // Highlight duplicate names in red and prevent them from being saved
+            var isDuplicate = App
+                .Config.CustomActions.Where((a, i) => i != Index && a.Name == ItemName.Text)
+                .Any();
+            ItemName.ToolTip = isDuplicate ? "Another action already has this name" : null;
+            if (isDuplicate)
+            {
+                ItemName.Foreground = TryFindResource("SystemFillColorCriticalBrush") as Brush;
+                return;
+            }
+            ItemName.ClearValue(ForegroundProperty);
+
             var previousName = ActionName;
-            var binding = App.Config.CustomActionBindings[previousName];
+            if (!App.Config.CustomActionBindings.TryGetValue(previousName, out var binding))
+                binding = [];
 
             App.Config.CustomActions[Index] = new CustomActionItem(ItemName.Text, ItemAction.Text);
             ActionName = ItemName.Text;
 
             // update control binding
             App.Config.CustomActionBindings.Remove(previousName);
-            App.Config.CustomActionBindings.Add(ActionName, binding);
+            App.Config.CustomActionBindings[ActionName] = binding;
 
             if (Application.Current.MainWindow is MainWindow mainWindow)
             {
@@ -79,7 +94,7 @@ namespace vimage_settings
         {
             if (App.Config == null)
                 return;
-            App.Config.CustomActions[Index] = new CustomActionItem(ItemName.Text, ItemAction.Text);
+            App.Config.CustomActions[Index] = new CustomActionItem(ActionName, ItemAction.Text);
         }
     }
 }

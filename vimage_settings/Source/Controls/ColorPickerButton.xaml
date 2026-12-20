@@ -1,0 +1,188 @@
+﻿<UserControl
+    x:Class="vimage_settings.ColorPickerButton"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    IsTabStop="False"
+    Focusable="False"
+>
+    <UserControl.Resources>
+        <Style x:Key="PickerThumb" TargetType="Ellipse">
+            <Setter Property="Width" Value="16" />
+            <Setter Property="Height" Value="16" />
+            <Setter Property="Stroke" Value="White" />
+            <Setter Property="StrokeThickness" Value="3" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+            <Setter Property="Effect">
+                <Setter.Value>
+                    <DropShadowEffect BlurRadius="4" ShadowDepth="0" Opacity="0.7" />
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Button
+            x:Name="SwatchButton"
+            Click="SwatchButton_Click"
+            Padding="6,4,10,4"
+            MinWidth="140"
+            HorizontalContentAlignment="Left"
+        >
+            <StackPanel Orientation="Horizontal">
+                <Border
+                    Width="28"
+                    Height="20"
+                    CornerRadius="3"
+                    Background="{StaticResource CheckerboardBrush}"
+                    BorderBrush="{DynamicResource ControlStrokeColorSecondaryBrush}"
+                    BorderThickness="1"
+                >
+                    <Border x:Name="SwatchColour" CornerRadius="2" />
+                </Border>
+                <TextBlock
+                    x:Name="HexLabel"
+                    Margin="8,0,0,0"
+                    VerticalAlignment="Center"
+                    FontFamily="Consolas"
+                />
+            </StackPanel>
+        </Button>
+
+        <Popup
+            x:Name="Flyout"
+            PlacementTarget="{Binding ElementName=SwatchButton}"
+            Placement="Custom"
+            StaysOpen="False"
+            AllowsTransparency="True"
+            PopupAnimation="Fade"
+            Opened="Flyout_Opened"
+            Closed="Flyout_Closed"
+        >
+            <Border
+                Margin="0,0,10,10"
+                Padding="12"
+                CornerRadius="8"
+                BorderThickness="1"
+                Background="{DynamicResource SolidBackgroundFillColorQuarternaryBrush}"
+                BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}"
+            >
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="12" ShadowDepth="3" Opacity="0.25" />
+                </Border.Effect>
+                <StackPanel Width="232">
+                    <!-- Saturation -->
+                    <Grid
+                        x:Name="SvArea"
+                        Height="160"
+                        Cursor="Cross"
+                        Background="Transparent"
+                        MouseLeftButtonDown="Area_MouseLeftButtonDown"
+                        MouseMove="Area_MouseMove"
+                        MouseLeftButtonUp="Area_MouseLeftButtonUp"
+                        SizeChanged="Area_SizeChanged"
+                    >
+                        <Border x:Name="SvHue" CornerRadius="4" />
+                        <Border CornerRadius="4">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                    <GradientStop Color="#FFFFFFFF" Offset="0" />
+                                    <GradientStop Color="#00FFFFFF" Offset="1" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                        </Border>
+                        <Border CornerRadius="4">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                    <GradientStop Color="#00000000" Offset="0" />
+                                    <GradientStop Color="#FF000000" Offset="1" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                        </Border>
+                        <Canvas IsHitTestVisible="False">
+                            <Ellipse x:Name="SvThumb" Style="{StaticResource PickerThumb}" />
+                        </Canvas>
+                    </Grid>
+
+                    <!-- Hue -->
+                    <Grid
+                        x:Name="HueBar"
+                        Height="12"
+                        Margin="0,14,0,0"
+                        Cursor="Hand"
+                        Background="Transparent"
+                        MouseLeftButtonDown="Area_MouseLeftButtonDown"
+                        MouseMove="Area_MouseMove"
+                        MouseLeftButtonUp="Area_MouseLeftButtonUp"
+                        SizeChanged="Area_SizeChanged"
+                    >
+                        <Border CornerRadius="6">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                    <GradientStop Color="#FFFF0000" Offset="0" />
+                                    <GradientStop Color="#FFFFFF00" Offset="0.1667" />
+                                    <GradientStop Color="#FF00FF00" Offset="0.3333" />
+                                    <GradientStop Color="#FF00FFFF" Offset="0.5" />
+                                    <GradientStop Color="#FF0000FF" Offset="0.6667" />
+                                    <GradientStop Color="#FFFF00FF" Offset="0.8333" />
+                                    <GradientStop Color="#FFFF0000" Offset="1" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                        </Border>
+                        <Canvas IsHitTestVisible="False">
+                            <Ellipse x:Name="HueThumb" Style="{StaticResource PickerThumb}" />
+                        </Canvas>
+                    </Grid>
+
+                    <!-- Alpha -->
+                    <Grid
+                        x:Name="AlphaBar"
+                        Height="12"
+                        Margin="0,14,0,0"
+                        Cursor="Hand"
+                        Background="Transparent"
+                        MouseLeftButtonDown="Area_MouseLeftButtonDown"
+                        MouseMove="Area_MouseMove"
+                        MouseLeftButtonUp="Area_MouseLeftButtonUp"
+                        SizeChanged="Area_SizeChanged"
+                    >
+                        <Border CornerRadius="6" Background="{StaticResource CheckerboardBrush}" />
+                        <Border CornerRadius="6">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                    <GradientStop x:Name="AlphaStart" Offset="0" />
+                                    <GradientStop x:Name="AlphaEnd" Offset="1" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                        </Border>
+                        <Canvas IsHitTestVisible="False">
+                            <Ellipse x:Name="AlphaThumb" Style="{StaticResource PickerThumb}" />
+                        </Canvas>
+                    </Grid>
+
+                    <Grid Margin="0,16,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox
+                            x:Name="HexInput"
+                            FontFamily="Consolas"
+                            ToolTip="#AARRGGBB or #RRGGBB"
+                            KeyDown="HexInput_KeyDown"
+                            LostKeyboardFocus="HexInput_LostKeyboardFocus"
+                        />
+                        <TextBlock
+                            x:Name="AlphaLabel"
+                            Grid.Column="1"
+                            Margin="10,0,2,0"
+                            MinWidth="72"
+                            VerticalAlignment="Center"
+                            TextAlignment="Right"
+                            Style="{StaticResource SecondaryText}"
+                        />
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </Popup>
+    </Grid>
+</UserControl>

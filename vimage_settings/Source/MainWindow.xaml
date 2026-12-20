@@ -7,48 +7,220 @@
     xmlns:local="clr-namespace:vimage_settings"
     mc:Ignorable="d"
     Title="vimage settings"
-    Height="{Binding SettingsAppHeight, Mode=TwoWay}"
-    Width="{Binding SettingsAppWidth, Mode=TwoWay}"
+    Height="{Binding SettingsWindowHeight, Mode=TwoWay}"
+    Width="{Binding SettingsWindowWidth, Mode=TwoWay}"
     WindowStartupLocation="CenterScreen"
     Icon="../Resources/icon.ico"
-    MinWidth="450"
-    MinHeight="300"
+    MinWidth="760"
+    MinHeight="480"
 >
-    <DockPanel>
-        <DockPanel DockPanel.Dock="Bottom" Margin="4">
-            <TextBlock VerticalAlignment="Center" Margin="5,0,0,0">
-                <Hyperlink
-                    NavigateUri="http://torrunt.net/vimage"
-                    RequestNavigate="Hyperlink_RequestNavigate"
-                >
-                    torrunt.net/vimage
-                </Hyperlink>
-            </TextBlock>
-            <Button Width="70" Height="25" HorizontalAlignment="Right" Click="Save_Click">
-                Save
-            </Button>
+    <Window.Resources>
+        <Style x:Key="PageScroll" TargetType="ScrollViewer">
+            <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+            <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+            <Setter Property="Focusable" Value="False" />
+        </Style>
+        <Style x:Key="PageContent" TargetType="ContentControl">
+            <Setter Property="Margin" Value="24,0,24,24" />
+            <Setter Property="MaxWidth" Value="1000" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="IsTabStop" Value="False" />
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="230" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Sidebar -->
+        <DockPanel Grid.Column="0" Margin="6,8,6,8">
+            <RadioButton
+                x:Name="NavAbout"
+                DockPanel.Dock="Bottom"
+                Style="{StaticResource NavItem}"
+                Tag="&#xE946;"
+                Content="About"
+                Checked="Nav_Checked"
+            />
+            <StackPanel>
+                <RadioButton
+                    x:Name="NavGeneral"
+                    Style="{StaticResource NavItem}"
+                    Tag="&#xE713;"
+                    Content="General"
+                    Checked="Nav_Checked"
+                />
+                <RadioButton
+                    x:Name="NavDisplay"
+                    Style="{StaticResource NavItem}"
+                    Tag="&#xEB9F;"
+                    Content="Display"
+                    Checked="Nav_Checked"
+                />
+                <RadioButton
+                    x:Name="NavZoom"
+                    Style="{StaticResource NavItem}"
+                    Tag="&#xE8A3;"
+                    Content="Zoom &amp; Movement"
+                    Checked="Nav_Checked"
+                />
+                <RadioButton
+                    x:Name="NavFullscreen"
+                    Style="{StaticResource NavItem}"
+                    Tag="&#xE740;"
+                    Content="Fullscreen"
+                    Checked="Nav_Checked"
+                />
+                <RadioButton
+                    x:Name="NavControls"
+                    Style="{StaticResource NavItem}"
+                    Tag="&#xE765;"
+                    Content="Control Bindings"
+                    Checked="Nav_Checked"
+                />
+                <RadioButton
+                    x:Name="NavContextMenu"
+                    Style="{StaticResource NavItem}"
+                    Tag="&#xE8FD;"
+                    Content="Context Menu"
+                    Checked="Nav_Checked"
+                />
+                <RadioButton
+                    x:Name="NavCustomActions"
+                    Style="{StaticResource NavItem}"
+                    Tag="&#xE756;"
+                    Content="Custom Actions"
+                    Checked="Nav_Checked"
+                />
+            </StackPanel>
         </DockPanel>
 
-        <TabControl>
-            <TabItem Header="General">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <local:General />
-                </ScrollViewer>
-            </TabItem>
-            <TabItem Header="Control Bindings">
-                <local:ControlBindings x:Name="ControlBindings" />
-            </TabItem>
-            <TabItem Header="Context Menu">
-                <local:ContextMenu x:Name="ContextMenuEditor" />
-            </TabItem>
-            <TabItem Header="Custom Actions">
-                <local:CustomActions x:Name="CustomActions" />
-            </TabItem>
-            <TabItem Header="About">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <local:About />
-                </ScrollViewer>
-            </TabItem>
-        </TabControl>
-    </DockPanel>
+        <!-- Content -->
+        <Border
+            Grid.Column="1"
+            Background="{DynamicResource LayerFillColorDefaultBrush}"
+            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1,1,0,0"
+            CornerRadius="8,0,0,0"
+        >
+            <DockPanel>
+                <!-- Footer -->
+                <Border
+                    DockPanel.Dock="Bottom"
+                    BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                    BorderThickness="0,1,0,0"
+                    Padding="24,12"
+                >
+                    <DockPanel>
+                        <Button
+                            DockPanel.Dock="Right"
+                            Style="{DynamicResource AccentButtonStyle}"
+                            MinWidth="110"
+                            Click="Save_Click"
+                        >
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock
+                                    Text="&#xE74E;"
+                                    Style="{StaticResource Glyph}"
+                                    Margin="0,0,8,0"
+                                />
+                                <TextBlock Text="Save" />
+                            </StackPanel>
+                        </Button>
+                        <TextBlock
+                            x:Name="SavedText"
+                            DockPanel.Dock="Right"
+                            VerticalAlignment="Center"
+                            Margin="0,0,14,0"
+                            Opacity="0"
+                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                        >
+                            <Run
+                                Text="&#xE73E;"
+                                FontFamily="{StaticResource IconFont}"
+                                Foreground="{DynamicResource SystemFillColorSuccessBrush}"
+                            /> Settings saved
+                        </TextBlock>
+                        <TextBlock VerticalAlignment="Center">
+                            <Hyperlink
+                                NavigateUri="https://torrunt.net/vimage"
+                                RequestNavigate="Hyperlink_RequestNavigate"
+                            >
+                                torrunt.net/vimage
+                            </Hyperlink>
+                        </TextBlock>
+                    </DockPanel>
+                </Border>
+
+                <TextBlock
+                    x:Name="PageTitle"
+                    DockPanel.Dock="Top"
+                    Style="{DynamicResource TitleTextBlockStyle}"
+                    Margin="24,20,24,16"
+                />
+
+                <!-- Pages -->
+                <Grid>
+                    <ScrollViewer x:Name="GeneralPage" Style="{StaticResource PageScroll}">
+                        <ContentControl Style="{StaticResource PageContent}">
+                            <local:General />
+                        </ContentControl>
+                    </ScrollViewer>
+                    <ScrollViewer
+                        x:Name="DisplayPage"
+                        Style="{StaticResource PageScroll}"
+                        Visibility="Collapsed"
+                    >
+                        <ContentControl Style="{StaticResource PageContent}">
+                            <local:Display />
+                        </ContentControl>
+                    </ScrollViewer>
+                    <ScrollViewer
+                        x:Name="ZoomPage"
+                        Style="{StaticResource PageScroll}"
+                        Visibility="Collapsed"
+                    >
+                        <ContentControl Style="{StaticResource PageContent}">
+                            <local:ZoomMovement />
+                        </ContentControl>
+                    </ScrollViewer>
+                    <ScrollViewer
+                        x:Name="FullscreenPage"
+                        Style="{StaticResource PageScroll}"
+                        Visibility="Collapsed"
+                    >
+                        <ContentControl Style="{StaticResource PageContent}">
+                            <local:FullscreenSettings />
+                        </ContentControl>
+                    </ScrollViewer>
+                    <local:ControlBindings
+                        x:Name="ControlBindings"
+                        Margin="24,0,24,16"
+                        Visibility="Collapsed"
+                    />
+                    <local:ContextMenu
+                        x:Name="ContextMenuEditor"
+                        Margin="24,0,24,16"
+                        Visibility="Collapsed"
+                    />
+                    <local:CustomActions
+                        x:Name="CustomActions"
+                        Margin="24,0,24,16"
+                        Visibility="Collapsed"
+                    />
+                    <ScrollViewer
+                        x:Name="AboutPage"
+                        Style="{StaticResource PageScroll}"
+                        Visibility="Collapsed"
+                    >
+                        <ContentControl Style="{StaticResource PageContent}">
+                            <local:About />
+                        </ContentControl>
+                    </ScrollViewer>
+                </Grid>
+            </DockPanel>
+        </Border>
+    </Grid>
 </Window>

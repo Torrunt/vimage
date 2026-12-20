@@ -1,4 +1,5 @@
-﻿using System.Windows;
+﻿using System.Collections.Generic;
+using System.Windows;
 using System.Windows.Controls;
 
 namespace vimage_settings
@@ -45,10 +46,14 @@ namespace vimage_settings
 
             int index = CustomActionItems.Children.Count;
 
+            // Get unique name for the new action
             var actionName = "ACTION";
+            for (int n = 2; App.Config.CustomActionBindings.ContainsKey(actionName); n++)
+                actionName = $"ACTION {n}";
 
+            List<string> bindings = [];
             App.Config.CustomActions.Add(new vimage.Common.CustomActionItem(actionName, ""));
-            App.Config.CustomActionBindings.Add(actionName, []);
+            App.Config.CustomActionBindings.Add(actionName, bindings);
 
             var item = new CustomActionRow(index, CustomActionItems);
             _ = CustomActionItems.Children.Add(item);
@@ -56,7 +61,7 @@ namespace vimage_settings
             if (Application.Current.MainWindow is MainWindow mainWindow)
             {
                 // update controls tab
-                mainWindow.ControlBindings.AddCustomActionBinding(actionName, []);
+                mainWindow.ControlBindings.AddCustomActionBinding(actionName, bindings);
                 // update context menu function list
                 mainWindow.ContextMenuEditor.UpdateCustomActions();
             }

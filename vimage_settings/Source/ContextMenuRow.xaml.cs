@@ -21,8 +21,18 @@ namespace vimage_settings
         private Point AnchorPoint;
 
         private bool Selected = false;
-        private readonly SolidColorBrush BrushSelected = new(Colors.DodgerBlue);
-        private readonly SolidColorBrush BrushOver = new(Colors.LightSkyBlue);
+
+        private Brush BrushSelected
+        {
+            get
+            {
+                if (TryFindResource("AccentFillColorDefaultBrush") is SolidColorBrush accent)
+                    return new SolidColorBrush(accent.Color) { Opacity = 0.25 };
+                return Brushes.LightSkyBlue;
+            }
+        }
+        private Brush BrushOver =>
+            TryFindResource("SubtleFillColorSecondaryBrush") as Brush ?? Brushes.Transparent;
 
         public ContextMenuRow()
         {
@@ -153,7 +163,7 @@ namespace vimage_settings
         private void UserControl_MouseLeave(object sender, MouseEventArgs e)
         {
             if (ParentCanvas?.MovingItem is null)
-                UserControl.Background = Selected ? BrushSelected : new SolidColorBrush();
+                UserControl.Background = Selected ? BrushSelected : Brushes.Transparent;
         }
 
         private void ItemName_GotKeyboardFocus(object sender, RoutedEventArgs e)
@@ -192,7 +202,7 @@ namespace vimage_settings
                 return;
 
             Selected = false;
-            UserControl.Background = new SolidColorBrush();
+            UserControl.Background = Brushes.Transparent;
         }
 
         public void SelectItem(bool selectTextBox = false)
@@ -231,7 +241,7 @@ namespace vimage_settings
                     !Dragging
                     && Parent == ParentPanel
                     && ParentCanvas?.MovingItem is null
-                    && e.GetPosition(null).X < (Indent + 1) * 30
+                    && e.GetPosition(this).X < (Indent + 1) * 30
                 )
                     Dragging = true;
 

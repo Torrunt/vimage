@@ -7,95 +7,75 @@
     xmlns:local="clr-namespace:vimage_settings"
     mc:Ignorable="d"
     d:DesignHeight="450"
-    d:DesignWidth="450"
+    d:DesignWidth="600"
 >
-    <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="*" />
-            <RowDefinition Height="35" />
-        </Grid.RowDefinitions>
+    <DockPanel>
+        <!-- Help -->
+        <Border DockPanel.Dock="Top" Style="{StaticResource InfoBar}" Margin="0,0,0,12">
+            <DockPanel>
+                <TextBlock
+                    Text="&#xE946;"
+                    Style="{StaticResource Glyph}"
+                    FontSize="16"
+                    VerticalAlignment="Top"
+                    Margin="0,1,12,0"
+                    Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                />
+                <Button
+                    DockPanel.Dock="Right"
+                    VerticalAlignment="Center"
+                    Margin="12,0,0,0"
+                    Click="CommandList_Click"
+                >
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock
+                            Text="&#xE756;"
+                            Style="{StaticResource Glyph}"
+                            Margin="0,0,8,0"
+                        />
+                        <TextBlock Text="Commands list" />
+                    </StackPanel>
+                </Button>
+                <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" LineHeight="20">
+                    Programs or vimage commands that can be bound to controls and added to the context menu.<LineBreak />
+                    <Run FontFamily="Consolas" FontWeight="SemiBold">
+                        %f
+                    </Run> current file (with quotes)
+                    <Run Text="   " />
+                    <Run FontFamily="Consolas" FontWeight="SemiBold">
+                        %d
+                    </Run> current directory (without quotes)
+                </TextBlock>
+            </DockPanel>
+        </Border>
 
-        <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto">
-            <StackPanel Name="CustomActionItems" />
-        </ScrollViewer>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+            <Button Click="Add_Click" HorizontalAlignment="Left">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE710;" Style="{StaticResource Glyph}" Margin="0,0,8,0" />
+                    <TextBlock Text="Add action" />
+                </StackPanel>
+            </Button>
+        </DockPanel>
 
-        <Grid Grid.Row="1">
+        <!-- Column headers -->
+        <Grid DockPanel.Dock="Top" Margin="16,0,24,6">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="36" />
-                <ColumnDefinition Width="36" />
-                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="2*" />
+                <ColumnDefinition Width="5*" />
+                <ColumnDefinition Width="40" />
             </Grid.ColumnDefinitions>
-            <Button
-                Grid.Column="0"
-                HorizontalAlignment="Left"
-                Width="24"
-                Height="24"
-                Margin="5"
-                BorderBrush="#FFACACAC"
-                Click="Add_Click"
-            >
-                <Button.Content>
-                    <Viewbox Width="12" Height="12">
-                        <Grid>
-                            <Path
-                                Stroke="DimGray"
-                                StrokeThickness="2"
-                                StrokeStartLineCap="Round"
-                                StrokeEndLineCap="Round"
-                                Data="M5 12h14"
-                                Stretch="Fill"
-                            />
-                            <Path
-                                Stroke="DimGray"
-                                StrokeThickness="2"
-                                StrokeStartLineCap="Round"
-                                StrokeEndLineCap="Round"
-                                Data="M12 5v14"
-                                Stretch="Fill"
-                            />
-                        </Grid>
-                    </Viewbox>
-                </Button.Content>
-            </Button>
-            <Button
+            <TextBlock Text="Name" Style="{StaticResource SecondaryText}" />
+            <TextBlock
                 Grid.Column="1"
-                HorizontalAlignment="Left"
-                Width="24"
-                Height="24"
-                Margin="5"
-                BorderBrush="#FFACACAC"
-                Click="CommandList_Click"
-                ToolTip="commands list"
-            >
-                <Button.Content>
-                    <Canvas Width="16" Height="16">
-                        <Path
-                            Stroke="CornflowerBlue"
-                            StrokeThickness="2"
-                            StrokeLineJoin="Round"
-                            StrokeStartLineCap="Round"
-                            StrokeEndLineCap="Round"
-                            Height="16"
-                            Stretch="Fill"
-                            Width="16"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Center"
-                        >
-                            <Path.Data>
-                                <GeometryGroup>
-                                    <EllipseGeometry Center="12,12" RadiusX="10" RadiusY="10" />
-                                    <LineGeometry StartPoint="12,16" EndPoint="12,12" />
-                                    <LineGeometry StartPoint="12,8" EndPoint="12.01,8" />
-                                </GeometryGroup>
-                            </Path.Data>
-                        </Path>
-                    </Canvas>
-                </Button.Content>
-            </Button>
-            <TextBlock Grid.Column="2" HorizontalAlignment="Right" Margin="0,0,5,0">
-                %f = current file (with quotes)<LineBreak />
-                %d = current directory (without quotes)
-            </TextBlock>
+                Text="Command"
+                Style="{StaticResource SecondaryText}"
+                Margin="8,0,0,0"
+            />
         </Grid>
-    </Grid>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+            <StackPanel Name="CustomActionItems" Margin="0,0,16,0" />
+        </ScrollViewer>
+    </DockPanel>
 </UserControl>

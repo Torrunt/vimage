@@ -7,18 +7,27 @@
     xmlns:local="clr-namespace:vimage_settings"
     mc:Ignorable="d"
     d:DesignHeight="400"
-    d:DesignWidth="450"
-    Margin="2"
+    d:DesignWidth="600"
 >
     <DockPanel>
-        <DockPanel DockPanel.Dock="Bottom" Margin="3">
-            <Button Width="70" Height="25" HorizontalAlignment="Right" Click="Default_Click">
-                Default
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <Button DockPanel.Dock="Right" Click="Default_Click" VerticalAlignment="Top">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE777;" Style="{StaticResource Glyph}" Margin="0,0,8,0" />
+                    <TextBlock Text="Reset to default" />
+                </StackPanel>
             </Button>
+            <TextBlock
+                Style="{StaticResource SecondaryText}"
+                FontSize="14"
+                VerticalAlignment="Center"
+                Margin="0,0,16,0"
+                Text="Click a box, then press a key (or key combo), mouse button or scroll to add a binding."
+            />
         </DockPanel>
 
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <StackPanel Name="ControlsPanel" />
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+            <StackPanel Name="ControlsPanel" Margin="0,0,16,8" />
         </ScrollViewer>
     </DockPanel>
 </UserControl>

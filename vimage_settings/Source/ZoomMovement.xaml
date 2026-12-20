@@ -1,0 +1,167 @@
+﻿<UserControl
+    x:Class="vimage_settings.ZoomMovement"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="clr-namespace:vimage_settings"
+    mc:Ignorable="d"
+    d:DesignHeight="650"
+    d:DesignWidth="600"
+>
+    <StackPanel>
+        <TextBlock Text="Zoom" Style="{StaticResource SectionHeader}" Margin="1,0,0,8" />
+        <local:SettingsCard
+            Icon="&#xE8A3;"
+            Header="Zoom speed"
+            Description="How much the image resizes per Mouse Wheel step. Also affects 'Transparency Hold'."
+        >
+            <local:NumberBox Value="{Binding ZoomSpeed}" Minimum="0" Suffix="%" />
+        </local:SettingsCard>
+        <local:SettingsCard
+            Icon="&#xE8A3;"
+            Header="Zoom speed (fast)"
+            Description="Zoom speed while holding 'Zoom Faster' (SHIFT by default)."
+        >
+            <local:NumberBox Value="{Binding ZoomSpeedFast}" Minimum="0" Suffix="%" />
+        </local:SettingsCard>
+        <local:SettingsCard
+            Icon="&#xE740;"
+            Header="Zoom speed relative to the window size"
+            Description="Each zoom step changes the window by the zoom speed % of its current size, instead of a % of the image's original size."
+        >
+            <CheckBox
+                Style="{StaticResource ToggleSwitch}"
+                IsChecked="{Binding ZoomRelativeToWindow}"
+            />
+        </local:SettingsCard>
+        <local:SettingsCard
+            Icon="&#xE759;"
+            Header="Zoom anchor"
+            Description="The point the image zooms in/out around."
+        >
+            <ComboBox
+                SelectedIndex="{Binding ZoomAnchor, Converter={StaticResource EnumConverter}}"
+                MinWidth="160"
+            >
+                <ComboBoxItem Content="Top left" />
+                <ComboBoxItem Content="Center" />
+                <ComboBoxItem Content="Cursor" />
+            </ComboBox>
+        </local:SettingsCard>
+        <local:SettingsCard
+            Icon="&#xE759;"
+            Header="Zoom anchor (alt)"
+            Description="The point the image zooms around while holding 'Zoom Alt' (CTRL by default)."
+        >
+            <ComboBox
+                SelectedIndex="{Binding ZoomAltAnchor, Converter={StaticResource EnumConverter}}"
+                MinWidth="160"
+            >
+                <ComboBoxItem Content="Top left" />
+                <ComboBoxItem Content="Center" />
+                <ComboBoxItem Content="Cursor" />
+            </ComboBox>
+        </local:SettingsCard>
+
+        <TextBlock Text="Movement" Style="{StaticResource SectionHeader}" />
+        <local:SettingsCard
+            Icon="&#xE7C2;"
+            Header="Move speed"
+            Description="How fast the image moves when using the movement key binds."
+        >
+            <local:NumberBox Value="{Binding MoveSpeed}" Minimum="0" Suffix="px" />
+        </local:SettingsCard>
+        <local:SettingsCard
+            Icon="&#xE7C2;"
+            Header="Move speed (fast)"
+            Description="Move speed while holding 'Zoom Faster' (SHIFT by default)."
+        >
+            <local:NumberBox Value="{Binding MoveSpeedFast}" Minimum="0" Suffix="px" />
+        </local:SettingsCard>
+
+        <TextBlock Text="Animation" Style="{StaticResource SectionHeader}" />
+        <local:SettingsCard
+            Icon="&#xE737;"
+            Header="Use overlay window (recommended)"
+            Description="Draws the image on a separate transparent window while zooming and animating. Uses a little more memory to avoid shaking from windows being resized (does not affect top-left zooming)."
+        >
+            <CheckBox
+                x:Name="UseOverlayCheckBox"
+                Style="{StaticResource ToggleSwitch}"
+                IsChecked="{Binding UseOverlay}"
+            />
+        </local:SettingsCard>
+
+        <!-- Everything in here requires the overlay window -->
+        <StackPanel IsEnabled="{Binding IsChecked, ElementName=UseOverlayCheckBox}">
+            <local:SettingsCard
+                Style="{StaticResource ChildCard}"
+                Header="Zoom animation"
+                Description="Ease the image between zoom steps instead of jumping straight to the new size."
+            >
+                <CheckBox
+                    x:Name="ZoomAnimationCheckBox"
+                    Style="{StaticResource ToggleSwitch}"
+                    IsChecked="{Binding ZoomAnimation}"
+                />
+            </local:SettingsCard>
+            <local:SettingsCard
+                Style="{StaticResource ChildCard}"
+                Margin="64,0,0,4"
+                IsEnabled="{Binding IsChecked, ElementName=ZoomAnimationCheckBox}"
+                Header="Zoom animation duration"
+                Description="How long the image takes to ease to its new size. 0 = instant."
+            >
+                <local:NumberBox
+                    Value="{Binding ZoomAnimationDuration}"
+                    Minimum="0"
+                    Maximum="2000"
+                    Increment="10"
+                    Suffix="ms"
+                />
+            </local:SettingsCard>
+            <local:SettingsCard
+                Style="{StaticResource ChildCard}"
+                Header="Open/close animation"
+                Description="Scale the image in/out when vimage opens/closes."
+            >
+                <CheckBox
+                    x:Name="OpenCloseAnimationCheckBox"
+                    Style="{StaticResource ToggleSwitch}"
+                    IsChecked="{Binding OpenCloseAnimation}"
+                />
+            </local:SettingsCard>
+            <StackPanel IsEnabled="{Binding IsChecked, ElementName=OpenCloseAnimationCheckBox}">
+                <local:SettingsCard
+                    Style="{StaticResource ChildCard}"
+                    Margin="64,0,0,4"
+                    Header="Open duration"
+                    Description="How long the open animations takes when vimage opens."
+                >
+                    <local:NumberBox
+                        Value="{Binding OpenAnimationDuration}"
+                        Minimum="0"
+                        Maximum="2000"
+                        Increment="10"
+                        Suffix="ms"
+                    />
+                </local:SettingsCard>
+                <local:SettingsCard
+                    Style="{StaticResource ChildCard}"
+                    Margin="64,0,0,4"
+                    Header="Close duration"
+                    Description="How long the close animation takes when vimage closes."
+                >
+                    <local:NumberBox
+                        Value="{Binding CloseAnimationDuration}"
+                        Minimum="0"
+                        Maximum="2000"
+                        Increment="10"
+                        Suffix="ms"
+                    />
+                </local:SettingsCard>
+            </StackPanel>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

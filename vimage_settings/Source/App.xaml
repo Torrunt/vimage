@@ -4,11 +4,14 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="clr-namespace:vimage_settings"
     StartupUri="MainWindow.xaml"
+    ThemeMode="System"
 >
     <Application.Resources>
-        <Style TargetType="{x:Type CheckBox}">
-            <Setter Property="Margin" Value="0,0,0,10" />
-        </Style>
-        <local:EnumConverter x:Key="EnumConverter" />
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/vimage_settings;component/Source/Styles/Controls.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <local:EnumConverter x:Key="EnumConverter" />
+        </ResourceDictionary>
     </Application.Resources>
 </Application>

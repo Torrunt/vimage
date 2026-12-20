@@ -95,11 +95,11 @@ namespace vimage.Common
         public int SmoothingMinImageSize { get; set; } = 65;
         public int ZoomSpeed { get; set; } = 4;
         public int ZoomSpeedFast { get; set; } = 10;
-        public int ZoomAnimationSpeed { get; set; } = 50;
-        public int OpenAnimationSpeed { get; set; } = 25;
-        public int CloseAnimationSpeed { get; set; } = 50;
-        public int FullscreenBackgroundFadeInSpeed { get; set; } = 25;
-        public int FullscreenBackgroundFadeOutSpeed { get; set; } = 50;
+        public int ZoomAnimationDuration { get; set; } = 150;
+        public int OpenAnimationDuration { get; set; } = 250;
+        public int CloseAnimationDuration { get; set; } = 100;
+        public int FullscreenBackgroundFadeInDuration { get; set; } = 250;
+        public int FullscreenBackgroundFadeOutDuration { get; set; } = 150;
         public bool ZoomRelativeToWindow { get; set; } = true;
         public ZoomAnchorOption ZoomAnchor { get; set; } = ZoomAnchorOption.Center;
         public ZoomAnchorOption ZoomAltAnchor { get; set; } = ZoomAnchorOption.TopLeft;
@@ -110,8 +110,8 @@ namespace vimage.Common
         public int MaxAnimations { get; set; } = 8;
         public int MaxTextureSize { get; set; } = 10000;
 
-        public int SettingsAppWidth { get; set; } = 600;
-        public int SettingsAppHeight { get; set; } = 550;
+        public int SettingsWindowWidth { get; set; } = 900;
+        public int SettingsWindowHeight { get; set; } = 650;
 
         public SortBy DefaultSortBy { get; set; } = SortBy.Folder;
         public SortDirection DefaultSortDir { get; set; } = SortDirection.Folder;

@@ -511,10 +511,10 @@ namespace vimage.Display
                 FitToMonitorWidth = false;
             }
 
-            // If window will be moved when zooming, use the zoom overlay if enabled
+            // If window will be moved when zooming (or zoom is animated), use the overlay if enabled
             WindowManager.SmoothZoomPending =
                 Config.UseOverlay
-                && anchor != ZoomAnchorOption.TopLeft
+                && (anchor != ZoomAnchorOption.TopLeft || Config.ZoomAnimation)
                 && manualZoom
                 && !WindowManager.ShowTitleBar;
 
