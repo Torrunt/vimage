@@ -73,6 +73,10 @@ namespace vimage.Common
         public bool SmoothZoom { get; set; } = true;
         public bool SmoothZoomAnimation { get; set; } = false;
         public bool OpenCloseAnimation { get; set; } = false;
+        public bool Fullscreen { get; set; } = false;
+        public string FullscreenBackgroundColour { get; set; } = "#B4000000";
+        public bool FullscreenBackgroundBlur { get; set; } = false;
+        public bool FullscreenBackgroundFade { get; set; } = true;
         public bool BackgroundForImagesWithTransparencyDefault { get; set; } = false;
         public string BackgroundColour { get; set; } = "#4D000000";
         public string TransparencyToggleValue { get; set; } = "#BEFFFFFF";
@@ -140,6 +144,7 @@ namespace vimage.Common
             [Action.ToggleLock] = [],
             [Action.ToggleAlwaysOnTop] = ["L"],
             [Action.ToggleTitleBar] = [],
+            [Action.ToggleFullscreen] = ["F11"],
 
             [Action.PauseAnimation] = ["SPACE"],
             [Action.PrevFrame] = ["<"],
@@ -210,6 +215,7 @@ namespace vimage.Common
             new ContextMenuItem("Fit to width", new ActionEnum(Action.FitToMonitorWidth)),
             new ContextMenuItem("Smoothing", new ActionEnum(Action.ToggleSmoothing)),
             new ContextMenuItem("Always on top", new ActionEnum(Action.ToggleAlwaysOnTop)),
+            new ContextMenuItem("Fullscreen", new ActionEnum(Action.ToggleFullscreen)),
             new ContextMenuItem("Reset", new ActionEnum(Action.ResetImage)),
             new ContextMenuItem("-", new ActionEnum(Action.None)),
             new ContextMenuItem("Edit", new CustomAction("EDIT PAINT")),
@@ -285,10 +291,16 @@ namespace vimage.Common
                 return cfg;
             }
 
-            return System.Text.Json.JsonSerializer.Deserialize<Config>(
+            var config = System.Text.Json.JsonSerializer.Deserialize<Config>(
                 File.ReadAllText(path),
                 JsonOptions
             ) ?? new Config();
+
+            // Add any missing controls from the default config
+            foreach (var (action, controls) in new Config().Controls)
+                config.Controls.TryAdd(action, controls);
+
+            return config;
         }
     }
 }

@@ -46,8 +46,9 @@ namespace vimage.Core
         /// <summary>Called every tick after the window has been updated and redrawn.</summary>
         public virtual void LateUpdate() { }
 
-        /// <summary>Draws on top of the image.</summary>
-        public virtual void Draw() { }
+        /// <summary>Draws on top of the image (using the image's view).</summary>
+        /// <param name="target">The window the image is being drawn on (the main window or the overlay).</param>
+        public virtual void Draw(IRenderTarget target) { }
 
         /// <summary>Registers what an action does.</summary>
         /// <param name="whileHeld">If true; will happen (repeatedly) while the key/button is down instead of on release.</param>

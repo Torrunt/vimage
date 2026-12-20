@@ -53,6 +53,9 @@ namespace vimage.Input
             window.MouseButtonPressed += OnMouseDown;
             window.MouseButtonReleased += OnMouseUp;
             window.MouseWheelScrolled += OnMouseWheelScrolled;
+
+            // Keep the mouse position relative to the main window (for dragging while in fullscreen)
+            window.MouseMoved += (_, _) => MousePos = Mouse.GetPosition(Window);
         }
 
         private void OnMouseMoved(object? sender, MouseMoveEventArgs e)

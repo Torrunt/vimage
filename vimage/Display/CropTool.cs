@@ -74,10 +74,10 @@ namespace vimage.Display
             return true;
         }
 
-        public override void Draw()
+        public override void Draw(IRenderTarget target)
         {
             if (Cropping && CropRect != null)
-                Window.Draw(CropRect);
+                target.Draw(CropRect);
         }
 
         public void CropStart()

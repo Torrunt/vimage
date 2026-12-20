@@ -80,6 +80,21 @@
             ToolTip="When vimage opens, the image grows from nothing to its starting size. When it closes, the image shrinks away. Requires Smooth zooming."
         />
         <CheckBox
+            IsChecked="{Binding Fullscreen}"
+            Content="Open images in fullscreen"
+            ToolTip="Covers the monitor the image is on with the fullscreen background colour.&#x0a;ESC exits fullscreen (press it again to close). The 'Toggle Fullscreen' action (F11 by default) switches it on/off."
+        />
+        <CheckBox
+            IsChecked="{Binding FullscreenBackgroundBlur}"
+            Content="Fullscreen background blur"
+            ToolTip="Blurs whatever is behind the fullscreen background colour (works best with a semi-transparent background colour)."
+        />
+        <CheckBox
+            IsChecked="{Binding FullscreenBackgroundFade}"
+            Content="Fade fullscreen background in/out"
+            ToolTip="The fullscreen background (and blur) fades in when entering fullscreen and fades out when exiting fullscreen or closing.&#x0a;Uses the open/close animation speeds."
+        />
+        <CheckBox
             IsChecked="{Binding PositionLargeWideImagesInCorner}"
             Content="Position large/wide images in corner (ie: wallpapers/screenshots)"
             ToolTip="Images that are wider than or the same width as the current monitor will be placed in the top left corner."
@@ -139,6 +154,35 @@
                 </DockPanel>
             </Border>
             <Label Content="Background colour" Padding="-4,0,0,0" Margin="0,-1,0,0" />
+        </DockPanel>
+        <DockPanel
+            ToolTip="The colour covering the monitor behind the image when in fullscreen."
+            Height="15"
+            Margin="0,0,0,10"
+        >
+            <Border
+                Style="{StaticResource ColourPickerBorder}"
+                OverridesDefaultStyle="true"
+                Width="14"
+                Height="13"
+                Margin="1,0,5,0"
+                BorderThickness="1"
+            >
+                <DockPanel Width="13" Height="12" ClipToBounds="true">
+                    <xctk:ColorPicker
+                        Width="17"
+                        Height="15"
+                        ShowTabHeaders="false"
+                        ColorMode="ColorCanvas"
+                        SelectedColor="{Binding FullscreenBackgroundColour}"
+                        ShowDropDownButton="False"
+                        Padding="0"
+                        BorderThickness="0"
+                        Margin="-2,-4,0,0"
+                    />
+                </DockPanel>
+            </Border>
+            <Label Content="Fullscreen background colour" Padding="-4,0,0,0" Margin="0,-1,0,0" />
         </DockPanel>
         <DockPanel
             ToolTip="The transparency of the image when you press the 'Transparency Toggle' button."

@@ -429,6 +429,8 @@ namespace vimage.UI
             var func = FuncByName[item.Name ?? ""];
             if (func is CustomAction customAction)
                 Context.Actions.DoCustomAction(customAction.Value);
+            else if (func is ActionEnum { Value: Action.Close })
+                Context.CloseNextTick = true;
             else if (func is ActionEnum action)
                 Context.Actions.DoAction(action.Value);
         }

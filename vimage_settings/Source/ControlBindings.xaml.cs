@@ -13,6 +13,7 @@ namespace vimage_settings
     public sealed partial class ControlBindings : UserControl
     {
         public List<ControlItem> CustomActionBindings = [];
+        private readonly Dictionary<Action, ControlItem> ActionBindings = [];
 
         public ControlBindings()
         {
@@ -24,19 +25,38 @@ namespace vimage_settings
             {
                 if (action == Action.None || action == Action.Custom)
                     continue;
-                _ = App.Config.Controls.TryGetValue(action, out var controls);
-                ControlsPanel.Children.Add(new ControlItem(action.ToString(), controls ?? []));
+                var item = new ControlItem(action.ToString(), GetControls(action));
+                ActionBindings[action] = item;
+                ControlsPanel.Children.Add(item);
             }
 
             CustomActionBindings = [];
             foreach (var customAction in App.Config.CustomActions)
             {
-                _ = App.Config.CustomActionBindings.TryGetValue(
-                    customAction.Name,
-                    out var controls
-                );
-                AddCustomActionBinding(customAction.Name, controls ?? []);
+                // Use the list in the config (so changes to it are saved)
+                if (
+                    !App.Config.CustomActionBindings.TryGetValue(
+                        customAction.Name,
+                        out var controls
+                    )
+                )
+                {
+                    controls = [];
+                    App.Config.CustomActionBindings[customAction.Name] = controls;
+                }
+                AddCustomActionBinding(customAction.Name, controls);
             }
+        }
+
+        /// <summary>Gets the list of controls for an action (creating it if it doesn't exist).</summary>
+        private static List<string> GetControls(Action action)
+        {
+            if (!App.Config!.Controls.TryGetValue(action, out var controls))
+            {
+                controls = [];
+                App.Config.Controls[action] = controls;
+            }
+            return controls;
         }
 
         public void AddCustomActionBinding(string actionName, List<string> bindings)
@@ -61,8 +81,12 @@ namespace vimage_settings
             var defaultConfig = new Config();
             App.Config.Controls = new Dictionary<Action, List<string>>(defaultConfig.Controls);
 
-            foreach (ControlItem item in ControlsPanel.Children)
+            // Point each row at its new list
+            foreach (var (action, item) in ActionBindings)
+            {
+                item.Controls = GetControls(action);
                 item.UpdateBindings();
+            }
         }
     }
 }

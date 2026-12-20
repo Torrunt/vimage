@@ -76,7 +76,7 @@ namespace vimage
                 new AnimationController(Context),
                 new SVGRenderer(Context, transform, Appearance),
                 new FileOperations(Context, loader, folder),
-                new AppOperations(Context, GetStateArguments),
+                new AppOperations(Context, WindowManager, GetStateArguments),
             ];
             foreach (var module in Modules)
                 module.Setup();
@@ -103,17 +103,10 @@ namespace vimage
 
             // Arguments?
             if (args.Length > 1)
-            {
                 Context.Arguments.ApplyArguments(args, true);
 
-                // Display Duplicate Window (skip open animation)
-                WindowManager.ApplyNext();
-            }
-            else
-            {
-                // Display Window
-                WindowManager.ApplyNextWithOpenAnimation();
-            }
+            // Open the window (skip open animation for duplicate windows)
+            WindowManager.Open(animate: args.Length <= 1);
 
             Redraw();
             Context.Updated = false;
@@ -203,7 +196,8 @@ namespace vimage
                 WindowManager.Overlay.Draw(
                     Context.Image as IDrawable,
                     Window.GetView(),
-                    Appearance.ClearColour
+                    Appearance.ClearColour,
+                    DrawModules
                 );
                 return;
             }
@@ -213,10 +207,16 @@ namespace vimage
             if (Context.Image is IDrawable drawable)
                 Window.Draw(drawable);
             // Draw Other
-            foreach (var module in Modules)
-                module.Draw();
+            DrawModules(Window);
             // Update the window
             Window.Display();
+        }
+
+        /// <summary>Draws anything the modules draw on top of the image.</summary>
+        private void DrawModules(IRenderTarget target)
+        {
+            foreach (var module in Modules)
+                module.Draw(target);
         }
 
         private void OnConfigReloaded()

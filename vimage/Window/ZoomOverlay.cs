@@ -20,6 +20,26 @@ namespace vimage.Window
         public bool Active { get; private set; }
         private bool Revealed = false;
 
+        /// <summary>Colour behind the image when in fullscreen mode (null when not in fullscreen).</summary>
+        private Color? FullscreenBackground;
+        public bool IsFullscreen => FullscreenBackground != null;
+
+        /// <summary>How visible the fullscreen background is (0-1). Eases towards BackgroundFadeTarget when animating.</summary>
+        private float BackgroundFade = 1;
+        private float BackgroundFadeTarget = 1;
+
+        /// <summary>
+        /// A window just below the overlay that blurs what's behind the fullscreen background.
+        /// By changing the opacity of this window, the blur can be faded in/out along with the background colour.
+        /// </summary>
+        private IntPtr BlurHandle;
+        private bool BlurEnabled = false;
+        private float BlurOpacity = 0;
+        private bool Topmost = false;
+
+        /// <summary>The whole overlay (relative to itself).</summary>
+        private IntRect FullRect => new((0, 0), Bounds.Size);
+
         private IntRect Bounds;
         private IntRect Region;
         private IntRect LastDrawnRect;
@@ -32,7 +52,10 @@ namespace vimage.Window
         private Vector2f DrawnPos;
         private Vector2f DrawnSize;
 
-        public bool Animating => DrawnPos != (Vector2f)ImagePos || DrawnSize != (Vector2f)ImageSize;
+        public bool Animating =>
+            DrawnPos != (Vector2f)ImagePos
+            || DrawnSize != (Vector2f)ImageSize
+            || BackgroundFade != BackgroundFadeTarget;
 
         /// <summary>The image's drawn area relative to the overlay.</summary>
         private IntRect ImageRect
@@ -83,7 +106,7 @@ namespace vimage.Window
             );
             if (bounds != Bounds)
                 SetBounds(bounds);
-            Win32Window.PlaceAbove(Handle, Owner.NativeHandle, alwaysOnTop);
+            SetTopmost(alwaysOnTop);
             Win32Window.SetClickThroughAble(Handle, clickThroughAble);
 
             SetImageRect(imagePos, imageSize, false);
@@ -92,12 +115,121 @@ namespace vimage.Window
             Active = true;
         }
 
+        /// <summary>Starts drawing the image on the overlay in fullscreen mode with a customisable background colour.</summary>
+        public void BeginFullscreen(
+            IntRect monitor,
+            Vector2i imagePos,
+            Vector2u imageSize,
+            Color background,
+            bool blur,
+            bool clickThroughAble
+        )
+        {
+            Create();
+
+            if (monitor != Bounds)
+                SetBounds(monitor);
+            SetTopmost(true);
+            Win32Window.SetClickThroughAble(Handle, clickThroughAble);
+            SetFullscreenStyle(background, blur);
+            FadeBackground(1, 1);
+
+            SetImageRect(imagePos, imageSize, false);
+            LastDrawnRect = ImageRect;
+            Revealed = false;
+            Active = true;
+        }
+
+        /// <summary>Fades the fullscreen background in/out (opacity value from 0 to 1).</summary>
+        public void FadeBackground(float target, float? from = null)
+        {
+            BackgroundFadeTarget = target;
+            if (from != null)
+                BackgroundFade = from.Value;
+        }
+
+        /// <summary>Changes the background colour/blur used in fullscreen mode.</summary>
+        public void SetFullscreenStyle(Color background, bool blur)
+        {
+            FullscreenBackground = background;
+            if (blur == BlurEnabled)
+                return;
+            BlurEnabled = blur;
+
+            if (!blur)
+            {
+                HideBlur();
+                return;
+            }
+
+            // Show the blur window just below the overlay)
+            if (BlurHandle == IntPtr.Zero)
+                BlurHandle = Win32Window.CreateBlurWindow(Owner.NativeHandle);
+            SetBlurOpacity(0);
+            Win32Window.SetWindowRect(BlurHandle, Bounds);
+            Win32Window.SetWindowVisible(BlurHandle, true);
+            SetTopmost(Topmost);
+        }
+
+        private void HideBlur()
+        {
+            BlurEnabled = false;
+            if (BlurHandle == IntPtr.Zero)
+                return;
+            Win32Window.SetWindowVisible(BlurHandle, false);
+            SetBlurOpacity(0);
+        }
+
+        private void SetBlurOpacity(float opacity)
+        {
+            if (BlurHandle == IntPtr.Zero || opacity == BlurOpacity)
+                return;
+            BlurOpacity = opacity;
+            Win32Window.SetWindowOpacity(BlurHandle, opacity);
+        }
+
+        public void ExitFullscreen(bool alwaysOnTop)
+        {
+            if (!IsFullscreen)
+                return;
+            FullscreenBackground = null;
+            HideBlur();
+            SetTopmost(alwaysOnTop);
+
+            // Cover the monitors the image is on
+            var imageRect = new IntRect(ImagePos, (Vector2i)ImageSize);
+            var bounds = MonitorUtils.GetBoundsOverlapping(imageRect);
+            if (bounds != Bounds)
+            {
+                // Keep the image in the same place on the screen
+                var offset = Bounds.Position - bounds.Position;
+                SetBounds(bounds);
+                LastDrawnRect = new IntRect(LastDrawnRect.Position + offset, LastDrawnRect.Size);
+            }
+            if (Revealed)
+                SetRegion(ImageRect);
+        }
+
+        /// <summary>Makes the overlay show above all over windows</summary>
+        public void SetTopmost(bool topmost)
+        {
+            Topmost = topmost;
+            Win32Window.PlaceAbove(Handle, Owner.NativeHandle, topmost);
+
+            // Directly above the main window (so below the overlay)
+            if (BlurEnabled && BlurHandle != IntPtr.Zero)
+                Win32Window.PlaceAbove(BlurHandle, Owner.NativeHandle, topmost);
+        }
+
+        public void SetClickThroughAble(bool clickThroughAble) =>
+            Win32Window.SetClickThroughAble(Handle, clickThroughAble);
+
         /// <summary>Clears the overlay and makes it visible.</summary>
         public void Reveal()
         {
             Clear();
             Revealed = true;
-            SetRegion(ImageRect);
+            SetRegion(IsFullscreen ? FullRect : ImageRect);
         }
 
         /// <summary>Sets where the image is drawn on the screen.</summary>
@@ -135,6 +267,9 @@ namespace vimage.Window
             var by = MathUtils.LerpFactor(speed, deltaTime);
             DrawnPos = MathUtils.Lerp(DrawnPos, targetPos, by);
             DrawnSize = MathUtils.Lerp(DrawnSize, targetSize, by);
+            BackgroundFade = MathUtils.Lerp(BackgroundFade, BackgroundFadeTarget, by);
+            if (MathF.Abs(BackgroundFade - BackgroundFadeTarget) < 0.005f)
+                BackgroundFade = BackgroundFadeTarget;
 
             // Snap to the target once close enough
             if (
@@ -151,15 +286,41 @@ namespace vimage.Window
                 MathF.Abs(a.X - b.X) < 0.5f && MathF.Abs(a.Y - b.Y) < 0.5f;
         }
 
+        /// <summary>The current fullscreen background colour with opacity.</summary>
+        private Color FadedBackground
+        {
+            get
+            {
+                if (FullscreenBackground is not Color bg)
+                    return Color.Transparent;
+                if (BackgroundFade >= 1)
+                    return bg;
+
+                // Scale every channel (the window's colours are premultiplied by alpha)
+                return new Color(
+                    (byte)(bg.R * BackgroundFade),
+                    (byte)(bg.G * BackgroundFade),
+                    (byte)(bg.B * BackgroundFade),
+                    (byte)(bg.A * BackgroundFade)
+                );
+            }
+        }
+
         /// <summary>Draws the image on the overlay using the specified view.</summary>
-        public void Draw(IDrawable? image, View view, Color background)
+        /// <param name="drawExtras">Draws anything else on top of the image (using the image's view).</param>
+        public void Draw(
+            IDrawable? image,
+            View view,
+            Color background,
+            Action<IRenderTarget>? drawExtras = null
+        )
         {
             if (Window == null)
                 return;
 
             var size = Window.Size;
             var rect = ImageRect;
-            Window.Clear(Color.Transparent);
+            Window.Clear(FadedBackground);
 
             if (rect.Size.X <= 0 || rect.Size.Y <= 0)
             {
@@ -191,13 +352,18 @@ namespace vimage.Window
                     }
                 );
                 Window.Draw(image);
+                drawExtras?.Invoke(Window);
             }
 
             // The region takes effect immediately (unlike the drawing), so include where the image was last drawn too.
             // Prevents the previous frame from being cut off while it's still being shown.
             if (Revealed)
-                SetRegion(Union(LastDrawnRect, rect));
+                SetRegion(IsFullscreen ? FullRect : Union(LastDrawnRect, rect));
             LastDrawnRect = rect;
+
+            // Fade the blur along with the background colour
+            if (IsFullscreen && BlurEnabled && Revealed)
+                SetBlurOpacity(BackgroundFade);
 
             Window.Display();
         }
@@ -220,6 +386,7 @@ namespace vimage.Window
 
             Revealed = false;
             SetRegion(new IntRect());
+            HideBlur();
 
             // Shrink the overlay when not in use to reduce memory usage
             SetBounds(new IntRect(Bounds.Position, (1, 1)), false);
@@ -230,6 +397,8 @@ namespace vimage.Window
         {
             Bounds = bounds;
             Win32Window.SetWindowRect(Handle, bounds);
+            if (BlurEnabled && BlurHandle != IntPtr.Zero)
+                Win32Window.SetWindowRect(BlurHandle, bounds);
             if (dispatchEvents)
                 Window?.DispatchEvents();
         }
@@ -240,6 +409,14 @@ namespace vimage.Window
         public void Dispose()
         {
             Active = false;
+            FullscreenBackground = null;
+            BlurEnabled = false;
+            if (BlurHandle != IntPtr.Zero)
+            {
+                Win32Window.DestroyOverlayWindow(BlurHandle);
+                BlurHandle = IntPtr.Zero;
+                BlurOpacity = 0;
+            }
             if (Window == null)
                 return;
             Window.Dispose();

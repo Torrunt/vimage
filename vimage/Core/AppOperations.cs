@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using vimage.Window;
 using Action = vimage.Common.Action;
 
 namespace vimage.Core
@@ -10,18 +11,28 @@ namespace vimage.Core
     /// <param name="getAllStateArguments">Gets the arguments that recreate the current state of the window for duplication.</param>
     internal sealed class AppOperations(
         ViewerContext context,
+        WindowManager windowManager,
         Func<IEnumerable<string>> getAllStateArguments
     ) : Module(context)
     {
+        private readonly WindowManager WindowManager = windowManager;
         private readonly Func<IEnumerable<string>> GetAllStateArguments = getAllStateArguments;
 
         public override void Setup()
         {
-            AddAction(Action.Close, () => Context.CloseNextTick = true);
+            AddAction(Action.Close, Close);
             AddAction(Action.ExitAll, ExitAllInstances);
             AddAction(Action.VisitWebsite, VisitWebsite);
             AddAction(Action.OpenDuplicateImage, () => OpenDuplicateWindow());
             AddAction(Action.OpenFullDuplicateImage, () => OpenDuplicateWindow(true));
+        }
+
+        private void Close()
+        {
+            if (WindowManager.Fullscreen)
+                WindowManager.ExitFullscreen();
+            else
+                Context.CloseNextTick = true;
         }
 
         /// <param name="full">Whether to keep the current state (size, position, zoom, etc) in the new window.</param>
