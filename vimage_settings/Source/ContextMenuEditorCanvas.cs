@@ -10,9 +10,10 @@ namespace vimage_settings
         public ContextMenuRow GhostItem = new();
         public Rectangle SelectionRect = new()
         {
-            Height = 4,
-            Fill = System.Windows.Media.Brushes.Black,
-            Opacity = 0.5f,
+            Height = 3,
+            Fill = System.Windows.Media.Brushes.DodgerBlue,
+            RadiusX = 1.5,
+            RadiusY = 1.5,
         };
         public int InsertAtIndex = -1;
 
@@ -28,6 +29,9 @@ namespace vimage_settings
 
         public void SetupGhost(ContextMenuRow item)
         {
+            if (TryFindResource("AccentFillColorDefaultBrush") is System.Windows.Media.Brush accent)
+                SelectionRect.Fill = accent;
+
             if (GhostItem.Parent != null)
                 return;
 

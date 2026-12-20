@@ -1,0 +1,128 @@
+﻿<UserControl
+    x:Class="vimage_settings.Display"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="clr-namespace:vimage_settings"
+    mc:Ignorable="d"
+    d:DesignHeight="650"
+    d:DesignWidth="600"
+>
+    <StackPanel>
+        <TextBlock Text="Image quality" Style="{StaticResource SectionHeader}" Margin="1,0,0,8" />
+        <local:SettingsCard
+            Icon="&#xE790;"
+            Header="Smoothing"
+            Description="Smooth images when they're scaled."
+        >
+            <CheckBox
+                x:Name="SmoothingCheckBox"
+                Style="{StaticResource ToggleSwitch}"
+                IsChecked="{Binding SmoothingDefault}"
+            />
+        </local:SettingsCard>
+        <local:SettingsCard
+            Style="{StaticResource ChildCard}"
+            IsEnabled="{Binding IsChecked, ElementName=SmoothingCheckBox}"
+            Header="Don't smooth images smaller than"
+            Description="Smoothing is off by default for images smaller than this (eg: pixel art)."
+        >
+            <local:NumberBox Value="{Binding SmoothingMinImageSize}" Minimum="0" Suffix="px" />
+        </local:SettingsCard>
+        <local:SettingsCard
+            Style="{StaticResource ChildCard}"
+            IsEnabled="{Binding IsChecked, ElementName=SmoothingCheckBox}"
+            Header="Mipmapping"
+            Description="Reduces aliasing when zoomed out."
+        >
+            <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding Mipmapping}" />
+        </local:SettingsCard>
+
+        <TextBlock Text="Sizing" Style="{StaticResource SectionHeader}" />
+        <local:SettingsCard
+            Icon="&#xE740;"
+            Header="Next/previous image sizing"
+            Description="How the image is sized when using next/previous image."
+        >
+            <ComboBox
+                SelectedIndex="{Binding ImageSizing, Converter={StaticResource EnumConverter}}"
+                MinWidth="160"
+            >
+                <ComboBoxItem Content="Fit width" />
+                <ComboBoxItem Content="Fit height" />
+                <ComboBoxItem Content="Fit auto" />
+                <ComboBoxItem Content="Keep zoom" />
+                <ComboBoxItem Content="Full size" />
+            </ComboBox>
+        </local:SettingsCard>
+        <local:SettingsCard
+            Icon="&#xE7F4;"
+            Header="Limit images to monitor"
+            Description="Applied when opening or resetting an image."
+        >
+            <ComboBox
+                SelectedIndex="{Binding LimitImagesToMonitor, Converter={StaticResource EnumConverter}}"
+                MinWidth="160"
+            >
+                <ComboBoxItem Content="None" />
+                <ComboBoxItem Content="Height" />
+                <ComboBoxItem Content="Width" />
+                <ComboBoxItem Content="Auto" />
+            </ComboBox>
+        </local:SettingsCard>
+        <local:SettingsCard
+            Icon="&#xE73F;"
+            Header="Min image size"
+            Description="Images smaller than this (in width or height) are scaled up to this size."
+        >
+            <local:NumberBox Value="{Binding MinImageSize}" Minimum="0" Suffix="px" />
+        </local:SettingsCard>
+
+        <TextBlock Text="Transparency" Style="{StaticResource SectionHeader}" />
+        <local:SettingsCard
+            Icon="&#xE91B;"
+            Header="Show background behind images with transparency"
+            Description="Images with partial transparency get a background behind them."
+        >
+            <CheckBox
+                Style="{StaticResource ToggleSwitch}"
+                IsChecked="{Binding BackgroundForImagesWithTransparencyDefault}"
+            />
+        </local:SettingsCard>
+        <local:SettingsCard
+            Style="{StaticResource ChildCard}"
+            Header="Background colour"
+            Description="The background for transparent images (when enabled)."
+        >
+            <local:ColorPickerButton Colour="{Binding BackgroundColour}" />
+        </local:SettingsCard>
+        <local:SettingsCard
+            Icon="&#xEF1F;"
+            Header="Transparency toggle value"
+            Description="The colour/transparency of the image when you press the 'Transparency Toggle' button."
+        >
+            <local:ColorPickerButton Colour="{Binding TransparencyToggleValue}" />
+        </local:SettingsCard>
+
+        <TextBlock Text="Animated images" Style="{StaticResource SectionHeader}" />
+        <local:SettingsCard
+            Icon="&#xEC57;"
+            Header="Playback speed adjustment"
+            Description="How much each speed up/slow down changes animation playback speed (-/+ by default)."
+        >
+            <local:NumberBox Value="{Binding AdjustPlaybackSpeedAmount}" Minimum="0" Suffix="%" />
+        </local:SettingsCard>
+
+        <TextBlock Text="Crop tool" Style="{StaticResource SectionHeader}" />
+        <local:SettingsCard Icon="&#xE7A8;" Header="Fill colour">
+            <local:ColorPickerButton Colour="{Binding CropToolFillColour}" />
+        </local:SettingsCard>
+        <local:SettingsCard Icon="&#xE7A8;" Header="Outline colour">
+            <local:ColorPickerButton Colour="{Binding CropToolOutlineColour}" />
+        </local:SettingsCard>
+        <local:SettingsCard Icon="&#xE7A8;" Header="Outline thickness">
+            <local:NumberBox Value="{Binding CropToolOutlineThickness}" Minimum="0" Suffix="px" />
+        </local:SettingsCard>
+    </StackPanel>
+</UserControl>

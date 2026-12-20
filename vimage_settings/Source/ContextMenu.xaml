@@ -5,116 +5,102 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:local="clr-namespace:vimage_settings"
-    xmlns:xctk="http://schemas.xceed.com/wpf/xaml/toolkit"
     mc:Ignorable="d"
     d:DesignHeight="450"
-    d:DesignWidth="450"
+    d:DesignWidth="600"
 >
-    <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="35" />
-            <RowDefinition Height="*" />
-            <RowDefinition Height="35" />
-        </Grid.RowDefinitions>
-
-        <DockPanel Margin="4">
-            <CheckBox
-                IsChecked="{Binding ContextMenuShowMargin}"
-                Grid.Row="0"
-                Content="Checkboxes"
-                ToolTip="Show checkboxes/margin for the main Context Menu."
-                Margin="0"
-                VerticalAlignment="Center"
-            />
-            <CheckBox
-                IsChecked="{Binding ContextMenuShowMarginSub}"
-                Grid.Row="0"
-                Content="Sub Checkboxes"
-                ToolTip="Show checkboxes/margin for submenus in the Context Menu."
-                Margin="10,0,0,0"
-                VerticalAlignment="Center"
-            />
-            <DockPanel
-                HorizontalAlignment="Right"
-                ToolTip="Where the Animation items will be inserted in the Context Menu if an animated gif is opened."
+    <DockPanel>
+        <!-- Options -->
+        <StackPanel DockPanel.Dock="Top">
+            <local:SettingsCard
+                Icon="&#xE73A;"
+                Header="Checkboxes"
+                Description="Show checkboxes/margin in the main context menu and its submenus."
             >
-                <Label Content="Insert animation menu at" />
-                <xctk:IntegerUpDown
+                <StackPanel Orientation="Horizontal">
+                    <CheckBox Content="Menu" IsChecked="{Binding ContextMenuShowMargin}" />
+                    <CheckBox
+                        Content="Submenus"
+                        IsChecked="{Binding ContextMenuShowMarginSub}"
+                        Margin="12,0,0,0"
+                    />
+                </StackPanel>
+            </local:SettingsCard>
+            <local:SettingsCard
+                Icon="&#xE786;"
+                Header="Insert animation menu at"
+                Description="Where the Animation items are inserted in the context menu when an animated image is open."
+            >
+                <local:NumberBox
                     Value="{Binding ContextMenu_Animation_InsertAtIndex}"
                     Minimum="0"
-                    Margin="5,0,5,0"
-                    Width="45"
-                    HorizontalAlignment="Right"
                 />
-            </DockPanel>
+            </local:SettingsCard>
+        </StackPanel>
+
+        <!-- Actions -->
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+            <Button Click="Add_Click" ToolTip="Add an item below the selected one">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE710;" Style="{StaticResource Glyph}" Margin="0,0,8,0" />
+                    <TextBlock Text="Add item" />
+                </StackPanel>
+            </Button>
+            <Button DockPanel.Dock="Right" Click="Default_Click">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE777;" Style="{StaticResource Glyph}" Margin="0,0,8,0" />
+                    <TextBlock Text="Reset to default" />
+                </StackPanel>
+            </Button>
+            <TextBlock
+                Style="{StaticResource SecondaryText}"
+                VerticalAlignment="Center"
+                Margin="12,0"
+                Text="Drag items by the handle to reorder. Drag right to make a submenu. Name an item '-' for a separator."
+            />
         </DockPanel>
 
-        <TabControl Name="Tabs" Grid.Row="1" Background="#FFF0F0F0">
+        <TabControl Name="Tabs" Margin="0,8,0,0">
             <TabItem Header="General">
-                <ScrollViewer
-                    Name="ContextMenuItems_GeneralScroll"
-                    VerticalScrollBarVisibility="Auto"
+                <Border
+                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="4"
+                    Padding="0,1"
                 >
-                    <Grid>
-                        <StackPanel Name="ContextMenuItems_General" />
-                        <local:ContextMenuEditorCanvas x:Name="ContextMenuItems_GeneralCanvas" />
-                    </Grid>
-                </ScrollViewer>
+                    <ScrollViewer
+                        Name="ContextMenuItems_GeneralScroll"
+                        VerticalScrollBarVisibility="Auto"
+                        Focusable="False"
+                    >
+                        <Grid Margin="0,0,16,0">
+                            <StackPanel Name="ContextMenuItems_General" />
+                            <local:ContextMenuEditorCanvas x:Name="ContextMenuItems_GeneralCanvas" />
+                        </Grid>
+                    </ScrollViewer>
+                </Border>
             </TabItem>
             <TabItem Header="Animation">
-                <ScrollViewer
-                    Name="ContextMenuItems_AnimationScroll"
-                    VerticalScrollBarVisibility="Auto"
+                <Border
+                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="4"
+                    Padding="0,1"
                 >
-                    <Grid>
-                        <StackPanel Name="ContextMenuItems_Animation" />
-                        <local:ContextMenuEditorCanvas x:Name="ContextMenuItems_AnimationCanvas" />
-                    </Grid>
-                </ScrollViewer>
+                    <ScrollViewer
+                        Name="ContextMenuItems_AnimationScroll"
+                        VerticalScrollBarVisibility="Auto"
+                        Focusable="False"
+                    >
+                        <Grid Margin="0,0,16,0">
+                            <StackPanel Name="ContextMenuItems_Animation" />
+                            <local:ContextMenuEditorCanvas x:Name="ContextMenuItems_AnimationCanvas" />
+                        </Grid>
+                    </ScrollViewer>
+                </Border>
             </TabItem>
         </TabControl>
-
-        <Button
-            Grid.Row="2"
-            Width="24"
-            Height="24"
-            HorizontalAlignment="Left"
-            Margin="5"
-            BorderBrush="#FFACACAC"
-            Click="Add_Click"
-        >
-            <Button.Content>
-                <Viewbox Width="12" Height="12">
-                    <Grid>
-                        <Path
-                            Stroke="DimGray"
-                            StrokeThickness="2"
-                            StrokeStartLineCap="Round"
-                            StrokeEndLineCap="Round"
-                            Data="M5 12h14"
-                            Stretch="Fill"
-                        />
-                        <Path
-                            Stroke="DimGray"
-                            StrokeThickness="2"
-                            StrokeStartLineCap="Round"
-                            StrokeEndLineCap="Round"
-                            Data="M12 5v14"
-                            Stretch="Fill"
-                        />
-                    </Grid>
-                </Viewbox>
-            </Button.Content>
-        </Button>
-        <Button
-            Grid.Row="2"
-            Width="70"
-            Height="25"
-            HorizontalAlignment="Right"
-            Margin="5"
-            Click="Default_Click"
-        >
-            Default
-        </Button>
-    </Grid>
+    </DockPanel>
 </UserControl>

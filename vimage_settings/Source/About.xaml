@@ -7,49 +7,82 @@
     xmlns:local="clr-namespace:vimage_settings"
     mc:Ignorable="d"
     d:DesignHeight="400"
-    d:DesignWidth="450"
-    Margin="2"
+    d:DesignWidth="600"
 >
     <StackPanel>
-        <DockPanel>
-            <Label Content="vimage" FontWeight="SemiBold" FontSize="26" />
-            <Label
-                x:Name="VersionLabel"
-                FontSize="18"
-                HorizontalAlignment="Right"
-                VerticalAlignment="Center"
-            />
-        </DockPanel>
-        <TextBlock VerticalAlignment="Center" Margin="5,0,0,0" LineHeight="20">
-            A simplistic image viewer for Windows.
-            <LineBreak /><LineBreak />
-            <Hyperlink
-                NavigateUri="http://torrunt.net/vimage"
-                RequestNavigate="Hyperlink_RequestNavigate"
-            >
-                torrunt.net/vimage
-            </Hyperlink>
-            <LineBreak />
-            <Hyperlink
-                NavigateUri="http://github.com/Torrunt/vimage"
-                RequestNavigate="Hyperlink_RequestNavigate"
-            >
-                github.com/Torrunt/vimage
-            </Hyperlink>
-            <LineBreak /><LineBreak />
-            Created by Corey Zeke Womack (Torrunt) - <Hyperlink
-                NavigateUri="mailto:me@torrunt.net"
-                RequestNavigate="Hyperlink_RequestNavigate"
-            >
-                me@torrunt.net
-            </Hyperlink>
-            <LineBreak />
-            Image Loading via Magick.NET - <Hyperlink
-                NavigateUri="https://github.com/dlemstra/Magick.NET"
-                RequestNavigate="Hyperlink_RequestNavigate"
-            >
-                github.com/dlemstra/Magick.NET
-            </Hyperlink>
-        </TextBlock>
+        <Border
+            Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="4"
+            Padding="20"
+        >
+            <DockPanel>
+                <Image
+                    x:Name="AppIcon"
+                    Width="64"
+                    Height="64"
+                    Margin="0,0,20,0"
+                    RenderOptions.BitmapScalingMode="HighQuality"
+                />
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="vimage" FontSize="28" FontWeight="SemiBold" />
+                    <TextBlock
+                        x:Name="VersionLabel"
+                        Style="{StaticResource SecondaryText}"
+                        FontSize="14"
+                    />
+                    <TextBlock Text="A simplistic image viewer for Windows." Margin="0,6,0,0" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <TextBlock Text="Links" Style="{StaticResource SectionHeader}" />
+        <local:SettingsCard Icon="&#xE774;" Header="Website">
+            <TextBlock>
+                <Hyperlink
+                    NavigateUri="https://torrunt.net/vimage"
+                    RequestNavigate="Hyperlink_RequestNavigate"
+                >
+                    torrunt.net/vimage
+                </Hyperlink>
+            </TextBlock>
+        </local:SettingsCard>
+        <local:SettingsCard
+            Icon="&#xE943;"
+            Header="Source code"
+            Description="Report issues and suggest features on GitHub."
+        >
+            <TextBlock>
+                <Hyperlink
+                    NavigateUri="https://github.com/Torrunt/vimage"
+                    RequestNavigate="Hyperlink_RequestNavigate"
+                >
+                    github.com/Torrunt/vimage
+                </Hyperlink>
+            </TextBlock>
+        </local:SettingsCard>
+
+        <TextBlock Text="Credits" Style="{StaticResource SectionHeader}" />
+        <local:SettingsCard Icon="&#xE77B;" Header="Created by Corey Zeke Womack (Torrunt)">
+            <TextBlock>
+                <Hyperlink
+                    NavigateUri="mailto:me@torrunt.net"
+                    RequestNavigate="Hyperlink_RequestNavigate"
+                >
+                    me@torrunt.net
+                </Hyperlink>
+            </TextBlock>
+        </local:SettingsCard>
+        <local:SettingsCard Icon="&#xEB9F;" Header="Image loading via Magick.NET">
+            <TextBlock>
+                <Hyperlink
+                    NavigateUri="https://github.com/dlemstra/Magick.NET"
+                    RequestNavigate="Hyperlink_RequestNavigate"
+                >
+                    github.com/dlemstra/Magick.NET
+                </Hyperlink>
+            </TextBlock>
+        </local:SettingsCard>
     </StackPanel>
 </UserControl>

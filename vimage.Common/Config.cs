@@ -110,8 +110,8 @@ namespace vimage.Common
         public int MaxAnimations { get; set; } = 8;
         public int MaxTextureSize { get; set; } = 10000;
 
-        public int SettingsAppWidth { get; set; } = 600;
-        public int SettingsAppHeight { get; set; } = 550;
+        public int SettingsWindowWidth { get; set; } = 900;
+        public int SettingsWindowHeight { get; set; } = 650;
 
         public SortBy DefaultSortBy { get; set; } = SortBy.Folder;
         public SortDirection DefaultSortDir { get; set; } = SortDirection.Folder;

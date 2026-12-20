@@ -6,56 +6,49 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:local="clr-namespace:vimage_settings"
     mc:Ignorable="d"
-    d:DesignHeight="30"
-    d:DesignWidth="450"
+    d:DesignHeight="48"
+    d:DesignWidth="600"
 >
-    <Grid Margin="2">
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="4*" />
-            <ColumnDefinition Width="24" />
-        </Grid.ColumnDefinitions>
+    <Border
+        Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+        BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+        BorderThickness="1"
+        CornerRadius="4"
+        Padding="8,6"
+        Margin="0,0,0,4"
+    >
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="2*" />
+                <ColumnDefinition Width="5*" />
+                <ColumnDefinition Width="40" />
+            </Grid.ColumnDefinitions>
 
-        <TextBox
-            Name="ItemName"
-            Grid.Column="0"
-            Height="25"
-            VerticalContentAlignment="Center"
-            VerticalAlignment="Center"
-            CharacterCasing="Upper"
-            Margin="0,0,2,0"
-        />
-        <TextBox
-            Name="ItemAction"
-            Grid.Column="1"
-            Height="25"
-            VerticalContentAlignment="Center"
-            VerticalAlignment="Center"
-            Margin="0,0,2,0"
-        />
-        <Button Grid.Column="3" Width="24" Height="25" BorderBrush="#FFACACAC" Click="Delete_Click">
-            <Button.Content>
-                <Viewbox Width="12" Height="12">
-                    <Grid>
-                        <Path
-                            Stroke="DimGray"
-                            StrokeThickness="2"
-                            StrokeStartLineCap="Round"
-                            StrokeEndLineCap="Round"
-                            Data="M18 6 6 18"
-                            Stretch="Fill"
-                        />
-                        <Path
-                            Stroke="DimGray"
-                            StrokeThickness="2"
-                            StrokeStartLineCap="Round"
-                            StrokeEndLineCap="Round"
-                            Data="m6 6 12 12"
-                            Stretch="Fill"
-                        />
-                    </Grid>
-                </Viewbox>
-            </Button.Content>
-        </Button>
-    </Grid>
+            <TextBox
+                Name="ItemName"
+                Grid.Column="0"
+                VerticalContentAlignment="Center"
+                VerticalAlignment="Center"
+                CharacterCasing="Upper"
+                Margin="0,0,4,0"
+            />
+            <TextBox
+                Name="ItemAction"
+                Grid.Column="1"
+                VerticalContentAlignment="Center"
+                VerticalAlignment="Center"
+                FontFamily="Consolas"
+                Margin="4,0,0,0"
+            />
+            <Button
+                Grid.Column="2"
+                Style="{StaticResource SubtleButton}"
+                HorizontalAlignment="Right"
+                ToolTip="Delete action"
+                Click="Delete_Click"
+            >
+                <TextBlock Text="&#xE74D;" Style="{StaticResource Glyph}" />
+            </Button>
+        </Grid>
+    </Border>
 </UserControl>

@@ -1,0 +1,55 @@
+﻿<UserControl
+    x:Class="vimage_settings.NumberBox"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Width="140"
+    IsTabStop="False"
+    Focusable="False"
+>
+    <Border Style="{StaticResource InputFrame}" SnapsToDevicePixels="True">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBox
+                x:Name="Input"
+                Style="{StaticResource BareTextBox}"
+                PreviewKeyDown="Input_PreviewKeyDown"
+                LostKeyboardFocus="Input_LostKeyboardFocus"
+                PreviewMouseWheel="Input_PreviewMouseWheel"
+            />
+            <TextBlock
+                x:Name="SuffixText"
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                Margin="0,0,4,1"
+                IsHitTestVisible="False"
+                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+            />
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="0,0,3,0">
+                <RepeatButton
+                    Style="{StaticResource SubtleButton}"
+                    Padding="0"
+                    MinWidth="24"
+                    MinHeight="24"
+                    Focusable="False"
+                    Click="Up_Click"
+                >
+                    <TextBlock Text="&#xE70E;" Style="{StaticResource Glyph}" FontSize="10" />
+                </RepeatButton>
+                <RepeatButton
+                    Style="{StaticResource SubtleButton}"
+                    Padding="0"
+                    MinWidth="24"
+                    MinHeight="24"
+                    Focusable="False"
+                    Click="Down_Click"
+                >
+                    <TextBlock Text="&#xE70D;" Style="{StaticResource Glyph}" FontSize="10" />
+                </RepeatButton>
+            </StackPanel>
+        </Grid>
+    </Border>
+</UserControl>
