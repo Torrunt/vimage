@@ -490,4 +490,95 @@
         <Setter Property="CornerRadius" Value="4" />
         <Setter Property="Padding" Value="14,10" />
     </Style>
+
+    <Style x:Key="SelectorBarItem" TargetType="TabItem">
+        <Setter
+            Property="FocusVisualStyle"
+            Value="{DynamicResource DefaultControlFocusVisualStyle}"
+        />
+        <Setter Property="Padding" Value="12,6" />
+        <Setter Property="Margin" Value="0,0,4,0" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TabItem">
+                    <Grid>
+                        <Border
+                            x:Name="Bd"
+                            Background="Transparent"
+                            CornerRadius="4"
+                            Padding="{TemplateBinding Padding}"
+                            Margin="0,0,0,4"
+                        >
+                            <ContentPresenter
+                                x:Name="HeaderHost"
+                                ContentSource="Header"
+                                HorizontalAlignment="Center"
+                                TextElement.Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                            />
+                        </Border>
+                        <Border
+                            x:Name="Pill"
+                            Height="3"
+                            CornerRadius="1.5"
+                            HorizontalAlignment="Stretch"
+                            VerticalAlignment="Bottom"
+                            Margin="0,0,0,2"
+                            Background="{DynamicResource AccentFillColorDefaultBrush}"
+                            Visibility="Collapsed"
+                        />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter
+                                TargetName="Bd"
+                                Property="Background"
+                                Value="{DynamicResource SubtleFillColorSecondaryBrush}"
+                            />
+                            <Setter
+                                TargetName="HeaderHost"
+                                Property="TextElement.Foreground"
+                                Value="{DynamicResource TextFillColorPrimaryBrush}"
+                            />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Pill" Property="Visibility" Value="Visible" />
+                            <Setter
+                                TargetName="HeaderHost"
+                                Property="TextElement.Foreground"
+                                Value="{DynamicResource TextFillColorPrimaryBrush}"
+                            />
+                            <Setter
+                                TargetName="HeaderHost"
+                                Property="TextElement.FontWeight"
+                                Value="SemiBold"
+                            />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="SelectorBar" TargetType="TabControl">
+        <Setter Property="ItemContainerStyle" Value="{StaticResource SelectorBarItem}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TabControl">
+                    <DockPanel>
+                        <StackPanel
+                            DockPanel.Dock="Top"
+                            Orientation="Horizontal"
+                            IsItemsHost="True"
+                            Margin="0,0,0,6"
+                            KeyboardNavigation.TabIndex="1"
+                        />
+                        <ContentPresenter
+                            x:Name="PART_SelectedContentHost"
+                            ContentSource="SelectedContent"
+                        />
+                    </DockPanel>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
 </ResourceDictionary>
