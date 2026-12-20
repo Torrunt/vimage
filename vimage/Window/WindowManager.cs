@@ -418,6 +418,10 @@ namespace vimage.Window
                 Fullscreen = true;
                 Overlay.FadeBackground(1);
                 OpenAnimating = true;
+
+                // Make the overlay clickable again
+                Overlay.SetClickThroughAble(ClickThroughAble);
+                Win32Window.SetClickThroughAble(Window.NativeHandle, true);
                 return;
             }
 
@@ -487,6 +491,10 @@ namespace vimage.Window
             ExitingFullscreen = true;
             Overlay.FadeBackground(0);
             LastSmoothZoomTicks = 0; // move the image back as soon as the fade has finished
+
+            // Make the window clickable again
+            Overlay.SetClickThroughAble(true);
+            Win32Window.SetClickThroughAble(Window.NativeHandle, ClickThroughAble);
         }
 
         /// <summary>Stops showing the fullscreen background (the image is moved back to the window by EndSmoothZoom).</summary>
@@ -494,6 +502,7 @@ namespace vimage.Window
         {
             ExitingFullscreen = false;
             Overlay?.ExitFullscreen(AlwaysOnTop);
+            Overlay?.SetClickThroughAble(ClickThroughAble);
             Win32Window.SetClickThroughAble(Window.NativeHandle, ClickThroughAble);
 
             // Redraw the overlay without the background before moving the image back to the window
