@@ -34,6 +34,7 @@ namespace vimage.Common
         ToggleAlwaysOnTop,
         ToggleClickThroughAble,
         ToggleTitleBar,
+        ToggleFullscreen,
 
         PauseAnimation,
         PrevFrame,
@@ -100,6 +101,7 @@ namespace vimage.Common
             Action.ToggleAlwaysOnTop,
             Action.ToggleClickThroughAble,
             Action.ToggleTitleBar,
+            Action.ToggleFullscreen,
             Action.OpenAtLocation,
             Action.Delete,
             Action.Copy,

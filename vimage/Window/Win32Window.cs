@@ -52,6 +52,54 @@ namespace vimage.Window
             DwmEnableBlurBehindWindow(hWnd, ref bb);
         }
 
+        // Blur Behind Window
+        [StructLayout(LayoutKind.Sequential)]
+        private struct ACCENT_POLICY
+        {
+            public int AccentState;
+            public int AccentFlags;
+            public uint GradientColor;
+            public int AnimationId;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct WINDOWCOMPOSITIONATTRIBDATA
+        {
+            public int Attrib;
+            public IntPtr pvData;
+            public int cbData;
+        }
+
+        [LibraryImport("user32.dll")]
+        private static partial int SetWindowCompositionAttribute(
+            IntPtr hWnd,
+            ref WINDOWCOMPOSITIONATTRIBDATA data
+        );
+
+        private const int WCA_ACCENT_POLICY = 19;
+        private const int ACCENT_DISABLED = 0;
+        private const int ACCENT_ENABLE_BLURBEHIND = 3;
+
+        /// <summary>Blurs (or stops blurring) whatever is behind the transparent parts of the window.</summary>
+        public static unsafe void SetBlurBehind(IntPtr hWnd, bool enabled)
+        {
+            var accent = new ACCENT_POLICY
+            {
+                AccentState = enabled ? ACCENT_ENABLE_BLURBEHIND : ACCENT_DISABLED,
+            };
+            var data = new WINDOWCOMPOSITIONATTRIBDATA
+            {
+                Attrib = WCA_ACCENT_POLICY,
+                pvData = (IntPtr)(&accent),
+                cbData = sizeof(ACCENT_POLICY),
+            };
+            _ = SetWindowCompositionAttribute(hWnd, ref data);
+
+            // Make sure the window still supports transparency
+            if (!enabled)
+                EnableTransparency(hWnd);
+        }
+
         // Show/Hide in Taskbar
         [LibraryImport("user32.dll", EntryPoint = "GetWindowLongPtrW", SetLastError = true)]
         private static partial nint GetWindowLongPtr(nint hWnd, int nIndex);
@@ -312,7 +360,7 @@ namespace vimage.Window
             );
         }
 
-        // Overlay Window (used for smooth zooming)
+        // Overlay Window
         [StructLayout(LayoutKind.Sequential)]
         private struct WNDCLASSEX
         {
@@ -458,6 +506,85 @@ namespace vimage.Window
         }
 
         public static void DestroyOverlayWindow(IntPtr hWnd) => _ = DestroyWindow(hWnd);
+
+        // Blur Window (behind the fullscreen overlay)
+        [LibraryImport("gdi32.dll")]
+        private static partial IntPtr GetStockObject(int i);
+
+        [LibraryImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool SetLayeredWindowAttributes(
+            IntPtr hWnd,
+            uint crKey,
+            byte bAlpha,
+            uint dwFlags
+        );
+
+        private const string BLUR_CLASS_NAME = "vimage_blur";
+        private const int BLACK_BRUSH = 4;
+        private const uint LWA_ALPHA = 0x2;
+        private static bool BlurClassRegistered = false;
+
+        [UnmanagedCallersOnly]
+        private static IntPtr BlurWndProc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam) =>
+            DefWindowProc(hWnd, msg, wParam, lParam);
+
+        /// <summary>
+        /// Creates a hidden, click-through window (that never takes focus and has no taskbar icon) that blurs whatever is behind it.
+        /// This allows fading the blur effect in/out by adjusting the opacity of this window.
+        /// </summary>
+        public static unsafe IntPtr CreateBlurWindow(IntPtr owner)
+        {
+            var instance = GetModuleHandle(null);
+            if (!BlurClassRegistered)
+            {
+                var windowClass = new WNDCLASSEX
+                {
+                    cbSize = (uint)Marshal.SizeOf<WNDCLASSEX>(),
+                    lpfnWndProc = (IntPtr)
+                        (delegate* unmanaged<IntPtr, uint, IntPtr, IntPtr, IntPtr>)&BlurWndProc,
+                    hInstance = instance,
+                    hbrBackground = GetStockObject(BLACK_BRUSH), // transparent black (shows the blur)
+                    lpszClassName = Marshal.StringToHGlobalUni(BLUR_CLASS_NAME),
+                };
+                _ = RegisterClassEx(windowClass);
+                BlurClassRegistered = true;
+            }
+
+            var hWnd = CreateWindowEx(
+                WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED | WS_EX_TRANSPARENT,
+                BLUR_CLASS_NAME,
+                "vimage",
+                WS_POPUP,
+                0,
+                0,
+                1,
+                1,
+                owner,
+                IntPtr.Zero,
+                instance,
+                IntPtr.Zero
+            );
+            if (hWnd == IntPtr.Zero)
+                return hWnd;
+
+            SetWindowOpacity(hWnd, 0);
+            SetBlurBehind(hWnd, true);
+            return hWnd;
+        }
+
+        /// <summary>Sets the opacity of a layered window (0-1).</summary>
+        public static void SetWindowOpacity(IntPtr hWnd, float opacity) =>
+            _ = SetLayeredWindowAttributes(
+                hWnd,
+                0,
+                (byte)Math.Clamp(opacity * 255, 0, 255),
+                LWA_ALPHA
+            );
+
+        /// <summary>Shows/hides a window without activating it.</summary>
+        public static void SetWindowVisible(IntPtr hWnd, bool visible) =>
+            _ = ShowWindow(hWnd, visible ? SW_SHOWNOACTIVATE : SW_HIDE);
 
         /// <summary>Sets the position and size of a borderless window without activating it.</summary>
         public static void SetWindowRect(IntPtr hWnd, IntRect rect) =>

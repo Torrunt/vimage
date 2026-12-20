@@ -76,7 +76,7 @@ namespace vimage
                 new AnimationController(Context),
                 new SVGRenderer(Context, transform, Appearance),
                 new FileOperations(Context, loader, folder),
-                new AppOperations(Context, GetStateArguments),
+                new AppOperations(Context, WindowManager, GetStateArguments),
             ];
             foreach (var module in Modules)
                 module.Setup();
@@ -105,8 +105,9 @@ namespace vimage
             if (args.Length > 1)
                 Context.Arguments.ApplyArguments(args, true);
 
-            // Display Window
-            WindowManager.ApplyNext();
+            // Open the window (skip open animation for duplicate windows)
+            WindowManager.Open(animate: args.Length <= 1);
+
             Redraw();
             Context.Updated = false;
             Window.SetActive();
@@ -146,7 +147,7 @@ namespace vimage
 
                 if (Context.CloseNextTick)
                 {
-                    Window.Close();
+                    Close();
                     break;
                 }
 
@@ -189,13 +190,14 @@ namespace vimage
 
         private void Redraw()
         {
-            // Image is being shown on the smooth zoom overlay instead
+            // Image is being shown on the overlay window instead
             if (WindowManager.Overlay?.Active == true)
             {
                 WindowManager.Overlay.Draw(
                     Context.Image as IDrawable,
                     Window.GetView(),
-                    Appearance.ClearColour
+                    Appearance.ClearColour,
+                    DrawModules
                 );
                 return;
             }
@@ -205,10 +207,16 @@ namespace vimage
             if (Context.Image is IDrawable drawable)
                 Window.Draw(drawable);
             // Draw Other
-            foreach (var module in Modules)
-                module.Draw();
+            DrawModules(Window);
             // Update the window
             Window.Display();
+        }
+
+        /// <summary>Draws anything the modules draw on top of the image.</summary>
+        private void DrawModules(IRenderTarget target)
+        {
+            foreach (var module in Modules)
+                module.Draw(target);
         }
 
         private void OnConfigReloaded()
@@ -236,8 +244,19 @@ namespace vimage
         private IEnumerable<string> GetStateArguments() =>
             Modules.SelectMany(module => module.GetStateArguments());
 
-        private void OnWindowClosed(object? sender, EventArgs e)
+        private void OnWindowClosed(object? sender, EventArgs e) => Close();
+
+        private bool Closing = false;
+
+        /// <summary>Closes vimage (after playing the close animation if enabled).</summary>
+        private void Close()
         {
+            if (Closing)
+                return;
+            Closing = true;
+
+            if (Context.Image != null)
+                WindowManager.AwaitCloseAnimation();
             Window.Close();
         }
 

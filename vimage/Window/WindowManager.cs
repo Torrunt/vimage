@@ -1,10 +1,13 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
+using System.Threading;
 using SFML.Graphics;
 using SFML.System;
 using SFML.Window;
 using vimage.Core;
+using vimage.Display;
 using vimage.Input;
 using Action = vimage.Common.Action;
 
@@ -45,10 +48,10 @@ namespace vimage.Window
         public bool DragLimitToBoundsMod = false;
 
         /// <summary>
-        /// Draws the image while it's being zoomed around its center (when SmoothZoom is on),
-        /// so the main window doesn't have to move/resize every step which can cause jittering.
+        /// Draws the image instead of the main window in fullscreen mode or during zooming and window animations (if UseOverlay is enabled).
+        /// This prevents the main window from having to move/resize every step which can cause jittering.
         /// </summary>
-        public ZoomOverlay? Overlay { get; private set; }
+        public OverlayWindow? Overlay { get; private set; }
 
         /// <summary>If true; the next update is a zoom that moves the window (and will use the zoom overlay if enabled).</summary>
         public bool SmoothZoomPending = false;
@@ -56,6 +59,24 @@ namespace vimage.Window
         /// <summary>How long after the last zoom step until the image is moved back to the main window.</summary>
         private const long SmoothZoomIdleTimeout = 300;
         private long LastSmoothZoomTicks = 0;
+
+        /// <summary>
+        /// If true; the image is always drawn on the overlay, which covers the monitor with a background colour.
+        /// The main window still moves/resizes as normal (so everything else works the same) but is kept invisible and click-through.
+        /// </summary>
+        public bool Fullscreen { get; private set; }
+
+        private bool OpenInFullscreen = false;
+        private bool Opened = false;
+
+        /// <summary>If true; the overlay is showing the open animation.</summary>
+        private bool OpenAnimating = false;
+
+        /// <summary>If true; fullscreen has been exited and the background is fading out (still drawn on the overlay).</summary>
+        private bool ExitingFullscreen = false;
+
+        private Color FullscreenBackgroundColour =>
+            ColourUtils.ParseHexColour(Config.FullscreenBackgroundColour);
 
         /// <summary>Where the image is on the screen (the window position unless it's being shown on the overlay).</summary>
         public Vector2i ImagePosition =>
@@ -78,6 +99,7 @@ namespace vimage.Window
         public override void Setup()
         {
             ShowTitleBar = Config.ShowTitleBar;
+            OpenInFullscreen = Config.Fullscreen;
             if (ShowTitleBar)
                 Win32Window.TitleBarSetVisible(Window, true);
 
@@ -105,6 +127,11 @@ namespace vimage.Window
                 isChecked: () => ClickThroughAble
             );
             AddAction(Action.ToggleTitleBar, () => ToggleTitleBar(), isChecked: () => ShowTitleBar);
+            AddAction(
+                Action.ToggleFullscreen,
+                () => ToggleFullscreen(),
+                isChecked: () => Fullscreen
+            );
 
             AddArgument<int>("-x", x => SetNextPosition(x, NextWindowPos.Y));
             AddArgument<int>("-y", y => SetNextPosition(NextWindowPos.X, y));
@@ -113,27 +140,44 @@ namespace vimage.Window
             AddToggleArgument("-clickThrough", ToggleClickThroughAble);
             AddToggleArgument("-titleBar", ToggleTitleBar);
             AddToggleArgument("-taskbarIcon", ToggleTaskBarIconVisible);
+            AddToggleArgument("-fullscreen", ToggleFullscreen);
 
             Window.MouseMoved += OnMouseMoved;
-            Window.LostFocus += (_, _) => EndSmoothZoom();
+            Window.LostFocus += OnLostFocus;
+            Window.GainedFocus += OnGainedFocus;
             Context.Actions.Starting += OnActionStarting;
-            UpdateSmoothZoomOverlay();
+            UpdateOverlay();
         }
 
         public override void OnConfigReloaded()
         {
             if (ShowTitleBar != Config.ShowTitleBar)
                 _ = ToggleTitleBar();
-            UpdateSmoothZoomOverlay();
+            UpdateOverlay();
+
+            if (Fullscreen)
+            {
+                Overlay?.SetFullscreenStyle(
+                    FullscreenBackgroundColour,
+                    Config.FullscreenBackgroundBlur
+                );
+                Context.Redraw();
+            }
         }
 
-        /// <summary>Sets up the smooth zoom overlay (if enabled).</summary>
-        private void UpdateSmoothZoomOverlay()
+        /// <summary>Creates the overlay window if it's needed (UseOverlay is on or in fullscreen), otherwise removes it.</summary>
+        private void UpdateOverlay()
         {
-            if (Config.SmoothZoom)
+            if (Config.UseOverlay || Fullscreen)
             {
-                Overlay ??= new ZoomOverlay(Window, Input.AttachWindow);
+                Overlay ??= new OverlayWindow(Window, Input.AttachWindow);
                 Overlay.Create();
+                Overlay.BackgroundFadeInSpeed = MathUtils.ToSpeed(
+                    Config.FullscreenBackgroundFadeInSpeed
+                );
+                Overlay.BackgroundFadeOutSpeed = MathUtils.ToSpeed(
+                    Config.FullscreenBackgroundFadeOutSpeed
+                );
             }
             else if (Overlay != null)
             {
@@ -166,15 +210,26 @@ namespace vimage.Window
 
         public override bool Update(float deltaTime)
         {
-            if (
-                Overlay?.Active == true
-                && !SmoothZoomPending
-                && Environment.TickCount64 - LastSmoothZoomTicks > SmoothZoomIdleTimeout
-            )
-                EndSmoothZoom();
+            bool redraw = false;
+            if (Overlay?.Active == true)
+            {
+                var speed = OpenAnimating ? Config.OpenAnimationSpeed : Config.ZoomAnimationSpeed;
+                redraw = Overlay.Animate(MathUtils.ToSpeed(speed), deltaTime);
+
+                if (
+                    !Fullscreen
+                    && !Overlay.Animating
+                    && !SmoothZoomPending
+                    && Environment.TickCount64 - LastSmoothZoomTicks > SmoothZoomIdleTimeout
+                )
+                {
+                    EndSmoothZoom();
+                    redraw = false;
+                }
+            }
 
             if (!Dragging)
-                return false;
+                return redraw;
             UpdateDrag();
             return true;
         }
@@ -297,13 +352,27 @@ namespace vimage.Window
         /// <summary>Updates the window to the next size and position.</summary>
         public void ApplyNext()
         {
+            if (Fullscreen && Overlay != null)
+            {
+                // Move the (invisible) window as normal and show the image at the same place on the overlay
+                bool animate = SmoothZoomPending && Config.ZoomAnimation;
+                SmoothZoomPending = false;
+                OpenAnimating = false;
+                Win32Window.SetWindowBounds(Window, NextWindowPos, NextWindowSize);
+                Window.Clear(Color.Transparent);
+                Window.Display();
+                Overlay.SetImageRect(NextWindowPos, NextWindowSize, animate);
+                return;
+            }
+
             if (SmoothZoomPending)
             {
                 // Show the zoom on the overlay instead (moved back to the window once zooming stops)
                 SmoothZoomPending = false;
+                OpenAnimating = false;
                 if (Overlay?.Active != true)
                     BeginSmoothZoom();
-                Overlay!.SetImageRect(NextWindowPos, NextWindowSize);
+                Overlay!.SetImageRect(NextWindowPos, NextWindowSize, Config.ZoomAnimation);
                 LastSmoothZoomTicks = Environment.TickCount64;
                 return;
             }
@@ -312,10 +381,234 @@ namespace vimage.Window
             Win32Window.SetWindowBounds(Window, NextWindowPos, NextWindowSize);
         }
 
+        /// <summary>Opens the window.</summary>
+        /// <param name="animate">If true; uses the open animation (if enabled).</param>
+        public void Open(bool animate)
+        {
+            Opened = true;
+            if (OpenInFullscreen)
+            {
+                Win32Window.SetWindowBounds(Window, NextWindowPos, NextWindowSize);
+                Window.Clear(Color.Transparent);
+                Window.Display();
+                EnterFullscreen(
+                    openAnimation: animate && CanAnimateOpenClose,
+                    // Only do the background fade on open if the open animation is also enabled
+                    fadeBackground: animate
+                        && Config.OpenCloseAnimation
+                        && Config.FullscreenBackgroundFade
+                );
+            }
+            else if (animate)
+                ApplyNextWithOpenAnimation();
+            else
+                ApplyNext();
+        }
+
+        public bool ToggleFullscreen(int val = -1)
+        {
+            if (!Opened)
+            {
+                // Not open yet (ie: set from launch argument)
+                OpenInFullscreen = val == -1 ? !OpenInFullscreen : val == 1;
+                return OpenInFullscreen;
+            }
+
+            if (val != -1 && Fullscreen == (val == 1))
+                return Fullscreen;
+
+            if (Fullscreen)
+                ExitFullscreen();
+            else
+                EnterFullscreen();
+            return Fullscreen;
+        }
+
+        /// <summary>Moves the image onto the overlay, which covers the monitor the image is on with a background colour.</summary>
+        public void EnterFullscreen(bool openAnimation = false, bool? fadeBackground = null)
+        {
+            if (Fullscreen)
+                return;
+
+            // Still fading out - fade back in instead
+            if (ExitingFullscreen && Overlay?.Active == true)
+            {
+                ExitingFullscreen = false;
+                Fullscreen = true;
+                Overlay.FadeBackground(1);
+
+                // Make the overlay clickable again
+                Overlay.SetClickThroughAble(ClickThroughAble);
+                Win32Window.SetClickThroughAble(Window.NativeHandle, true);
+                return;
+            }
+
+            EndSmoothZoom();
+            Fullscreen = true;
+            UpdateOverlay();
+
+            var pos = Window.Position;
+            var size = Window.Size;
+            var center = new Vector2i(pos.X + (int)(size.X / 2), pos.Y + (int)(size.Y / 2));
+            var monitor = MonitorUtils.GetCurrentBounds(center);
+
+            // Clicks go to the overlay instead (even off the monitor)
+            Win32Window.SetClickThroughAble(Window.NativeHandle, true);
+
+            Overlay!.BeginFullscreen(
+                monitor,
+                pos,
+                size,
+                FullscreenBackgroundColour,
+                Config.FullscreenBackgroundBlur,
+                ClickThroughAble
+            );
+            // Start open animation
+            if (openAnimation)
+            {
+                Overlay.SetDrawnRect((Vector2f)center, new Vector2f());
+                OpenAnimating = true;
+            }
+
+            // Fade the background in
+            var fade = fadeBackground ?? Config.FullscreenBackgroundFade;
+            Overlay.FadeBackground(1, from: fade ? 0 : 1);
+
+            // Make the overlay visible before anything is drawn on it
+            Overlay.Reveal();
+            Win32Window.WaitForComposition();
+            Win32Window.WaitForComposition();
+
+            // Draw the image on the overlay and clear the window in the same frame
+            Context.Redraw();
+            Window.Clear(Color.Transparent);
+            Window.Display();
+        }
+
+        /// <summary>Fades out the fullscreen background (if enabled), then moves the image back to the window.</summary>
+        public void ExitFullscreen()
+        {
+            if (!Fullscreen)
+                return;
+            Fullscreen = false;
+
+            if (Overlay?.Active != true)
+            {
+                FinishExitingFullscreen();
+                if (!Config.UseOverlay)
+                    UpdateOverlay();
+                return;
+            }
+
+            // No fade - move the image back to the window straight away
+            if (!Config.FullscreenBackgroundFade)
+            {
+                FinishExitingFullscreen();
+                EndSmoothZoom();
+                return;
+            }
+
+            ExitingFullscreen = true;
+            Overlay.FadeBackground(0);
+            LastSmoothZoomTicks = 0; // move the image back as soon as the fade has finished
+
+            // Make the window clickable again
+            Overlay.SetClickThroughAble(true);
+            Win32Window.SetClickThroughAble(Window.NativeHandle, ClickThroughAble);
+        }
+
+        /// <summary>Stops showing the fullscreen background (the image is moved back to the window by EndSmoothZoom).</summary>
+        private void FinishExitingFullscreen()
+        {
+            ExitingFullscreen = false;
+            Overlay?.ExitFullscreen(AlwaysOnTop);
+            Overlay?.SetClickThroughAble(ClickThroughAble);
+            Win32Window.SetClickThroughAble(Window.NativeHandle, ClickThroughAble);
+
+            // Redraw the overlay without the background before moving the image back to the window
+            if (Overlay?.Active == true)
+                Context.Redraw();
+        }
+
+        private void OnLostFocus(object? sender, EventArgs e)
+        {
+            // Let other windows go above the fullscreen overlay
+            if (Fullscreen)
+                Overlay?.SetTopmost(false);
+            else
+                EndSmoothZoom();
+        }
+
+        private void OnGainedFocus(object? sender, EventArgs e)
+        {
+            // Cover the taskbar again
+            if (Fullscreen)
+                Overlay?.SetTopmost(true);
+        }
+
+        /// <summary>Animates the window opening if enabled, otherwise applies the next window state.</summary>
+        public void ApplyNextWithOpenAnimation()
+        {
+            if (!CanAnimateOpenClose)
+            {
+                ApplyNext();
+                return;
+            }
+
+            var start = new Vector2i(
+                NextWindowPos.X + (int)(NextWindowSize.X / 2),
+                NextWindowPos.Y + (int)(NextWindowSize.Y / 2)
+            );
+
+            // Keep the window invisible until the animation has finished (see EndSmoothZoom)
+            SmoothZoomPending = false;
+            Win32Window.SetWindowBounds(Window, start, new Vector2u());
+
+            Overlay!.Begin(NextWindowPos, NextWindowSize, AlwaysOnTop, ClickThroughAble);
+            Overlay.SetDrawnRect((Vector2f)start, new Vector2f());
+            Overlay.Reveal();
+
+            OpenAnimating = true;
+            LastSmoothZoomTicks = 0;
+        }
+
+        /// <summary>Animates the window closing if enabled. Blocks until the animation has finished.</summary>
+        public void AwaitCloseAnimation()
+        {
+            if (!CanAnimateOpenClose)
+                return;
+
+            var pos = ImagePosition;
+            var size = ImageSize;
+            var end = new Vector2i(pos.X + (int)(size.X / 2), pos.Y + (int)(size.Y / 2));
+
+            if (Overlay!.Active != true)
+                BeginSmoothZoom();
+            SmoothZoomPending = false;
+            OpenAnimating = false;
+            Overlay.SetImageRect(end, new Vector2u(), true);
+            if (Config.FullscreenBackgroundFade)
+                Overlay.FadeBackground(0);
+
+            var speed = MathUtils.ToSpeed(Config.CloseAnimationSpeed);
+            var clock = Stopwatch.StartNew();
+            while (Overlay.Animating)
+            {
+                Thread.Sleep(1);
+                Overlay.DispatchEvents();
+                Overlay.Animate(speed, (float)clock.Elapsed.TotalMilliseconds);
+                clock.Restart();
+                Context.Redraw();
+            }
+        }
+
+        private bool CanAnimateOpenClose =>
+            Config.OpenCloseAnimation && Config.UseOverlay && !ShowTitleBar && Overlay != null;
+
         /// <summary>Moves the image from the window to the overlay.</summary>
         private void BeginSmoothZoom()
         {
-            UpdateSmoothZoomOverlay();
+            UpdateOverlay();
             Overlay!.Begin(Window.Position, Window.Size, AlwaysOnTop, ClickThroughAble);
 
             // Make the overlay visible before anything is drawn on it
@@ -334,6 +627,14 @@ namespace vimage.Window
         private void EndSmoothZoom()
         {
             SmoothZoomPending = false;
+            OpenAnimating = false;
+            if (Fullscreen)
+                return;
+
+            // Ending early while the fullscreen background is fading out
+            if (ExitingFullscreen)
+                FinishExitingFullscreen();
+
             if (Overlay?.Active != true)
                 return;
 
@@ -356,6 +657,10 @@ namespace vimage.Window
             Win32Window.WaitForComposition();
             Win32Window.WaitForComposition();
             Overlay.Hide();
+
+            // Remove the overlay if it was only needed for fullscreen
+            if (!Config.UseOverlay)
+                UpdateOverlay();
         }
 
         private void OnActionStarting(Action? action)
@@ -432,6 +737,8 @@ namespace vimage.Window
             }
             OffsetForTitleBar();
             Window.Position = NextWindowPos;
+            if (Fullscreen)
+                Overlay?.SetImageRect(NextWindowPos, Window.Size, false);
         }
 
         private void SetNextPosition(int x, int y)
@@ -449,6 +756,11 @@ namespace vimage.Window
             NextWindowPos.X += x * speed;
             NextWindowPos.Y += y * speed;
             Window.Position = NextWindowPos;
+            if (Fullscreen)
+            {
+                Overlay?.SetImageRect(NextWindowPos, Window.Size, false);
+                Context.Redraw();
+            }
         }
 
         public bool ToggleLock(int val = -1)
@@ -525,7 +837,12 @@ namespace vimage.Window
                 return ClickThroughAble;
 
             ClickThroughAble = val == -1 ? !ClickThroughAble : val == 1;
-            Win32Window.SetClickThroughAble(Window.NativeHandle, ClickThroughAble);
+
+            // In fullscreen the overlay gets the clicks (the window is always click-through)
+            if (Fullscreen)
+                Overlay?.SetClickThroughAble(ClickThroughAble);
+            else
+                Win32Window.SetClickThroughAble(Window.NativeHandle, ClickThroughAble);
 
             return ClickThroughAble;
         }
@@ -534,6 +851,10 @@ namespace vimage.Window
         {
             if (val != -1 && ShowTitleBar == (val == 1))
                 return ShowTitleBar;
+
+            // Can't show the title bar in fullscreen
+            if (!ShowTitleBar)
+                ExitFullscreen();
 
             var diff = ShowTitleBar
                 ? Win32Window.GetTitleBarDifference(Window.NativeHandle)

@@ -24,6 +24,23 @@
                 </Trigger>
             </Style.Triggers>
         </Style>
+        <!-- Disabled unless the open/close animation is enabled -->
+        <Style x:Key="OpenCloseAnimationSetting" TargetType="{x:Type DockPanel}">
+            <Style.Triggers>
+                <DataTrigger
+                    Binding="{Binding IsEnabled, ElementName=OpenCloseAnimationCheckBox}"
+                    Value="False"
+                >
+                    <Setter Property="IsEnabled" Value="False" />
+                </DataTrigger>
+                <DataTrigger
+                    Binding="{Binding IsChecked, ElementName=OpenCloseAnimationCheckBox}"
+                    Value="False"
+                >
+                    <Setter Property="IsEnabled" Value="False" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
     </UserControl.Resources>
 
     <StackPanel>
@@ -43,9 +60,40 @@
             ToolTip="Each zoom step changes the window by the zoom speed % of its current size, instead of a % of the image's original size."
         />
         <CheckBox
-            IsChecked="{Binding SmoothZoom}"
-            Content="Smooth zooming (reduces shaking when zooming)"
-            ToolTip="Uses a temporary overlay window while zooming. Uses a bit more memory to avoid shaking from windows being resized. Does not affect top-left zooming."
+            x:Name="UseOverlayCheckBox"
+            IsChecked="{Binding UseOverlay}"
+            Content="Use overlay window (Recommended)"
+            ToolTip="Draws the image on a separate transparent window while zooming and animating.&#x0a;Uses a little more memory to avoid shaking from windows being resized (does not affect top-left zooming).&#x0a;Required for the zoom and open/close animations."
+        />
+        <CheckBox
+            x:Name="ZoomAnimationCheckBox"
+            IsChecked="{Binding ZoomAnimation}"
+            IsEnabled="{Binding IsChecked, ElementName=UseOverlayCheckBox}"
+            Content="Zoom animation"
+            ToolTip="Eases the image between zoom steps instead of jumping straight to the new size. Requires 'Use overlay window'."
+        />
+        <CheckBox
+            x:Name="OpenCloseAnimationCheckBox"
+            IsChecked="{Binding OpenCloseAnimation}"
+            IsEnabled="{Binding IsChecked, ElementName=UseOverlayCheckBox}"
+            Content="Open/close animation"
+            ToolTip="Scales the image in/out when vimage opens/closes. Requires 'Use overlay window'."
+        />
+        <CheckBox
+            IsChecked="{Binding Fullscreen}"
+            Content="Fullscreen mode"
+            ToolTip="Defaults to fullscreen mode when opening images."
+        />
+        <CheckBox
+            IsChecked="{Binding FullscreenBackgroundBlur}"
+            Content="Fullscreen background blur"
+            ToolTip="Blurs whatever is behind the fullscreen background colour (works best with a semi-transparent background colour)."
+        />
+        <CheckBox
+            x:Name="FullscreenBackgroundFadeCheckBox"
+            IsChecked="{Binding FullscreenBackgroundFade}"
+            Content="Fullscreen background fade animation"
+            ToolTip="The fullscreen background fades in/out when entering/exiting fullscreen mode."
         />
         <CheckBox
             IsChecked="{Binding PositionLargeWideImagesInCorner}"
@@ -107,6 +155,35 @@
                 </DockPanel>
             </Border>
             <Label Content="Background colour" Padding="-4,0,0,0" Margin="0,-1,0,0" />
+        </DockPanel>
+        <DockPanel
+            ToolTip="The colour covering the monitor behind the image when in fullscreen."
+            Height="15"
+            Margin="0,0,0,10"
+        >
+            <Border
+                Style="{StaticResource ColourPickerBorder}"
+                OverridesDefaultStyle="true"
+                Width="14"
+                Height="13"
+                Margin="1,0,5,0"
+                BorderThickness="1"
+            >
+                <DockPanel Width="13" Height="12" ClipToBounds="true">
+                    <xctk:ColorPicker
+                        Width="17"
+                        Height="15"
+                        ShowTabHeaders="false"
+                        ColorMode="ColorCanvas"
+                        SelectedColor="{Binding FullscreenBackgroundColour}"
+                        ShowDropDownButton="False"
+                        Padding="0"
+                        BorderThickness="0"
+                        Margin="-2,-4,0,0"
+                    />
+                </DockPanel>
+            </Border>
+            <Label Content="Fullscreen background colour" Padding="-4,0,0,0" Margin="0,-1,0,0" />
         </DockPanel>
         <DockPanel
             ToolTip="The transparency of the image when you press the 'Transparency Toggle' button."
@@ -269,6 +346,114 @@
                 Value="{Binding ZoomSpeedFast}"
                 FormatString="0\%"
                 Minimum="0"
+                Margin="10,0"
+                Width="100"
+                HorizontalAlignment="Right"
+            />
+        </DockPanel>
+        <DockPanel ToolTip="How quickly the image eases to its new size when 'Animate zooming' is on.&#x0a;The image covers this percentage of the remaining distance each frame (100% = no animation).">
+            <DockPanel.Style>
+                <Style TargetType="{x:Type DockPanel}">
+                    <Style.Triggers>
+                        <DataTrigger
+                            Binding="{Binding IsEnabled, ElementName=ZoomAnimationCheckBox}"
+                            Value="False"
+                        >
+                            <Setter Property="IsEnabled" Value="False" />
+                        </DataTrigger>
+                        <DataTrigger
+                            Binding="{Binding IsChecked, ElementName=ZoomAnimationCheckBox}"
+                            Value="False"
+                        >
+                            <Setter Property="IsEnabled" Value="False" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </DockPanel.Style>
+            <Label Content="Zoom Animation Speed" />
+            <xctk:IntegerUpDown
+                Value="{Binding ZoomAnimationSpeed}"
+                FormatString="0\%"
+                Minimum="1"
+                Maximum="100"
+                Margin="10,0"
+                Width="100"
+                HorizontalAlignment="Right"
+            />
+        </DockPanel>
+        <DockPanel
+            Style="{StaticResource OpenCloseAnimationSetting}"
+            ToolTip="How quickly the image grows when vimage opens (if 'Open/close animation' is on).&#x0a;The image covers this percentage of the remaining distance each frame (100% = no animation)."
+        >
+            <Label Content="Open Animation Speed" />
+            <xctk:IntegerUpDown
+                Value="{Binding OpenAnimationSpeed}"
+                FormatString="0\%"
+                Minimum="1"
+                Maximum="100"
+                Margin="10,0"
+                Width="100"
+                HorizontalAlignment="Right"
+            />
+        </DockPanel>
+        <DockPanel
+            Style="{StaticResource OpenCloseAnimationSetting}"
+            ToolTip="How quickly the image shrinks when vimage closes (if 'Open/close animation' is on).&#x0a;The image covers this percentage of the remaining distance each frame (100% = no animation)."
+        >
+            <Label Content="Close Animation Speed" />
+            <xctk:IntegerUpDown
+                Value="{Binding CloseAnimationSpeed}"
+                FormatString="0\%"
+                Minimum="1"
+                Maximum="100"
+                Margin="10,0"
+                Width="100"
+                HorizontalAlignment="Right"
+            />
+        </DockPanel>
+        <DockPanel ToolTip="How quickly the fullscreen background fades in (if 'Fullscreen background fade animation' is on).&#x0a;The fade covers this percentage of the remaining distance each frame (100% = no animation).">
+            <DockPanel.Style>
+                <Style TargetType="DockPanel">
+                    <Style.Triggers>
+                        <DataTrigger
+                            Binding="{Binding IsChecked, ElementName=FullscreenBackgroundFadeCheckBox}"
+                            Value="False"
+                        >
+                            <Setter Property="IsEnabled" Value="False" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </DockPanel.Style>
+            <Label Content="Fullscreen Fade In Speed" />
+            <xctk:IntegerUpDown
+                Value="{Binding FullscreenBackgroundFadeInSpeed}"
+                FormatString="0\%"
+                Minimum="1"
+                Maximum="100"
+                Margin="10,0"
+                Width="100"
+                HorizontalAlignment="Right"
+            />
+        </DockPanel>
+        <DockPanel ToolTip="How quickly the fullscreen background fades out (if 'Fullscreen background fade animation' is on).&#x0a;The fade covers this percentage of the remaining distance each frame (100% = no animation).">
+            <DockPanel.Style>
+                <Style TargetType="DockPanel">
+                    <Style.Triggers>
+                        <DataTrigger
+                            Binding="{Binding IsChecked, ElementName=FullscreenBackgroundFadeCheckBox}"
+                            Value="False"
+                        >
+                            <Setter Property="IsEnabled" Value="False" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </DockPanel.Style>
+            <Label Content="Fullscreen Fade Out Speed" />
+            <xctk:IntegerUpDown
+                Value="{Binding FullscreenBackgroundFadeOutSpeed}"
+                FormatString="0\%"
+                Minimum="1"
+                Maximum="100"
                 Margin="10,0"
                 Width="100"
                 HorizontalAlignment="Right"

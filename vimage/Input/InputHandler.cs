@@ -47,12 +47,15 @@ namespace vimage.Input
 
         public override void OnConfigReloaded() => Controls.Update(Config);
 
-        /// <summary>Handles mouse button and wheel input from another window too (ie: the smooth zoom overlay).</summary>
+        /// <summary>Handles mouse button and wheel input from another window too (ie: the overlay window).</summary>
         public void AttachWindow(SFML.Graphics.RenderWindow window)
         {
             window.MouseButtonPressed += OnMouseDown;
             window.MouseButtonReleased += OnMouseUp;
             window.MouseWheelScrolled += OnMouseWheelScrolled;
+
+            // Keep the mouse position relative to the main window (for dragging while in fullscreen)
+            window.MouseMoved += (_, _) => MousePos = Mouse.GetPosition(Window);
         }
 
         private void OnMouseMoved(object? sender, MouseMoveEventArgs e)
