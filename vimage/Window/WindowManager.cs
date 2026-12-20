@@ -167,6 +167,12 @@ namespace vimage.Window
             {
                 Overlay ??= new OverlayWindow(Window, Input.AttachWindow);
                 Overlay.Create();
+                Overlay.BackgroundFadeInSpeed = MathUtils.ToSpeed(
+                    Config.FullscreenBackgroundFadeInSpeed
+                );
+                Overlay.BackgroundFadeOutSpeed = MathUtils.ToSpeed(
+                    Config.FullscreenBackgroundFadeOutSpeed
+                );
             }
             else if (Overlay != null)
             {
@@ -202,11 +208,8 @@ namespace vimage.Window
             bool redraw = false;
             if (Overlay?.Active == true)
             {
-                var speed =
-                    OpenAnimating ? Config.OpenAnimationSpeed
-                    : ExitingFullscreen ? Config.CloseAnimationSpeed
-                    : Config.ZoomAnimationSpeed;
-                redraw = Overlay.Animate(Math.Clamp(speed, 1, 100) / 100f, deltaTime);
+                var speed = OpenAnimating ? Config.OpenAnimationSpeed : Config.ZoomAnimationSpeed;
+                redraw = Overlay.Animate(MathUtils.ToSpeed(speed), deltaTime);
 
                 if (
                     !Fullscreen
@@ -417,7 +420,6 @@ namespace vimage.Window
                 ExitingFullscreen = false;
                 Fullscreen = true;
                 Overlay.FadeBackground(1);
-                OpenAnimating = true;
 
                 // Make the overlay clickable again
                 Overlay.SetClickThroughAble(ClickThroughAble);
@@ -447,12 +449,14 @@ namespace vimage.Window
             );
             // Start open animation
             if (openAnimation)
+            {
                 Overlay.SetDrawnRect((Vector2f)center, new Vector2f());
+                OpenAnimating = true;
+            }
 
             // Fade the background in
             var fade = fadeBackground ?? Config.FullscreenBackgroundFade;
             Overlay.FadeBackground(1, from: fade ? 0 : 1);
-            OpenAnimating = true;
 
             // Make the overlay visible before anything is drawn on it
             Overlay.Reveal();
@@ -570,7 +574,7 @@ namespace vimage.Window
             if (Config.FullscreenBackgroundFade)
                 Overlay.FadeBackground(0);
 
-            var speed = Math.Clamp(Config.CloseAnimationSpeed, 1, 100) / 100f;
+            var speed = MathUtils.ToSpeed(Config.CloseAnimationSpeed);
             var clock = Stopwatch.StartNew();
             while (Overlay.Animating)
             {

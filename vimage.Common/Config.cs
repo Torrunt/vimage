@@ -98,6 +98,8 @@ namespace vimage.Common
         public int ZoomAnimationSpeed { get; set; } = 50;
         public int OpenAnimationSpeed { get; set; } = 25;
         public int CloseAnimationSpeed { get; set; } = 50;
+        public int FullscreenBackgroundFadeInSpeed { get; set; } = 25;
+        public int FullscreenBackgroundFadeOutSpeed { get; set; } = 50;
         public bool ZoomRelativeToWindow { get; set; } = true;
         public ZoomAnchorOption ZoomAnchor { get; set; } = ZoomAnchorOption.Center;
         public ZoomAnchorOption ZoomAltAnchor { get; set; } = ZoomAnchorOption.TopLeft;

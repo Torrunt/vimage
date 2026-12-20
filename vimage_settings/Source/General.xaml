@@ -90,6 +90,7 @@
             ToolTip="Blurs whatever is behind the fullscreen background colour (works best with a semi-transparent background colour)."
         />
         <CheckBox
+            x:Name="FullscreenBackgroundFadeCheckBox"
             IsChecked="{Binding FullscreenBackgroundFade}"
             Content="Fullscreen background fade animation"
             ToolTip="The fullscreen background fades in/out when entering/exiting fullscreen mode."
@@ -402,6 +403,54 @@
             <Label Content="Close Animation Speed" />
             <xctk:IntegerUpDown
                 Value="{Binding CloseAnimationSpeed}"
+                FormatString="0\%"
+                Minimum="1"
+                Maximum="100"
+                Margin="10,0"
+                Width="100"
+                HorizontalAlignment="Right"
+            />
+        </DockPanel>
+        <DockPanel ToolTip="How quickly the fullscreen background fades in (if 'Fullscreen background fade animation' is on).&#x0a;The fade covers this percentage of the remaining distance each frame (100% = no animation).">
+            <DockPanel.Style>
+                <Style TargetType="DockPanel">
+                    <Style.Triggers>
+                        <DataTrigger
+                            Binding="{Binding IsChecked, ElementName=FullscreenBackgroundFadeCheckBox}"
+                            Value="False"
+                        >
+                            <Setter Property="IsEnabled" Value="False" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </DockPanel.Style>
+            <Label Content="Fullscreen Fade In Speed" />
+            <xctk:IntegerUpDown
+                Value="{Binding FullscreenBackgroundFadeInSpeed}"
+                FormatString="0\%"
+                Minimum="1"
+                Maximum="100"
+                Margin="10,0"
+                Width="100"
+                HorizontalAlignment="Right"
+            />
+        </DockPanel>
+        <DockPanel ToolTip="How quickly the fullscreen background fades out (if 'Fullscreen background fade animation' is on).&#x0a;The fade covers this percentage of the remaining distance each frame (100% = no animation).">
+            <DockPanel.Style>
+                <Style TargetType="DockPanel">
+                    <Style.Triggers>
+                        <DataTrigger
+                            Binding="{Binding IsChecked, ElementName=FullscreenBackgroundFadeCheckBox}"
+                            Value="False"
+                        >
+                            <Setter Property="IsEnabled" Value="False" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </DockPanel.Style>
+            <Label Content="Fullscreen Fade Out Speed" />
+            <xctk:IntegerUpDown
+                Value="{Binding FullscreenBackgroundFadeOutSpeed}"
                 FormatString="0\%"
                 Minimum="1"
                 Maximum="100"

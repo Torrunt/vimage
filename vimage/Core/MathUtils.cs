@@ -15,5 +15,8 @@ namespace vimage.Core
         /// <param name="deltaTime">Milliseconds since the last tick.</param>
         public static float LerpFactor(float speed, float deltaTime) =>
             1 - MathF.Pow(1 - speed, deltaTime / (1000f / 60f));
+
+        /// <summary>Converts an animation speed setting (1-100%) to a fraction (0.01-1).</summary>
+        public static float ToSpeed(int percent) => Math.Clamp(percent, 1, 100) / 100f;
     }
 }

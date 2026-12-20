@@ -254,8 +254,11 @@ namespace vimage.Window
             LastDrawnRect = ImageRect;
         }
 
-        /// <summary>Moves the drawn image towards its target position/size.</summary>
-        /// <param name="speed">Fraction of the remaining distance to cover per 60fps frame (0-1).</param>
+        public float BackgroundFadeInSpeed { get; set; } = 0.25f;
+        public float BackgroundFadeOutSpeed { get; set; } = 0.5f;
+
+        /// <summary>Moves the drawn image towards its target position/size (and fades the background).</summary>
+        /// <param name="speed">Fraction of the remaining distance the image covers per 60fps frame (0-1).</param>
         /// <param name="deltaTime">Milliseconds since the last tick.</param>
         /// <returns>True if the drawn image changed (needs to be redrawn).</returns>
         public bool Animate(float speed, float deltaTime)
@@ -263,12 +266,23 @@ namespace vimage.Window
             if (!Animating)
                 return false;
 
+            // Animate image size
             var targetPos = (Vector2f)ImagePos;
             var targetSize = (Vector2f)ImageSize;
             var by = MathUtils.LerpFactor(speed, deltaTime);
             DrawnPos = MathUtils.Lerp(DrawnPos, targetPos, by);
             DrawnSize = MathUtils.Lerp(DrawnSize, targetSize, by);
-            BackgroundFade = MathUtils.Lerp(BackgroundFade, BackgroundFadeTarget, by);
+
+            // Fade the background in/out
+            var fadeSpeed =
+                BackgroundFadeTarget > BackgroundFade
+                    ? BackgroundFadeInSpeed
+                    : BackgroundFadeOutSpeed;
+            BackgroundFade = MathUtils.Lerp(
+                BackgroundFade,
+                BackgroundFadeTarget,
+                MathUtils.LerpFactor(fadeSpeed, deltaTime)
+            );
             if (MathF.Abs(BackgroundFade - BackgroundFadeTarget) < 0.005f)
                 BackgroundFade = BackgroundFadeTarget;
 
