@@ -62,12 +62,12 @@
         <CheckBox
             x:Name="UseOverlayCheckBox"
             IsChecked="{Binding UseOverlay}"
-            Content="Use overlay window (smoother zooming and animations)"
-            ToolTip="Draws the image on a separate transparent window while zooming, animating and in fullscreen.&#x0a;Uses a bit more memory to avoid shaking from windows being resized (does not affect top-left zooming).&#x0a;Required for the zoom and open/close animations."
+            Content="Use overlay window (Recommended)"
+            ToolTip="Draws the image on a separate transparent window while zooming and animating.&#x0a;Uses a little more memory to avoid shaking from windows being resized (does not affect top-left zooming).&#x0a;Required for the zoom and open/close animations."
         />
         <CheckBox
-            x:Name="SmoothZoomAnimationCheckBox"
-            IsChecked="{Binding SmoothZoomAnimation}"
+            x:Name="ZoomAnimationCheckBox"
+            IsChecked="{Binding ZoomAnimation}"
             IsEnabled="{Binding IsChecked, ElementName=UseOverlayCheckBox}"
             Content="Zoom animation"
             ToolTip="Eases the image between zoom steps instead of jumping straight to the new size. Requires 'Use overlay window'."
@@ -356,13 +356,13 @@
                 <Style TargetType="{x:Type DockPanel}">
                     <Style.Triggers>
                         <DataTrigger
-                            Binding="{Binding IsEnabled, ElementName=SmoothZoomAnimationCheckBox}"
+                            Binding="{Binding IsEnabled, ElementName=ZoomAnimationCheckBox}"
                             Value="False"
                         >
                             <Setter Property="IsEnabled" Value="False" />
                         </DataTrigger>
                         <DataTrigger
-                            Binding="{Binding IsChecked, ElementName=SmoothZoomAnimationCheckBox}"
+                            Binding="{Binding IsChecked, ElementName=ZoomAnimationCheckBox}"
                             Value="False"
                         >
                             <Setter Property="IsEnabled" Value="False" />

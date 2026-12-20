@@ -350,7 +350,7 @@ namespace vimage.Window
             if (Fullscreen && Overlay != null)
             {
                 // Move the (invisible) window as normal and show the image at the same place on the overlay
-                bool animate = SmoothZoomPending && Config.SmoothZoomAnimation;
+                bool animate = SmoothZoomPending && Config.ZoomAnimation;
                 SmoothZoomPending = false;
                 OpenAnimating = false;
                 Win32Window.SetWindowBounds(Window, NextWindowPos, NextWindowSize);
@@ -367,7 +367,7 @@ namespace vimage.Window
                 OpenAnimating = false;
                 if (Overlay?.Active != true)
                     BeginSmoothZoom();
-                Overlay!.SetImageRect(NextWindowPos, NextWindowSize, Config.SmoothZoomAnimation);
+                Overlay!.SetImageRect(NextWindowPos, NextWindowSize, Config.ZoomAnimation);
                 LastSmoothZoomTicks = Environment.TickCount64;
                 return;
             }
