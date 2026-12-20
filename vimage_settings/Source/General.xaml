@@ -69,7 +69,7 @@
             x:Name="SmoothZoomAnimationCheckBox"
             IsChecked="{Binding SmoothZoomAnimation}"
             IsEnabled="{Binding IsChecked, ElementName=UseOverlayCheckBox}"
-            Content="Animate zooming"
+            Content="Zoom animation"
             ToolTip="Eases the image between zoom steps instead of jumping straight to the new size. Requires 'Use overlay window'."
         />
         <CheckBox
@@ -77,12 +77,12 @@
             IsChecked="{Binding OpenCloseAnimation}"
             IsEnabled="{Binding IsChecked, ElementName=UseOverlayCheckBox}"
             Content="Open/close animation"
-            ToolTip="When vimage opens, the image grows from nothing to its starting size. When it closes, the image shrinks away. Requires 'Use overlay window'."
+            ToolTip="Scales the image in/out when vimage opens/closes. Requires 'Use overlay window'."
         />
         <CheckBox
             IsChecked="{Binding Fullscreen}"
-            Content="Open images in fullscreen"
-            ToolTip="Covers the monitor the image is on with the fullscreen background colour.&#x0a;ESC exits fullscreen (press it again to close). The 'Toggle Fullscreen' action (F11 by default) switches it on/off."
+            Content="Fullscreen mode"
+            ToolTip="Defaults to fullscreen mode when opening images."
         />
         <CheckBox
             IsChecked="{Binding FullscreenBackgroundBlur}"
@@ -91,8 +91,8 @@
         />
         <CheckBox
             IsChecked="{Binding FullscreenBackgroundFade}"
-            Content="Fade fullscreen background in/out"
-            ToolTip="The fullscreen background (and blur) fades in when entering fullscreen and fades out when exiting fullscreen or closing.&#x0a;Uses the open/close animation speeds."
+            Content="Fullscreen background fade animation"
+            ToolTip="The fullscreen background fades in/out when entering/exiting fullscreen mode."
         />
         <CheckBox
             IsChecked="{Binding PositionLargeWideImagesInCorner}"
