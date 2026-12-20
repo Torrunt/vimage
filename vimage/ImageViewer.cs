@@ -190,7 +190,7 @@ namespace vimage
 
         private void Redraw()
         {
-            // Image is being shown on the smooth zoom overlay instead
+            // Image is being shown on the overlay window instead
             if (WindowManager.Overlay?.Active == true)
             {
                 WindowManager.Overlay.Draw(

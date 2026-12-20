@@ -48,10 +48,10 @@ namespace vimage.Window
         public bool DragLimitToBoundsMod = false;
 
         /// <summary>
-        /// Draws the image while it's being zoomed around its center (when SmoothZoom is on),
-        /// so the main window doesn't have to move/resize every step which can cause jittering.
+        /// Draws the image instead of the main window in fullscreen mode or during zooming and window animations (if UseOverlay is enabled).
+        /// This prevents the main window from having to move/resize every step which can cause jittering.
         /// </summary>
-        public ZoomOverlay? Overlay { get; private set; }
+        public OverlayWindow? Overlay { get; private set; }
 
         /// <summary>If true; the next update is a zoom that moves the window (and will use the zoom overlay if enabled).</summary>
         public bool SmoothZoomPending = false;
@@ -141,14 +141,14 @@ namespace vimage.Window
             Window.LostFocus += OnLostFocus;
             Window.GainedFocus += OnGainedFocus;
             Context.Actions.Starting += OnActionStarting;
-            UpdateSmoothZoomOverlay();
+            UpdateOverlay();
         }
 
         public override void OnConfigReloaded()
         {
             if (ShowTitleBar != Config.ShowTitleBar)
                 _ = ToggleTitleBar();
-            UpdateSmoothZoomOverlay();
+            UpdateOverlay();
 
             if (Fullscreen)
             {
@@ -160,12 +160,12 @@ namespace vimage.Window
             }
         }
 
-        /// <summary>Sets up the smooth zoom overlay (if enabled or in fullscreen).</summary>
-        private void UpdateSmoothZoomOverlay()
+        /// <summary>Creates the overlay window if it's needed (UseOverlay is on or in fullscreen), otherwise removes it.</summary>
+        private void UpdateOverlay()
         {
-            if (Config.SmoothZoom || Fullscreen)
+            if (Config.UseOverlay || Fullscreen)
             {
-                Overlay ??= new ZoomOverlay(Window, Input.AttachWindow);
+                Overlay ??= new OverlayWindow(Window, Input.AttachWindow);
                 Overlay.Create();
             }
             else if (Overlay != null)
@@ -423,7 +423,7 @@ namespace vimage.Window
 
             EndSmoothZoom();
             Fullscreen = true;
-            UpdateSmoothZoomOverlay();
+            UpdateOverlay();
 
             var pos = Window.Position;
             var size = Window.Size;
@@ -471,8 +471,8 @@ namespace vimage.Window
             if (Overlay?.Active != true)
             {
                 FinishExitingFullscreen();
-                if (!Config.SmoothZoom)
-                    UpdateSmoothZoomOverlay();
+                if (!Config.UseOverlay)
+                    UpdateOverlay();
                 return;
             }
 
@@ -574,12 +574,12 @@ namespace vimage.Window
         }
 
         private bool CanAnimateOpenClose =>
-            Config.OpenCloseAnimation && Config.SmoothZoom && !ShowTitleBar && Overlay != null;
+            Config.OpenCloseAnimation && Config.UseOverlay && !ShowTitleBar && Overlay != null;
 
         /// <summary>Moves the image from the window to the overlay.</summary>
         private void BeginSmoothZoom()
         {
-            UpdateSmoothZoomOverlay();
+            UpdateOverlay();
             Overlay!.Begin(Window.Position, Window.Size, AlwaysOnTop, ClickThroughAble);
 
             // Make the overlay visible before anything is drawn on it
@@ -630,8 +630,8 @@ namespace vimage.Window
             Overlay.Hide();
 
             // Remove the overlay if it was only needed for fullscreen
-            if (!Config.SmoothZoom)
-                UpdateSmoothZoomOverlay();
+            if (!Config.UseOverlay)
+                UpdateOverlay();
         }
 
         private void OnActionStarting(Action? action)

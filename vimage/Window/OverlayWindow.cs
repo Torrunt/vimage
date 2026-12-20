@@ -6,10 +6,11 @@ using vimage.Core;
 namespace vimage.Window
 {
     /// <summary>
-    /// A transparent window that draws the image while it's being zoomed around its center (when SmoothZoom is on).
+    /// A transparent window that draws the image instead of the main window.
+    /// Used for fullscreen mode or during zooming and window animations (if UseOverlay is enabled).
     /// This helps prevent jittering caused by the main window moving/resizing every zoom step.
     /// </summary>
-    internal sealed class ZoomOverlay(RenderWindow owner, Action<RenderWindow> created)
+    internal sealed class OverlayWindow(RenderWindow owner, Action<RenderWindow> created)
         : IDisposable
     {
         private readonly RenderWindow Owner = owner;

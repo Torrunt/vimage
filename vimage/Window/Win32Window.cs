@@ -360,7 +360,7 @@ namespace vimage.Window
             );
         }
 
-        // Overlay Window (used for smooth zooming)
+        // Overlay Window
         [StructLayout(LayoutKind.Sequential)]
         private struct WNDCLASSEX
         {

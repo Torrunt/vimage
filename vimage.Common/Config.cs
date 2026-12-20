@@ -70,7 +70,7 @@ namespace vimage.Common
         public bool OpenAtMousePosition { get; set; } = true;
         public bool SmoothingDefault { get; set; } = true;
         public bool Mipmapping { get; set; } = true;
-        public bool SmoothZoom { get; set; } = true;
+        public bool UseOverlay { get; set; } = true;
         public bool SmoothZoomAnimation { get; set; } = false;
         public bool OpenCloseAnimation { get; set; } = false;
         public bool Fullscreen { get; set; } = false;
