@@ -50,26 +50,28 @@
         <StackPanel IsEnabled="{Binding IsChecked, ElementName=FullscreenBackgroundFadeCheckBox}">
             <local:SettingsCard
                 Style="{StaticResource ChildCard}"
-                Header="Fade in speed"
-                Description="The fade covers this % of the remaining distance each frame."
+                Header="Fade in duration"
+                Description="How long the background takes to fade in."
             >
                 <local:NumberBox
-                    Value="{Binding FullscreenBackgroundFadeInSpeed}"
-                    Minimum="1"
-                    Maximum="100"
-                    Suffix="%"
+                    Value="{Binding FullscreenBackgroundFadeInDuration}"
+                    Minimum="0"
+                    Maximum="2000"
+                    Increment="10"
+                    Suffix="ms"
                 />
             </local:SettingsCard>
             <local:SettingsCard
                 Style="{StaticResource ChildCard}"
-                Header="Fade out speed"
-                Description="The fade covers this % of the remaining distance each frame."
+                Header="Fade out duration"
+                Description="How long the background takes to fade out."
             >
                 <local:NumberBox
-                    Value="{Binding FullscreenBackgroundFadeOutSpeed}"
-                    Minimum="1"
-                    Maximum="100"
-                    Suffix="%"
+                    Value="{Binding FullscreenBackgroundFadeOutDuration}"
+                    Minimum="0"
+                    Maximum="2000"
+                    Increment="10"
+                    Suffix="ms"
                 />
             </local:SettingsCard>
         </StackPanel>

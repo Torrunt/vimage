@@ -110,14 +110,15 @@
                 Style="{StaticResource ChildCard}"
                 Margin="64,0,0,4"
                 IsEnabled="{Binding IsChecked, ElementName=ZoomAnimationCheckBox}"
-                Header="Zoom animation speed"
-                Description="The image covers this % of the remaining distance each frame."
+                Header="Zoom animation duration"
+                Description="How long the image takes to ease to its new size. 0 = instant."
             >
                 <local:NumberBox
-                    Value="{Binding ZoomAnimationSpeed}"
-                    Minimum="1"
-                    Maximum="100"
-                    Suffix="%"
+                    Value="{Binding ZoomAnimationDuration}"
+                    Minimum="0"
+                    Maximum="2000"
+                    Increment="10"
+                    Suffix="ms"
                 />
             </local:SettingsCard>
             <local:SettingsCard
@@ -135,27 +136,29 @@
                 <local:SettingsCard
                     Style="{StaticResource ChildCard}"
                     Margin="64,0,0,4"
-                    Header="Open speed"
-                    Description="How quickly the image grows when vimage opens."
+                    Header="Open duration"
+                    Description="How long the open animations takes when vimage opens."
                 >
                     <local:NumberBox
-                        Value="{Binding OpenAnimationSpeed}"
-                        Minimum="1"
-                        Maximum="100"
-                        Suffix="%"
+                        Value="{Binding OpenAnimationDuration}"
+                        Minimum="0"
+                        Maximum="2000"
+                        Increment="10"
+                        Suffix="ms"
                     />
                 </local:SettingsCard>
                 <local:SettingsCard
                     Style="{StaticResource ChildCard}"
                     Margin="64,0,0,4"
-                    Header="Close speed"
-                    Description="How quickly the image shrinks when vimage closes."
+                    Header="Close duration"
+                    Description="How long the close animation takes when vimage closes."
                 >
                     <local:NumberBox
-                        Value="{Binding CloseAnimationSpeed}"
-                        Minimum="1"
-                        Maximum="100"
-                        Suffix="%"
+                        Value="{Binding CloseAnimationDuration}"
+                        Minimum="0"
+                        Maximum="2000"
+                        Increment="10"
+                        Suffix="ms"
                     />
                 </local:SettingsCard>
             </StackPanel>

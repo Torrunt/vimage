@@ -254,14 +254,14 @@ namespace vimage.Window
             LastDrawnRect = ImageRect;
         }
 
-        public float BackgroundFadeInSpeed { get; set; } = 0.25f;
-        public float BackgroundFadeOutSpeed { get; set; } = 0.5f;
+        public float BackgroundFadeInDuration { get; set; } = 250f;
+        public float BackgroundFadeOutDuration { get; set; } = 100f;
 
         /// <summary>Moves the drawn image towards its target position/size (and fades the background).</summary>
-        /// <param name="speed">Fraction of the remaining distance the image covers per 60fps frame (0-1).</param>
+        /// <param name="duration">Milliseconds the animation takes to cover 99% of the distance (0 = instant).</param>
         /// <param name="deltaTime">Milliseconds since the last tick.</param>
         /// <returns>True if the drawn image changed (needs to be redrawn).</returns>
-        public bool Animate(float speed, float deltaTime)
+        public bool Animate(float duration, float deltaTime)
         {
             if (!Animating)
                 return false;
@@ -269,19 +269,19 @@ namespace vimage.Window
             // Animate image size
             var targetPos = (Vector2f)ImagePos;
             var targetSize = (Vector2f)ImageSize;
-            var by = MathUtils.LerpFactor(speed, deltaTime);
+            var by = MathUtils.LerpFactor(duration, deltaTime);
             DrawnPos = MathUtils.Lerp(DrawnPos, targetPos, by);
             DrawnSize = MathUtils.Lerp(DrawnSize, targetSize, by);
 
             // Fade the background in/out
-            var fadeSpeed =
+            var fadeDuration =
                 BackgroundFadeTarget > BackgroundFade
-                    ? BackgroundFadeInSpeed
-                    : BackgroundFadeOutSpeed;
+                    ? BackgroundFadeInDuration
+                    : BackgroundFadeOutDuration;
             BackgroundFade = MathUtils.Lerp(
                 BackgroundFade,
                 BackgroundFadeTarget,
-                MathUtils.LerpFactor(fadeSpeed, deltaTime)
+                MathUtils.LerpFactor(fadeDuration, deltaTime)
             );
             if (MathF.Abs(BackgroundFade - BackgroundFadeTarget) < 0.005f)
                 BackgroundFade = BackgroundFadeTarget;

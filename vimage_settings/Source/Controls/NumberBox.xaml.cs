@@ -35,6 +35,13 @@ namespace vimage_settings
             new PropertyMetadata(int.MaxValue, OnRangeChanged)
         );
 
+        public static readonly DependencyProperty IncrementProperty = DependencyProperty.Register(
+            nameof(Increment),
+            typeof(int),
+            typeof(NumberBox),
+            new PropertyMetadata(1)
+        );
+
         public static readonly DependencyProperty SuffixProperty = DependencyProperty.Register(
             nameof(Suffix),
             typeof(string),
@@ -58,6 +65,13 @@ namespace vimage_settings
         {
             get => (int)GetValue(MaximumProperty);
             set => SetValue(MaximumProperty, value);
+        }
+
+        /// <summary>Amount to step by with the arrow keys, spin buttons and mouse wheel.</summary>
+        public int Increment
+        {
+            get => (int)GetValue(IncrementProperty);
+            set => SetValue(IncrementProperty, value);
         }
 
         public string Suffix
@@ -119,16 +133,16 @@ namespace vimage_settings
                     Input.SelectAll();
                     break;
                 case Key.Up:
-                    Step(1);
+                    Step(Increment);
                     break;
                 case Key.Down:
-                    Step(-1);
+                    Step(-Increment);
                     break;
                 case Key.PageUp:
-                    Step(10);
+                    Step(Increment * 10);
                     break;
                 case Key.PageDown:
-                    Step(-10);
+                    Step(-Increment * 10);
                     break;
                 default:
                     return;
@@ -145,12 +159,12 @@ namespace vimage_settings
         {
             if (!Input.IsKeyboardFocusWithin)
                 return;
-            Step(e.Delta > 0 ? 1 : -1);
+            Step(e.Delta > 0 ? Increment : -Increment);
             e.Handled = true;
         }
 
-        private void Up_Click(object sender, RoutedEventArgs e) => Step(1);
+        private void Up_Click(object sender, RoutedEventArgs e) => Step(Increment);
 
-        private void Down_Click(object sender, RoutedEventArgs e) => Step(-1);
+        private void Down_Click(object sender, RoutedEventArgs e) => Step(-Increment);
     }
 }

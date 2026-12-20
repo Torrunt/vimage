@@ -172,12 +172,8 @@ namespace vimage.Window
             {
                 Overlay ??= new OverlayWindow(Window, Input.AttachWindow);
                 Overlay.Create();
-                Overlay.BackgroundFadeInSpeed = MathUtils.ToSpeed(
-                    Config.FullscreenBackgroundFadeInSpeed
-                );
-                Overlay.BackgroundFadeOutSpeed = MathUtils.ToSpeed(
-                    Config.FullscreenBackgroundFadeOutSpeed
-                );
+                Overlay.BackgroundFadeInDuration = Config.FullscreenBackgroundFadeInDuration;
+                Overlay.BackgroundFadeOutDuration = Config.FullscreenBackgroundFadeOutDuration;
             }
             else if (Overlay != null)
             {
@@ -213,8 +209,10 @@ namespace vimage.Window
             bool redraw = false;
             if (Overlay?.Active == true)
             {
-                var speed = OpenAnimating ? Config.OpenAnimationSpeed : Config.ZoomAnimationSpeed;
-                redraw = Overlay.Animate(MathUtils.ToSpeed(speed), deltaTime);
+                var duration = OpenAnimating
+                    ? Config.OpenAnimationDuration
+                    : Config.ZoomAnimationDuration;
+                redraw = Overlay.Animate(duration, deltaTime);
 
                 if (
                     !Fullscreen
@@ -590,13 +588,13 @@ namespace vimage.Window
             if (Config.FullscreenBackgroundFade)
                 Overlay.FadeBackground(0);
 
-            var speed = MathUtils.ToSpeed(Config.CloseAnimationSpeed);
+            var duration = Config.CloseAnimationDuration;
             var clock = Stopwatch.StartNew();
             while (Overlay.Animating)
             {
                 Thread.Sleep(1);
                 Overlay.DispatchEvents();
-                Overlay.Animate(speed, (float)clock.Elapsed.TotalMilliseconds);
+                Overlay.Animate(duration, (float)clock.Elapsed.TotalMilliseconds);
                 clock.Restart();
                 Context.Redraw();
             }
