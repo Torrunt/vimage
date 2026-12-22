@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 
 namespace vimage.Common
 {
@@ -44,12 +45,14 @@ namespace vimage.Common
             ".dng",
         ];
 
-        private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+        private static readonly JsonTypeInfo<List<FileTypeInfo>> JsonInfo = new JsonContext(
+            new JsonSerializerOptions { WriteIndented = true }
+        ).ListFileTypeInfo;
 
         public static void Save(string path, IEnumerable<FileTypeInfo> types) =>
-            File.WriteAllText(path, JsonSerializer.Serialize(types.ToList(), JsonOptions));
+            File.WriteAllText(path, JsonSerializer.Serialize([.. types], JsonInfo));
 
         public static List<FileTypeInfo>? Load(string path) =>
-            JsonSerializer.Deserialize<List<FileTypeInfo>>(File.ReadAllText(path), JsonOptions);
+            JsonSerializer.Deserialize(File.ReadAllText(path), JsonInfo);
     }
 }

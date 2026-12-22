@@ -30,6 +30,9 @@ namespace vimage
                 file = System.IO.Path.GetFullPath(file);
             }
 
+            // Load the config in the background
+            Core.ConfigManager.StartLoading();
+
             // Extension supported?
             ImageMagick.MagickImageInfo? imageInfo = null;
             if (file != "")

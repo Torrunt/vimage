@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Threading;
+using System.Threading.Tasks;
 using vimage.Common;
 using Action = vimage.Common.Action;
 
@@ -22,13 +23,20 @@ namespace vimage.Core
         private readonly FileSystemWatcher? ConfigFileWatcher;
         private bool ReloadConfigNextTick = false;
 
+        private static Task<Config>? Loading;
+
+        /// <summary>Starts loading the config file in the background.</summary>
+        public static void StartLoading() => Loading ??= Task.Run(() => Config.Load(ConfigPath));
+
         public ConfigManager(ViewerContext context)
             : base(context)
         {
             // Load Config File
             try
             {
-                Context.Config = Config.Load(ConfigPath);
+                var loading = Loading;
+                Loading = null;
+                Context.Config = loading?.GetAwaiter().GetResult() ?? Config.Load(ConfigPath);
             }
             catch (UnauthorizedAccessException)
             {

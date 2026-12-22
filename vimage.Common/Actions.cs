@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace vimage.Common
 {
-    [JsonConverter(typeof(JsonStringEnumConverter))]
+    [JsonConverter(typeof(JsonStringEnumConverter<Action>))]
     public enum Action
     {
         None,
