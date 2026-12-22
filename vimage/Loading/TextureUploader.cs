@@ -1,5 +1,6 @@
 using System;
 using System.Buffers;
+using System.Runtime.Intrinsics;
 using ImageMagick;
 using SFML.Graphics;
 using SFML.System;
@@ -147,6 +148,12 @@ namespace vimage.Loading
                 source[..destination.Length].CopyTo(destination);
                 return;
             }
+            if (channels is { Count: 3, Red: 0, Green: 1, Blue: 2, Alpha: -1 })
+            {
+                // Images without transparency (eg: jpgs)
+                CopyRgbToRgba(source, destination);
+                return;
+            }
 
             int count = channels.Count;
             for (int s = 0, d = 0; d < destination.Length; s += count, d += 4)
@@ -156,6 +163,41 @@ namespace vimage.Loading
                 destination[d + 2] = source[s + channels.Blue];
                 destination[d + 3] =
                     channels.Alpha < 0 ? byte.MaxValue : source[s + channels.Alpha];
+            }
+        }
+
+        /// <summary>Converts RGB pixels to RGBA</summary>
+        private static void CopyRgbToRgba(ReadOnlySpan<byte> source, Span<byte> destination)
+        {
+            int s = 0,
+                d = 0;
+            if (Vector128.IsHardwareAccelerated)
+            {
+                // Spreads 4 RGB pixels (12 bytes) out to 4 RGBA pixels
+                // csharpier-ignore
+                var shuffle = Vector128.Create(
+                    0, 1, 2, 0xFF,
+                    3, 4, 5, 0xFF,
+                    6, 7, 8, 0xFF,
+                    9, 10, 11, 0xFF
+                );
+                var alpha = Vector128.Create(0xFF000000u).AsByte();
+                for (; s + 16 <= source.Length && d + 16 <= destination.Length; s += 12, d += 16)
+                {
+                    var pixels = Vector128.Shuffle(Vector128.Create(source.Slice(s, 16)), shuffle);
+                    (pixels | alpha).CopyTo(destination.Slice(d, 16));
+                }
+            }
+
+            // The rest (or all of it if not hardware accelerated)
+            for (; d + 4 <= destination.Length; s += 3, d += 4)
+            {
+                var pixel = source.Slice(s, 3);
+                var output = destination.Slice(d, 4);
+                output[0] = pixel[0];
+                output[1] = pixel[1];
+                output[2] = pixel[2];
+                output[3] = byte.MaxValue;
             }
         }
     }
