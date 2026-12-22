@@ -39,7 +39,7 @@ namespace vimage
             new ImageViewer(file, args, fileCheck).Run();
         }
 
-        private static FileError? CheckFile(string file)
+        private static FileCheck CheckFile(string file)
         {
             // Extension supported?
             ImageMagick.MagickImageInfo? imageInfo = null;
@@ -54,14 +54,14 @@ namespace vimage
                 }
                 catch (ImageMagick.MagickMissingDelegateErrorException)
                 {
-                    return FileError.UnknownFormat;
+                    return new FileCheck(null, FileError.UnknownFormat);
                 }
                 catch (ImageMagick.MagickCorruptImageErrorException)
                 {
-                    return FileError.Corrupted;
+                    return new FileCheck(null, FileError.Corrupted);
                 }
                 if (!MagickUtils.IsSupportedFileType(imageInfo.Format))
-                    return FileError.UnknownFormat;
+                    return new FileCheck(null, FileError.UnknownFormat);
             }
 
             // Setup Sentry
@@ -85,9 +85,12 @@ namespace vimage
                     };
                 });
             }
-            return null;
+            return new FileCheck(imageInfo, null);
         }
     }
+
+    /// <summary>The results from a file check - either the image info or an error.</summary>
+    internal readonly record struct FileCheck(ImageMagick.MagickImageInfo? Info, FileError? Error);
 
     internal sealed record FileError(string Message, string Title)
     {

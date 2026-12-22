@@ -39,7 +39,7 @@ namespace vimage
         private readonly ImageAppearance Appearance;
         private ContextMenu? ContextMenu;
 
-        public ImageViewer(string file, string[] args, Task<FileError?> fileCheck)
+        public ImageViewer(string file, string[] args, Task<FileCheck> fileCheck)
         {
             // Create Window
             Window = new RenderWindow(new VideoMode((0, 0)), "vimage", Styles.None, State.Windowed);
@@ -95,7 +95,8 @@ namespace vimage
             Context.Arguments.Register("-reset", ResetImage);
 
             // Wait for the file to be checked
-            if (fileCheck.GetAwaiter().GetResult() is FileError error)
+            var checkedFile = fileCheck.GetAwaiter().GetResult();
+            if (checkedFile.Error is FileError error)
             {
                 Window.Close();
                 error.Show();
@@ -103,7 +104,7 @@ namespace vimage
             }
 
             // Get Image
-            loader.ChangeImage(file);
+            loader.ChangeImage(file, checkedFile.Info);
 
             if (Context.Image == null)
             {

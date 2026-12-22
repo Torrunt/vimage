@@ -28,12 +28,12 @@ namespace vimage.Loading
         /// Loads an image (static or animated) for display.
         /// Cached images are returned without touching the file; new images are probed only once.
         /// </summary>
-        public static LoadedImage? LoadImage(string fileName)
+        public static LoadedImage? LoadImage(string fileName, MagickImageInfo? info = null)
         {
             if (TryGetCachedImage(fileName, out var cached))
                 return cached;
 
-            var info = MagickUtils.GetMagickImageInfo(fileName);
+            info ??= MagickUtils.GetMagickImageInfo(fileName);
 
             if (MagickUtils.IsAnimatedImage(fileName, info))
             {

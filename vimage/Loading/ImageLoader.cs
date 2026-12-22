@@ -40,7 +40,7 @@ namespace vimage.Loading
 
         private void ClearMemory() => Graphics.ClearMemory(Context.Image, Context.File);
 
-        private bool LoadImage(string fileName)
+        private bool LoadImage(string fileName, ImageMagick.MagickImageInfo? info)
         {
             Context.File = fileName;
 
@@ -51,7 +51,7 @@ namespace vimage.Loading
                 return false;
             }
 
-            var loaded = Graphics.LoadImage(fileName);
+            var loaded = Graphics.LoadImage(fileName, info);
             Context.Image = loaded?.Image;
 
             if (Context.Image is null)
@@ -118,14 +118,15 @@ namespace vimage.Loading
 
         /// <summary>Changes to a different image. Returns false if it couldn't be loaded.</summary>
         /// <param name="fileName">Attempts to load an image from the clipboard if empty.</param>
-        public bool ChangeImage(string fileName)
+        /// <param name="info">The file's info if it has already been read.</param>
+        public bool ChangeImage(string fileName, ImageMagick.MagickImageInfo? info = null)
         {
             // Dispose of previous image
             Context.Image?.Dispose();
             Context.Image = null;
 
             // Load new image
-            var loaded = fileName == "" ? LoadImageFromClipboard() : LoadImage(fileName);
+            var loaded = fileName == "" ? LoadImageFromClipboard() : LoadImage(fileName, info);
             if (!loaded)
                 return false;
 
