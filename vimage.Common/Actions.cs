@@ -141,9 +141,9 @@ namespace vimage.Common
     [JsonConverter(typeof(ActionFuncConverter))]
     public abstract record ActionFunc;
 
-    public record CustomAction(string Value) : ActionFunc;
+    public sealed record CustomAction(string Value) : ActionFunc;
 
-    public record ActionEnum(Action Value) : ActionFunc;
+    public sealed record ActionEnum(Action Value) : ActionFunc;
 
     public sealed class ActionFuncConverter : JsonConverter<ActionFunc>
     {

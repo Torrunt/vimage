@@ -106,7 +106,7 @@ namespace vimage_settings
 
         private static string? ConvertWindowsKey(Key keyCode)
         {
-            var key = keyCode.ToString().ToUpper();
+            var key = keyCode.ToString().ToUpperInvariant();
             if (key is null)
                 return null;
 
