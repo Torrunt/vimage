@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using ImageMagick;
 
 namespace vimage.Loading
@@ -112,12 +113,23 @@ namespace vimage.Loading
             if (pixels.GetChannelIndex(PixelChannel.Alpha) is not uint alpha)
                 return;
             var channels = (int)pixels.Channels;
-            var area = pixels.GetArea((int)left, (int)top, w, h);
-            if (area is null)
+
+            var source = pixels.GetReadOnlyArea((int)left, (int)top, w, h);
+            if (source.IsEmpty)
                 return;
-            for (int i = (int)alpha; i < area.Length; i += channels)
-                area[i] = 0;
-            pixels.SetArea((int)left, (int)top, w, h, area);
+            var buffer = ArrayPool<byte>.Shared.Rent(source.Length);
+            try
+            {
+                var area = buffer.AsSpan(0, source.Length);
+                source.CopyTo(area);
+                for (int i = (int)alpha; i < area.Length; i += channels)
+                    area[i] = 0;
+                pixels.SetArea((int)left, (int)top, w, h, area);
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(buffer);
+            }
         }
 
         public void Dispose()
