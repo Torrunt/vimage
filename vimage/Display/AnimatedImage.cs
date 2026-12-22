@@ -144,6 +144,9 @@ namespace vimage.Display
             return SetFrame(frame);
         }
 
+        /// <summary>How often to check if the next frame has loaded (when it's needed but hasn't loaded yet).</summary>
+        private const float FrameLoadPollInterval = 10;
+
         /// <summary>Milliseconds until the next frame should be shown (at the current speed).</summary>
         public float TimeUntilNextFrame
         {
@@ -152,7 +155,7 @@ namespace vimage.Display
                 var frames = Data.Frames;
                 var next = CurrentFrame + 1 < frames.Length ? CurrentFrame + 1 : 0;
                 if (frames[next] == null)
-                    return 0;
+                    return FrameLoadPollInterval;
                 return Math.Max(0, Data.FrameDelays[CurrentFrame] - CurrentTime) / SpeedMultiplier;
             }
         }

@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.Threading;
 using SFML.Graphics;
 using SFML.System;
 using SFML.Window;
@@ -594,7 +593,7 @@ namespace vimage.Window
             var clock = Stopwatch.StartNew();
             while (Overlay.Animating)
             {
-                Thread.Sleep(1);
+                FramePacer.WaitForNextFrame(Window.NativeHandle);
                 Overlay.DispatchEvents();
                 Overlay.Animate(duration, (float)clock.Elapsed.TotalMilliseconds);
                 clock.Restart();

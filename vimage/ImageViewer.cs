@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
-using System.Threading;
 using System.Threading.Tasks;
 using SFML.Graphics;
 using SFML.Window;
@@ -149,8 +148,8 @@ namespace vimage
             {
                 if (NeedsTick())
                 {
-                    // Add in some idle time to not thrash the CPU
-                    Thread.Sleep(1);
+                    // Update once per monitor refresh (to not thrash the CPU)
+                    FramePacer.WaitForNextFrame(Window.NativeHandle);
                 }
                 else if (ContextMenu is null)
                 {
@@ -158,10 +157,17 @@ namespace vimage
                     GetContextMenu();
                     continue;
                 }
-                else if (TimeUntilNextTick() is uint timeout)
+                else if (TimeUntilNextTick() is float timeout)
                 {
                     // Wait for input or next tick (the next frame of an animated image)
-                    MessageWait.Wait(timeout);
+                    // minus the time since the modules updated
+                    MessageWait.Wait(
+                        Math.Clamp(
+                            timeout - clock.Elapsed.TotalMilliseconds,
+                            MinWaitTimeout,
+                            IdleWaitTimeout
+                        )
+                    );
                 }
                 else
                 {
@@ -206,6 +212,7 @@ namespace vimage
         }
 
         private const uint IdleWaitTimeout = 1000;
+        private const double MinWaitTimeout = 0.5;
 
         /// <summary>Whether the main loop needs to update this frame.</summary>
         private bool NeedsTick() =>
@@ -214,7 +221,7 @@ namespace vimage
             || Array.Exists(Modules, module => module.NeedsTick);
 
         /// <summary>Milliseconds until a module needs to update.</summary>
-        private uint? TimeUntilNextTick()
+        private float? TimeUntilNextTick()
         {
             float? soonest = null;
             foreach (var module in Modules)
@@ -222,7 +229,7 @@ namespace vimage
                 if (module.TimeUntilNextTick is float time && (soonest is null || time < soonest))
                     soonest = time;
             }
-            return soonest is float ms ? (uint)Math.Clamp(ms, 1, IdleWaitTimeout) : null;
+            return soonest;
         }
 
         private void Redraw()
