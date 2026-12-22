@@ -304,7 +304,7 @@ namespace vimage.Files
             [
                 .. new DirectoryInfo(directory)
                     .EnumerateFiles("*.*", SearchOption.TopDirectoryOnly)
-                    .Select(f => (Path: Path.Join(directory, f.Name), Info: f))
+                    .Select(f => (Path: f.FullName, Info: f))
                     .Where(f => MagickUtils.IsSupportedFileType(f.Path)),
             ];
 

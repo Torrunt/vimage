@@ -1,5 +1,6 @@
 using System;
 using System.Buffers.Binary;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -124,14 +125,16 @@ namespace vimage.Loading
         /// Checks if file is supported by checking the extension.
         /// This is done instead of getting the actual MagickImageInfo to avoid a performance hit when used in loops.
         /// </summary>
-        public static bool IsSupportedFileType(string path)
-        {
-            // Checks via extension instead of MagickImageInfo to avoid performance hit
-            var formatInfo = MagickFormatInfo.Create(path);
-            if (formatInfo is null)
-                return false;
-            return IsSupportedFileType(formatInfo.Format);
-        }
+        public static bool IsSupportedFileType(string path) =>
+            SupportedExtensions.GetOrAdd(Path.GetExtension(path), static extension =>
+                MagickFormatInfo.Create("file" + extension) is { } formatInfo
+                && IsSupportedFileType(formatInfo.Format)
+            );
+
+        /// <summary>Remembers which extensions are supported.</summary>
+        private static readonly ConcurrentDictionary<string, bool> SupportedExtensions = new(
+            StringComparer.OrdinalIgnoreCase
+        );
 
         /// <summary>ImageMagick formats excluded from the file types list.</summary>
         private static readonly HashSet<string> ExcludedFormats = Formats(
