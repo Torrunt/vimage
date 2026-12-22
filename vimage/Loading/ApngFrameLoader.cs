@@ -154,8 +154,6 @@ namespace vimage.Loading
                 );
             }
             texture.Smooth = Data.Smooth;
-            if (Data.Mipmap)
-                texture.GenerateMipmap();
 
             compositor.DisposeFrame(info.X, info.Y, info.Width, info.Height, info.DisposeMethod);
             return texture;

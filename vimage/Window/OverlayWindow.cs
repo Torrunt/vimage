@@ -57,6 +57,10 @@ namespace vimage.Window
         private Vector2f DrawnPos;
         private Vector2f DrawnSize;
 
+        /// <summary>Whether the overlay is currently drawing the image smaller than its actual size (ie: while animating).</summary>
+        public bool IsDownscaling(Vector2u actualSize) =>
+            Active && (DrawnSize.X < actualSize.X || DrawnSize.Y < actualSize.Y);
+
         public bool Animating =>
             DrawnPos != (Vector2f)ImagePos
             || DrawnSize != (Vector2f)ImageSize

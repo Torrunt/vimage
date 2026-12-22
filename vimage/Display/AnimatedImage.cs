@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Threading;
 using SFML.Graphics;
 
@@ -35,22 +36,26 @@ namespace vimage.Display
             }
         }
 
-        private bool _Mipmap = true;
-        public bool Mipmap
+        /// <summary>Whether to use mipmaps when needed.</summary>
+        public bool Mipmap = true;
+
+        /// <summary>Frames that have had their mipmaps generated.</summary>
+        private readonly HashSet<Texture> MipmappedFrames = new(ReferenceEqualityComparer.Instance);
+
+        /// <summary>Generates mipmaps for a frame if it doesn't have them yet (main thread only).</summary>
+        public void EnsureMipmap(Texture frame)
         {
-            get { return _Mipmap; }
-            set
+            if (!Mipmap)
+                return;
+            lock (LoadLock)
             {
-                if (_Mipmap == value)
-                    return;
-                _Mipmap = value;
-                if (FullyLoaded && _Mipmap)
-                {
-                    foreach (var texture in Frames)
-                        texture.GenerateMipmap();
-                }
+                if (!CancelLoading && MipmappedFrames.Add(frame))
+                    _ = frame.GenerateMipmap();
             }
         }
+
+        /// <summary>Removes a frame's mipmap so it can get generated again. Call after changing a frame's pixels.</summary>
+        public void RemoveMipmap(Texture frame) => MipmappedFrames.Remove(frame);
 
         public AnimatedImageData() { }
     }
@@ -98,6 +103,18 @@ namespace vimage.Display
                 CurrentTime = 0;
             }
         } = 1.0f;
+
+        /// <summary>Whether frames need mipmaps (the image has been scaled down).</summary>
+        public bool NeedsMipmaps
+        {
+            get;
+            set
+            {
+                if (value && !field)
+                    Data.EnsureMipmap(Sprite.Texture);
+                field = value;
+            }
+        }
 
         /// <summary>Default Frame Delay for animated images that don't define it.</summary>
         public static readonly int DEFAULT_FRAME_DELAY = 100;
@@ -172,6 +189,8 @@ namespace vimage.Display
             Finished = CurrentFrame == TotalFrames - 1;
 
             Sprite.Texture = Data.Frames[CurrentFrame];
+            if (NeedsMipmaps)
+                Data.EnsureMipmap(Sprite.Texture);
 
             return true;
         }

@@ -589,6 +589,10 @@ namespace vimage.Window
             if (Config.FullscreenBackgroundFade)
                 Overlay.FadeBackground(0);
 
+            // The image shrinks while closing
+            if (Context.Image is AnimatedImage animatedImage)
+                animatedImage.NeedsMipmaps = true;
+
             var duration = Config.CloseAnimationDuration;
             var clock = Stopwatch.StartNew();
             while (Overlay.Animating)

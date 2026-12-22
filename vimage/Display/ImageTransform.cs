@@ -34,6 +34,11 @@ namespace vimage.Display
         public int Rotation = 0;
         private int DefaultRotation = 0;
         public float CurrentZoom = 1;
+
+        /// <summary>Whether the image is drawn smaller than its actual size (by zooming out or the overlay animating it).</summary>
+        public bool IsDownscaled =>
+            CurrentZoom < 1 || WindowManager.Overlay?.IsDownscaling(RealSize()) == true;
+
         public bool AutomaticallyZoomed = false;
         public bool FlippedX = false;
         public bool FitToMonitorHeight = false;

@@ -92,8 +92,7 @@ namespace vimage.Loading
                                 frame.Width,
                                 frame.Height
                             );
-                            if (Data.Mipmap)
-                                firstFrame.GenerateMipmap();
+                            Data.RemoveMipmap(firstFrame);
                         }
                         frames[0] = firstFrame;
                     }
@@ -170,8 +169,6 @@ namespace vimage.Loading
             var texture = new Texture((frame.Width, frame.Height));
             TextureBuilder.UpdateTexture(texture, frame, pixels, 0, 0, frame.Width, frame.Height);
             texture.Smooth = Data.Smooth;
-            if (Data.Mipmap)
-                texture.GenerateMipmap();
             return texture;
         }
 

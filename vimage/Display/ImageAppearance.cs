@@ -77,6 +77,14 @@ namespace vimage.Display
 
         public override void OnChangeImage() => ApplyToImage();
 
+        public override bool Update(float deltaTime)
+        {
+            // Animated images get mipmaps for their frames as they're shown (if downscaled)
+            if (Context.Image is AnimatedImage animatedImage)
+                animatedImage.NeedsMipmaps = Transform.IsDownscaled;
+            return false;
+        }
+
         public override void OnResetImage()
         {
             if (ImageColor != Color.White)
@@ -102,6 +110,7 @@ namespace vimage.Display
             {
                 animatedImage.Data.Smooth = smooth;
                 animatedImage.Data.Mipmap = Config.Mipmapping;
+                animatedImage.NeedsMipmaps = Transform.IsDownscaled;
             }
             else if (Context.Image is Sprite sprite)
             {

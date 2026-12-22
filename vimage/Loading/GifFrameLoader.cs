@@ -67,8 +67,6 @@ namespace vimage.Loading
                 var texture = new Texture(size);
                 texture.Update(pixels);
                 texture.Smooth = Data.Smooth;
-                if (Data.Mipmap)
-                    texture.GenerateMipmap();
 
                 lock (Data.LoadLock)
                 {
