@@ -12,6 +12,14 @@ namespace vimage
 
         private static void Main(string[] args)
         {
+            // List file types command line argument?
+            // Used by the settings app to get a json file of all the file types supported by ImageMagick
+            if (args.Length == 2 && args[0] == Common.FileTypes.ListArgument)
+            {
+                Common.FileTypes.Save(args[1], MagickUtils.GetSupportedFileTypes());
+                return;
+            }
+
             string file = "";
             if (args.Length > 0)
             {

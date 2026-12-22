@@ -94,6 +94,13 @@
                     Content="Custom Actions"
                     Checked="Nav_Checked"
                 />
+                <RadioButton
+                    x:Name="NavFileAssociations"
+                    Style="{StaticResource NavItem}"
+                    Tag="&#xE8E5;"
+                    Content="File Associations"
+                    Checked="Nav_Checked"
+                />
             </StackPanel>
         </DockPanel>
 
@@ -207,6 +214,11 @@
                     />
                     <local:CustomActions
                         x:Name="CustomActions"
+                        Margin="24,0,24,16"
+                        Visibility="Collapsed"
+                    />
+                    <local:FileAssociations
+                        x:Name="FileAssociations"
                         Margin="24,0,24,16"
                         Visibility="Collapsed"
                     />
