@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
+using System.Threading.Tasks;
 using SFML.Graphics;
 using SFML.Window;
 using vimage.Core;
@@ -32,13 +33,13 @@ namespace vimage
 
         private readonly RenderWindow Window;
         private readonly ViewerContext Context;
-        private readonly ContextMenu? ContextMenu;
 
         private readonly Module[] Modules;
         private readonly WindowManager WindowManager;
         private readonly ImageAppearance Appearance;
+        private ContextMenu? ContextMenu;
 
-        public ImageViewer(string file, string[] args)
+        public ImageViewer(string file, string[] args, Task<FileError?> fileCheck)
         {
             // Create Window
             Window = new RenderWindow(new VideoMode((0, 0)), "vimage", Styles.None, State.Windowed);
@@ -84,7 +85,22 @@ namespace vimage
             config.Reloaded += OnConfigReloaded;
             loader.ImageChanged += OnChangeImage;
             Context.Actions.Register(Action.ResetImage, new ActionHandler(ResetImage));
+            Context.Actions.Register(
+                Action.OpenContextMenu,
+                new ActionHandler(
+                    () => GetContextMenu().Open(Mouse.GetPosition()),
+                    WhenLocked: true
+                )
+            );
             Context.Arguments.Register("-reset", ResetImage);
+
+            // Wait for the file to be checked
+            if (fileCheck.GetAwaiter().GetResult() is FileError error)
+            {
+                Window.Close();
+                error.Show();
+                return;
+            }
 
             // Get Image
             loader.ChangeImage(file);
@@ -115,10 +131,6 @@ namespace vimage
             // Get/Set Folder Sorting
             folder.DetectSorting(file);
 
-            // Create Context Menu
-            ContextMenu = new ContextMenu(Context);
-            ContextMenu.Reload();
-
             // Interaction
             Window.Closed += OnWindowClosed;
         }
@@ -137,6 +149,12 @@ namespace vimage
                 {
                     // Add in some idle time to not thrash the CPU
                     Thread.Sleep(1);
+                }
+                else if (ContextMenu is null)
+                {
+                    // Setup context menu (while not busy, ie: open animation is playing)
+                    GetContextMenu();
+                    continue;
                 }
                 else if (TimeUntilNextTick() is uint timeout)
                 {
@@ -234,6 +252,16 @@ namespace vimage
         {
             foreach (var module in Modules)
                 module.Draw(target);
+        }
+
+        private ContextMenu GetContextMenu()
+        {
+            if (ContextMenu is null)
+            {
+                ContextMenu = new ContextMenu(Context);
+                ContextMenu.Reload();
+            }
+            return ContextMenu;
         }
 
         private void OnConfigReloaded()

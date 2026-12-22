@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
 using SFML.System;
-using SFML.Window;
 using vimage.Common;
 using vimage.Core;
 using vimage.Display;
@@ -37,11 +36,6 @@ namespace vimage.UI
             : base()
         {
             Context = context;
-
-            Context.Actions.Register(
-                Action.OpenContextMenu,
-                new ActionHandler(() => Open(Mouse.GetPosition()), WhenLocked: true)
-            );
 
             SetupToolTip();
 
