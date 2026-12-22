@@ -29,6 +29,18 @@ namespace vimage.Files
         private readonly Lock SortingLock = new();
         private bool SortChangedByUser = false;
 
+        /// <summary>Sorted list of supported files in a folder with their position.</summary>
+        private sealed record FolderListing(
+            string File,
+            SortBy SortBy,
+            SortDirection SortDir,
+            List<string> Contents,
+            int Position
+        );
+
+        private Task<FolderListing?>? BackgroundListing;
+        private volatile bool ListingFolder = false;
+
         /// <summary>Direction of the image to start preloading (0=none, 1=next, -1=prev).</summary>
         private int PreloadDirection = 0;
         private readonly ImagePreloader Preloader = new();
@@ -84,11 +96,11 @@ namespace vimage.Files
 
         /// <summary>
         /// Gets/Sets the folder sorting.
-        /// (threaded to avoid potential hang when having to check Windows for current folder sorting)
+        /// (threaded to avoid potential hang with large folders or when having to check Windows for current folder sorting)
         /// </summary>
         public void DetectSorting(string file)
         {
-            Task.Run(() =>
+            BackgroundListing = Task.Run(() =>
             {
                 var (sortBy, sortDir, folderOrder) = FolderSorting.GetSorting(
                     Config.DefaultSortBy,
@@ -99,10 +111,20 @@ namespace vimage.Files
                 {
                     // User already changed the sort, don't overwrite it
                     if (SortChangedByUser)
-                        return;
+                        return null;
                     SortImagesBy = sortBy;
                     SortImagesByDir = sortDir;
                     ExplorerFolderOrder = folderOrder;
+                }
+
+                ListingFolder = true;
+                try
+                {
+                    return ListFolder(file, sortBy, sortDir, folderOrder);
+                }
+                catch (Exception)
+                {
+                    return null;
                 }
             });
         }
@@ -263,6 +285,7 @@ namespace vimage.Files
                         : SortDirection.Descending;
             }
 
+            BackgroundListing = null;
             FolderContents.Clear();
             GetFolderContents();
         }
@@ -278,6 +301,7 @@ namespace vimage.Files
                 ExplorerFolderOrder = null;
             }
 
+            BackgroundListing = null;
             FolderContents.Clear();
             GetFolderContents();
         }
@@ -294,14 +318,49 @@ namespace vimage.Files
                 return;
             }
 
+            // Use the list calculated in the background
+            var background = BackgroundListing;
+            BackgroundListing = null;
+            var listing =
+                background is not null && (ListingFolder || background.IsCompleted)
+                    ? background.GetAwaiter().GetResult()
+                    : null;
+            if (
+                listing is null
+                || !string.Equals(listing.File, file, StringComparison.OrdinalIgnoreCase)
+                || listing.SortBy != SortImagesBy
+                || listing.SortDir != SortImagesByDir
+            )
+                listing = ListFolder(file, SortImagesBy, SortImagesByDir, ExplorerFolderOrder);
+
+            if (listing is null)
+                return;
+            FolderContents = listing.Contents;
+            FolderPosition = listing.Position;
+        }
+
+        /// <summary>Gets a list of supported files in the file's folder (thread safe).</summary>
+        private static FolderListing? ListFolder(
+            string file,
+            SortBy sortBy,
+            SortDirection sortDir,
+            List<string>? explorerOrder
+        )
+        {
             var directory = Path.GetDirectoryName(file);
             if (directory is null || !Directory.Exists(directory))
-                return;
+                return null;
 
-            if (GetFolderContentsFromExplorerOrder(directory))
-                return;
+            if (explorerOrder is not null)
+            {
+                var ordered = GetExplorerOrderContents(directory, explorerOrder);
+                var position = IndexOfFile(ordered, file);
+                // (unless the file isn't in the window, ie: hidden file or the explorer window was closed)
+                if (position >= 0)
+                    return new FolderListing(file, sortBy, sortDir, ordered, position);
+            }
 
-            (string Path, FileInfo Info)[] contents =
+            (string Path, FileInfo Info)[] files =
             [
                 .. new DirectoryInfo(directory)
                     .EnumerateFiles("*.*", SearchOption.TopDirectoryOnly)
@@ -309,18 +368,15 @@ namespace vimage.Files
                     .Where(f => MagickUtils.IsSupportedFileType(f.Path)),
             ];
 
-            FolderContents = FolderSorting.Sort(contents, SortImagesBy, SortImagesByDir, directory);
-            FolderPosition = IndexOfFile(FolderContents, file);
+            var contents = FolderSorting.Sort(files, sortBy, sortDir, directory);
+            return new FolderListing(file, sortBy, sortDir, contents, IndexOfFile(contents, file));
         }
 
-        /// <summary>Uses the same order as the folder's Explorer window (if sorting by Folder and it's open).</summary>
-        private bool GetFolderContentsFromExplorerOrder(string directory)
-        {
-            var order = ExplorerFolderOrder;
-            if (order is null)
-                return false;
-
-            List<string> contents =
+        /// <summary>Get files in the same order as the folder's Explorer window.</summary>
+        private static List<string> GetExplorerOrderContents(
+            string directory,
+            List<string> order
+        ) =>
             [
                 .. order
                     .Where(p =>
@@ -333,16 +389,6 @@ namespace vimage.Files
                     .Select(p => Path.Join(directory, Path.GetFileName(p)))
                     .Where(MagickUtils.IsSupportedFileType),
             ];
-
-            // Current image isn't in the window (ie: hidden file or the explorer window was closed)
-            var position = IndexOfFile(contents, Context.File);
-            if (position < 0)
-                return false;
-
-            FolderContents = contents;
-            FolderPosition = position;
-            return true;
-        }
 
         private static int IndexOfFile(List<string> files, string file) =>
             files.FindIndex(f => string.Equals(f, file, StringComparison.OrdinalIgnoreCase));

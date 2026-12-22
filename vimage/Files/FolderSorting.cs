@@ -17,13 +17,8 @@ namespace vimage.Files
             public static partial int StrCmpLogicalW(string psz1, string psz2);
         }
 
-        private sealed class NaturalStringComparer : IComparer<string>
-        {
-            public int Compare(string? a, string? b)
-            {
-                return SafeNativeMethods.StrCmpLogicalW(a ?? "", b ?? "");
-            }
-        }
+        private static int NaturalCompare(string a, string b) =>
+            SafeNativeMethods.StrCmpLogicalW(a, b);
 
         /// <summary>
         /// Gets the sorting to use for the file's folder.
@@ -87,8 +82,8 @@ namespace vimage.Files
             {
                 case SortBy.Name:
                 {
+                    Array.Sort(files, (a, b) => NaturalCompare(a.Info.Name, b.Info.Name));
                     List<string> paths = [.. files.Select(f => f.Path)];
-                    paths.Sort(new NaturalStringComparer());
                     if (direction == SortDirection.Descending)
                         paths.Reverse();
                     return paths;
