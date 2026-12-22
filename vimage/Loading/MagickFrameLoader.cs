@@ -34,7 +34,13 @@ namespace vimage.Loading
             Texture? firstFrame = null;
             if (Info?.Format != MagickFormat.WebP)
             {
-                firstFrame = ReadFrame(0, settings.Format, out var firstFrameDelay);
+                firstFrame = ReadFrame(
+                    0,
+                    settings.Format,
+                    out var firstFrameDelay,
+                    out var rotation
+                );
+                Data.DefaultRotation = rotation;
                 Data.FrameDelays = [firstFrameDelay];
                 Data.Frames = [firstFrame];
                 Data.FrameCount = 1;
@@ -107,6 +113,7 @@ namespace vimage.Loading
                             return;
                         }
                         firstFrame = frames[0];
+                        Data.DefaultRotation = MagickUtils.GetDefaultRotation(partialFrame);
                         Data.FrameDelays = [frameDelays[0]];
                         Data.Frames = [firstFrame];
                         Data.FrameCount = 1;
@@ -131,7 +138,7 @@ namespace vimage.Loading
             }
         }
 
-        private Texture ReadFrame(int index, MagickFormat? format, out int delay)
+        private Texture ReadFrame(int index, MagickFormat? format, out int delay, out int rotation)
         {
             var settings = new MagickReadSettings
             {
@@ -144,6 +151,7 @@ namespace vimage.Loading
 
             using var frame = new MagickImage(FileName, settings);
             delay = GetFrameDelay(frame);
+            rotation = MagickUtils.GetDefaultRotation(frame);
             using var pixels = frame.GetPixelsUnsafe();
             return CreateTexture(frame, pixels);
         }

@@ -274,11 +274,7 @@ namespace vimage.Loading
             {
                 if (!TryGetAndMarkUsed(AnimatedImageDatas, fileName, out data))
                 {
-                    data = new AnimatedImageData
-                    {
-                        DefaultRotation = MagickUtils.GetDefaultRotationFromEXIF(fileName),
-                        Mipmap = Mipmap,
-                    };
+                    data = new AnimatedImageData { Mipmap = Mipmap };
 
                     // Store AnimatedImageData
                     AnimatedImageDatas.Add(fileName, data);

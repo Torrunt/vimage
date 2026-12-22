@@ -69,14 +69,6 @@ namespace vimage.Loading
             return settings;
         }
 
-        /// <summary>Returns Orientation from the EXIF data of a jpg.</summary>
-        public static int GetDefaultRotationFromEXIF(string path)
-        {
-            using var image = new MagickImage();
-            image.Ping(path, GetDefaultMagickReadSettings());
-            return GetDefaultRotation(image);
-        }
-
         /// <summary>Returns rotation from the EXIF Orientation of an already read/pinged image.</summary>
         public static int GetDefaultRotation(IMagickImage image)
         {

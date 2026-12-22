@@ -130,6 +130,8 @@ namespace vimage.Loading
         {
             var info = reader.Frames[index];
             using var partialFrame = readAhead.Next();
+            if (index == 0)
+                Data.DefaultRotation = MagickUtils.GetDefaultRotation(partialFrame);
             var frame = compositor.Add(
                 partialFrame,
                 info.X,
