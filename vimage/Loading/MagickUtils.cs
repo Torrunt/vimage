@@ -1,9 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
 using ImageMagick;
 using ImageMagick.Formats;
+using vimage.Common;
 
 namespace vimage.Loading
 {
@@ -130,6 +132,50 @@ namespace vimage.Loading
                 return false;
             return IsSupportedFileType(formatInfo.Format);
         }
+
+        /// <summary>ImageMagick formats excluded from the file types list.</summary>
+        private static readonly HashSet<string> ExcludedFormats = Formats(
+            // Raw pixel/channel data (with no headers)
+            "a b c g k m o r y bgr bgra bgro cmyk cmyka gray graya rgb rgb565 rgba rgbo ycbcr",
+            "ycbcra yuv uyvy pal bayer bayera mono group4 raw",
+            // Built-in images, generators and URL/protocol handlers
+            "canvas caption clip clipboard data file fractal ftp gradient hald http https inline",
+            "label map mask null pattern plasma radialgradient screenshot stegano strimg tile xc",
+            "pango ftxt",
+            // Extensions that start with a number
+            "threefr threeg2 threegp",
+            // Scripts, metadata, LUTs and renderer names
+            "msl mvg cube c2pa dcraw msvg rsvg",
+            // Write variant format
+            "bmp2 bmp3 gif87 png00 png8 png24 png32 png48 png64 tiff64 ept2 ept3 dxt1 dxt5",
+            // Documents and PostScript
+            "ai epdf epi eps epsf epsi ept pcl pdfa pocketmod ps xps",
+            // Fonts
+            "dfont otf pfa pfb ttc ttf",
+            // Extensions mainly used by other programs (screensavers, debug symbols, etc)
+            "scr pdb vst mat"
+        );
+
+        private static HashSet<string> Formats(params string[] lists) =>
+            [.. lists.SelectMany(list => list.Split(' '))];
+
+        /// <summary>The file extensions vimage supports. Used by the settings app for file associations.</summary>
+        public static List<FileTypeInfo> GetSupportedFileTypes() =>
+            [
+                .. MagickNET
+                    .SupportedFormats.Where(info =>
+                        info.SupportsReading
+                        && IsSupportedFileType(info.Format)
+                        && !ExcludedFormats.Contains(info.Format.ToString().ToLowerInvariant())
+                    )
+                    .Select(info => new FileTypeInfo(
+                        "." + info.Format.ToString().ToLowerInvariant(),
+                        info.Description ?? ""
+                    ))
+                    .Where(type => IsSupportedFileType("file" + type.Extension))
+                    .DistinctBy(type => type.Extension)
+                    .OrderBy(type => type.Extension, StringComparer.Ordinal),
+            ];
 
         /// <param name="info">The file's info from <see cref="GetMagickImageInfo"/> (passed in so the file is only read once).</param>
         public static bool IsAnimatedImage(string path, MagickImageInfo? info)

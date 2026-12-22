@@ -29,6 +29,7 @@ namespace vimage_settings
                 [NavControls] = ControlBindings,
                 [NavContextMenu] = ContextMenuEditor,
                 [NavCustomActions] = CustomActions,
+                [NavFileAssociations] = FileAssociations,
                 [NavAbout] = AboutPage,
             };
             NavGeneral.IsChecked = true;
