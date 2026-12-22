@@ -3,6 +3,7 @@ using System.Buffers;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Hashing;
 using System.Text;
 using ImageMagick;
 using Microsoft.Win32.SafeHandles;
@@ -229,39 +230,11 @@ namespace vimage.Loading
         {
             BinaryPrimitives.WriteUInt32BigEndian(chunk, (uint)dataLength);
             Encoding.ASCII.GetBytes(type, chunk[4..8]);
-            var crc = Crc32.Finish(Crc32.Update(Crc32.Start, chunk[4..(8 + dataLength)]));
+            var crc = Crc32.HashToUInt32(chunk[4..(8 + dataLength)]);
             BinaryPrimitives.WriteUInt32BigEndian(chunk[(8 + dataLength)..], crc);
             return dataLength + 12;
         }
 
         public void Dispose() => Stream.Dispose();
-
-        private static class Crc32
-        {
-            public const uint Start = 0xFFFFFFFF;
-            private static readonly uint[] Table = CreateTable();
-
-            private static uint[] CreateTable()
-            {
-                var table = new uint[256];
-                for (uint n = 0; n < 256; n++)
-                {
-                    var c = n;
-                    for (int k = 0; k < 8; k++)
-                        c = (c & 1) != 0 ? 0xEDB88320 ^ (c >> 1) : c >> 1;
-                    table[n] = c;
-                }
-                return table;
-            }
-
-            public static uint Update(uint crc, ReadOnlySpan<byte> data)
-            {
-                foreach (var b in data)
-                    crc = Table[(crc ^ b) & 0xFF] ^ (crc >> 8);
-                return crc;
-            }
-
-            public static uint Finish(uint crc) => crc ^ 0xFFFFFFFF;
-        }
     }
 }
