@@ -178,7 +178,7 @@ namespace vimage.Display
             Transform.FlippedX = state.FlippedX;
             WindowManager.NextWindowSize = Transform.ZoomedWindowSize();
             WindowManager.NextWindowPos = state.Position;
-            Window.SetView(state.View);
+            Transform.SetView(state.View);
 
             ViewStateHistory.RemoveAt(ViewStateHistory.Count - 1);
 
@@ -188,7 +188,7 @@ namespace vimage.Display
         public ViewState GetCurrentViewState()
         {
             return new ViewState(
-                Window.GetView(),
+                Transform.View,
                 Transform.Size,
                 WindowManager.NextWindowPos,
                 Transform.CurrentZoom,

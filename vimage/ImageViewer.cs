@@ -36,6 +36,7 @@ namespace vimage
 
         private readonly Module[] Modules;
         private readonly WindowManager WindowManager;
+        private readonly ImageTransform Transform;
         private readonly ImageAppearance Appearance;
         private ContextMenu? ContextMenu;
 
@@ -60,22 +61,22 @@ namespace vimage
             var loader = new ImageLoader(Context);
             var folder = new FolderNavigator(Context, loader);
             WindowManager = new WindowManager(Context, input);
-            var transform = new ImageTransform(Context, input, WindowManager, loader);
-            Appearance = new ImageAppearance(Context, transform, WindowManager);
+            Transform = new ImageTransform(Context, input, WindowManager, loader);
+            Appearance = new ImageAppearance(Context, Transform, WindowManager);
 
             // Order they are updated and have their events called in
             Modules =
             [
                 config,
                 input,
-                transform,
+                Transform,
                 WindowManager,
                 Appearance,
                 loader,
                 folder,
-                new CropTool(Context, input, transform, WindowManager),
+                new CropTool(Context, input, Transform, WindowManager),
                 new AnimationController(Context),
-                new SVGRenderer(Context, transform, Appearance),
+                new SVGRenderer(Context, Transform, Appearance),
                 new FileOperations(Context, loader, folder),
                 new AppOperations(Context, WindowManager, GetStateArguments),
             ];
@@ -114,8 +115,8 @@ namespace vimage
 
             WindowManager.NextWindowPos = WindowManager.GetInitialPosition(
                 mousePos,
-                transform.ZoomedSize(),
-                transform.FitToMonitorHeightForced
+                Transform.ZoomedSize(),
+                Transform.FitToMonitorHeightForced
             );
 
             // Arguments?
@@ -231,7 +232,7 @@ namespace vimage
             {
                 WindowManager.Overlay.Draw(
                     Context.Image as IDrawable,
-                    Window.GetView(),
+                    Transform.View,
                     Appearance.ClearColour,
                     DrawModules
                 );

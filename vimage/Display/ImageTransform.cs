@@ -28,6 +28,9 @@ namespace vimage.Display
         public const float ZOOM_MAX = 75f;
 
         public Vector2u Size = new();
+
+        public View View { get; } = new();
+
         public int Rotation = 0;
         private int DefaultRotation = 0;
         public float CurrentZoom = 1;
@@ -286,7 +289,7 @@ namespace vimage.Display
 
         public override IEnumerable<string> GetStateArguments()
         {
-            var center = Window.GetView().Center;
+            var center = View.Center;
             yield return $"-sizeX {Size.X}";
             yield return $"-sizeY {Size.Y}";
             yield return $"-centerX {center.X}";
@@ -329,22 +332,31 @@ namespace vimage.Display
                 : new Vector2f(Size.X * (FlippedX ? -1 : 1), Size.Y);
         }
 
+        public void SetView(View view)
+        {
+            View.Center = view.Center;
+            View.Size = view.Size;
+            View.Rotation = view.Rotation;
+            View.Viewport = view.Viewport;
+            View.Scissor = view.Scissor;
+            Window.SetView(View);
+        }
+
         /// <summary>Sets the view to show the whole image (unrotated and unflipped).</summary>
         private void ResetView()
         {
-            Window.SetView(
-                new View(Window.DefaultView)
-                {
-                    Center = new Vector2f(Size.X / 2f, Size.Y / 2f),
-                    Size = new Vector2f(Size.X, Size.Y),
-                }
-            );
+            View.Center = new Vector2f(Size.X / 2f, Size.Y / 2f);
+            View.Size = new Vector2f(Size.X, Size.Y);
+            View.Rotation = Angle.Zero;
+            View.Viewport = new FloatRect((0, 0), (1, 1));
+            View.Scissor = new FloatRect((0, 0), (1, 1));
+            Window.SetView(View);
         }
 
         /// <summary>Centers the view on the given point (in image coordinates) and resizes the window to fit the current state.</summary>
         public void ApplyView(Vector2f center)
         {
-            var view = Window.GetView();
+            var view = View;
             view.Center = center;
             view.Size = ViewSize();
             Window.SetView(view);
@@ -358,7 +370,7 @@ namespace vimage.Display
             if (!ViewChangedByArguments)
             {
                 ViewChangedByArguments = true;
-                ArgumentCenter = Window.GetView().Center;
+                ArgumentCenter = View.Center;
             }
             set();
             Context.Updated = true;
@@ -540,7 +552,7 @@ namespace vimage.Display
 
             WindowManager.UnforceAlwaysOnTop();
 
-            var view = Window.GetView();
+            var view = View;
             view.Rotation = Angle.FromDegrees(-Rotation);
             view.Size = ViewSize();
             Window.SetView(view);
@@ -564,7 +576,7 @@ namespace vimage.Display
         public bool FlipImage(int val = -1)
         {
             FlippedX = val == -1 ? !FlippedX : val == 1;
-            var view = Window.GetView();
+            var view = View;
             view.Size = new Vector2f(
                 IsSideways ? view.Size.X : Math.Abs(view.Size.X) * (FlippedX ? -1 : 1),
                 IsSideways ? Math.Abs(view.Size.Y) * (FlippedX ? -1 : 1) : view.Size.Y
