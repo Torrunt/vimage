@@ -17,6 +17,10 @@ namespace vimage.Window
         private IntPtr Handle;
         private RenderWindow? Window;
 
+        private readonly View ScreenView = new();
+        private readonly View ImageView = new();
+        private readonly RectangleShape BackgroundRect = new();
+
         /// <summary>If true; the image is being drawn on the overlay instead of the main window.</summary>
         public bool Active { get; private set; }
         private bool Revealed = false;
@@ -344,28 +348,25 @@ namespace vimage.Window
             }
             else if (background != Color.Transparent)
             {
-                Window.SetView(new View(new FloatRect((0, 0), (size.X, size.Y))));
-                Window.Draw(
-                    new RectangleShape((Vector2f)rect.Size)
-                    {
-                        Position = (Vector2f)rect.Position,
-                        FillColor = background,
-                    },
-                    new RenderStates(BlendMode.None)
-                );
+                ScreenView.Center = new Vector2f(size.X / 2f, size.Y / 2f);
+                ScreenView.Size = (Vector2f)size;
+                Window.SetView(ScreenView);
+                BackgroundRect.Size = (Vector2f)rect.Size;
+                BackgroundRect.Position = (Vector2f)rect.Position;
+                BackgroundRect.FillColor = background;
+                Window.Draw(BackgroundRect, new RenderStates(BlendMode.None));
             }
 
             if (image != null)
             {
-                Window.SetView(
-                    new View(view)
-                    {
-                        Viewport = new FloatRect(
-                            ((float)rect.Position.X / size.X, (float)rect.Position.Y / size.Y),
-                            ((float)rect.Size.X / size.X, (float)rect.Size.Y / size.Y)
-                        ),
-                    }
+                ImageView.Center = view.Center;
+                ImageView.Size = view.Size;
+                ImageView.Rotation = view.Rotation;
+                ImageView.Viewport = new FloatRect(
+                    ((float)rect.Position.X / size.X, (float)rect.Position.Y / size.Y),
+                    ((float)rect.Size.X / size.X, (float)rect.Size.Y / size.Y)
                 );
+                Window.SetView(ImageView);
                 Window.Draw(image);
                 drawExtras?.Invoke(Window);
             }
@@ -432,6 +433,9 @@ namespace vimage.Window
                 BlurHandle = IntPtr.Zero;
                 BlurOpacity = 0;
             }
+            ScreenView.Dispose();
+            ImageView.Dispose();
+            BackgroundRect.Dispose();
             if (Window == null)
                 return;
             Window.Dispose();
