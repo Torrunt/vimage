@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Threading.Tasks;
 using ImageMagick;
 using SFML.Graphics;
 using vimage.Display;
@@ -20,6 +22,9 @@ namespace vimage.Loading
         private readonly AnimatedImageData Data = data;
         private readonly MagickImageInfo? Info = info;
 
+        /// <summary>How many frames to read in parallel.</summary>
+        private static readonly int ReadAheadFrames = Environment.ProcessorCount >= 4 ? 2 : 1;
+
         public void LoadFrames() => Graphics.RunFrameLoader(Data, Load);
 
         private void Load()
@@ -38,6 +43,7 @@ namespace vimage.Loading
 
             using (reader)
             using (var compositor = new FrameCompositor(reader.Width, reader.Height))
+            using (var readAhead = new FrameReadAhead(reader, ReadAheadFrames))
             {
                 var count = reader.Frames.Count;
                 var frameDelays = new int[count];
@@ -51,11 +57,12 @@ namespace vimage.Loading
                 Texture firstFrame;
                 try
                 {
-                    firstFrame = ReadFrame(reader, compositor, 0);
+                    firstFrame = CreateFrame(reader, compositor, readAhead, 0);
                 }
                 catch (Exception ex)
                     when (ex is MagickException or InvalidDataException or EndOfStreamException)
                 {
+                    readAhead.Dispose();
                     new MagickFrameLoader(FileName, Data, Info).Load();
                     return;
                 }
@@ -84,7 +91,7 @@ namespace vimage.Loading
                     Texture texture;
                     try
                     {
-                        texture = ReadFrame(reader, compositor, i);
+                        texture = CreateFrame(reader, compositor, readAhead, i);
                     }
                     catch
                     {
@@ -114,10 +121,15 @@ namespace vimage.Loading
             }
         }
 
-        private Texture ReadFrame(ApngReader reader, FrameCompositor compositor, int index)
+        private Texture CreateFrame(
+            ApngReader reader,
+            FrameCompositor compositor,
+            FrameReadAhead readAhead,
+            int index
+        )
         {
             var info = reader.Frames[index];
-            using var partialFrame = reader.ReadFrame(index);
+            using var partialFrame = readAhead.Next();
             var frame = compositor.Add(
                 partialFrame,
                 info.X,
@@ -145,6 +157,48 @@ namespace vimage.Loading
 
             compositor.DisposeFrame(info.X, info.Y, info.Width, info.Height, info.DisposeMethod);
             return texture;
+        }
+
+        /// <summary>Decodes frames in another thread.</summary>
+        private sealed class FrameReadAhead(ApngReader reader, int maxPending) : IDisposable
+        {
+            private readonly Queue<Task<MagickImage>> Pending = new();
+            private int NextIndex;
+
+            /// <summary>Get the next frame.</summary>
+            public MagickImage Next()
+            {
+                StartReading();
+                var next = Pending.Dequeue();
+                // Keep the other threads busy while this frame is being used
+                StartReading();
+                return next.GetAwaiter().GetResult();
+            }
+
+            private void StartReading()
+            {
+                while (Pending.Count < maxPending && NextIndex < reader.Frames.Count)
+                {
+                    var index = NextIndex++;
+                    Pending.Enqueue(Task.Run(() => reader.ReadFrame(index)));
+                }
+            }
+
+            /// <summary>Waits for any frames still being decoded and disposes them.</summary>
+            public void Dispose()
+            {
+                while (Pending.TryDequeue(out var task))
+                {
+                    try
+                    {
+                        task.GetAwaiter().GetResult().Dispose();
+                    }
+                    catch
+                    {
+                        // Frame isn't needed anymore
+                    }
+                }
+            }
         }
     }
 }

@@ -1,9 +1,11 @@
 using System;
+using System.Buffers;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using ImageMagick;
+using Microsoft.Win32.SafeHandles;
 
 namespace vimage.Loading
 {
@@ -32,6 +34,9 @@ namespace vimage.Loading
         private static readonly byte[] Signature = [137, 80, 78, 71, 13, 10, 26, 10];
 
         private readonly FileStream Stream;
+
+        /// <summary>For positional reads to make this thread safe.</summary>
+        private readonly SafeFileHandle Handle;
         private byte[] Header = [];
 
         /// <summary>Chunks every frame needs (palette, transparency, colour profile).</summary>
@@ -51,6 +56,7 @@ namespace vimage.Loading
                     throw new InvalidDataException("PNG header is missing");
                 if (Frames.Count == 0)
                     throw new InvalidDataException("PNG has no animation frames");
+                Handle = Stream.SafeFileHandle;
             }
             catch
             {
@@ -152,7 +158,7 @@ namespace vimage.Loading
         }
 
         /// <summary>
-        /// Get a frame as an MagickImage in png format.
+        /// Get a frame as a MagickImage in png format.
         /// Note: this is can be a partial frame so the FrameCompositor is required.
         /// </summary>
         public MagickImage ReadFrame(int index)
@@ -161,41 +167,71 @@ namespace vimage.Loading
             if (frame.Data.Count == 0)
                 throw new InvalidDataException($"APNG frame {index} has no image data");
 
-            using var png = new MemoryStream();
-            png.Write(Signature);
-
-            var header = (byte[])Header.Clone();
-            BinaryPrimitives.WriteUInt32BigEndian(header, frame.Width);
-            BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(4), frame.Height);
-            WriteChunk(png, "IHDR", header);
-
+            var size = Signature.Length + Header.Length + 12;
             foreach (var chunk in SharedChunks)
-                png.Write(chunk);
+                size += chunk.Length;
+            foreach (var (_, length) in frame.Data)
+                size += length + 12;
+            size += 12; // IEND
 
-            foreach (var (offset, length) in frame.Data)
+            var buffer = ArrayPool<byte>.Shared.Rent(size);
+            try
             {
-                var data = new byte[length];
-                Stream.Position = offset;
-                Stream.ReadExactly(data);
-                WriteChunk(png, "IDAT", data);
-            }
-            WriteChunk(png, "IEND", []);
+                var png = buffer.AsSpan(0, size);
+                Signature.CopyTo(png);
+                var position = Signature.Length;
 
-            png.Position = 0;
-            return new MagickImage(png, new MagickReadSettings { Format = MagickFormat.Png });
+                var header = png.Slice(position + 8, Header.Length);
+                Header.CopyTo(header);
+                BinaryPrimitives.WriteUInt32BigEndian(header, frame.Width);
+                BinaryPrimitives.WriteUInt32BigEndian(header[4..], frame.Height);
+                position += FinishChunk(png[position..], "IHDR", Header.Length);
+
+                foreach (var chunk in SharedChunks)
+                {
+                    chunk.CopyTo(png[position..]);
+                    position += chunk.Length;
+                }
+
+                foreach (var (offset, length) in frame.Data)
+                {
+                    ReadExactly(png.Slice(position + 8, length), offset);
+                    position += FinishChunk(png[position..], "IDAT", length);
+                }
+                FinishChunk(png[position..], "IEND", 0);
+
+                return new MagickImage(
+                    buffer,
+                    0,
+                    (uint)size,
+                    new MagickReadSettings { Format = MagickFormat.Png }
+                );
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(buffer);
+            }
         }
 
-        private static void WriteChunk(Stream stream, string type, byte[] data)
+        private void ReadExactly(Span<byte> buffer, long offset)
         {
-            Span<byte> buffer = stackalloc byte[8];
-            BinaryPrimitives.WriteUInt32BigEndian(buffer, (uint)data.Length);
-            Encoding.ASCII.GetBytes(type, buffer[4..]);
-            stream.Write(buffer);
-            stream.Write(data);
+            while (buffer.Length > 0)
+            {
+                var read = RandomAccess.Read(Handle, buffer, offset);
+                if (read == 0)
+                    throw new EndOfStreamException();
+                buffer = buffer[read..];
+                offset += read;
+            }
+        }
 
-            var crc = Crc32.Finish(Crc32.Update(Crc32.Update(Crc32.Start, buffer[4..]), data));
-            BinaryPrimitives.WriteUInt32BigEndian(buffer, crc);
-            stream.Write(buffer[..4]);
+        private static int FinishChunk(Span<byte> chunk, string type, int dataLength)
+        {
+            BinaryPrimitives.WriteUInt32BigEndian(chunk, (uint)dataLength);
+            Encoding.ASCII.GetBytes(type, chunk[4..8]);
+            var crc = Crc32.Finish(Crc32.Update(Crc32.Start, chunk[4..(8 + dataLength)]));
+            BinaryPrimitives.WriteUInt32BigEndian(chunk[(8 + dataLength)..], crc);
+            return dataLength + 12;
         }
 
         public void Dispose() => Stream.Dispose();
