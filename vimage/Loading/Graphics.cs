@@ -61,6 +61,7 @@ namespace vimage.Loading
 
         private static bool TryGetCachedImage(string fileName, out LoadedImage? result)
         {
+            Task<TextureType?>? pending;
             lock (Textures)
             {
                 if (TryGetAndMarkUsed(Textures, fileName, out var texture))
@@ -68,6 +69,17 @@ namespace vimage.Loading
                     result = new LoadedImage(ToDisplayable(texture), texture.DefaultRotation);
                     return true;
                 }
+                _ = PendingTextures.TryGetValue(fileName, out pending);
+            }
+
+            // Being preloaded - wait for it instead of reading the file again
+            if (pending is not null)
+            {
+                var texture = pending.GetAwaiter().GetResult();
+                result = texture is null
+                    ? null // failed to load
+                    : new LoadedImage(ToDisplayable(texture), texture.DefaultRotation);
+                return true;
             }
 
             AnimatedImageData? data;
