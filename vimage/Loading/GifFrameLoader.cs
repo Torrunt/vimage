@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.Intrinsics;
 using SFML.Graphics;
 using SFML.System;
 using vimage.Display;
@@ -98,24 +99,52 @@ namespace vimage.Loading
             );
             try
             {
-                fixed (byte* pDestination = destination)
+                int rowBytes = width * 4;
+                for (int y = 0; y < height; y++)
                 {
-                    for (int y = 0; y < height; y++)
-                    {
-                        uint* src = (uint*)((byte*)data.Scan0 + (long)y * data.Stride);
-                        uint* dst = (uint*)(pDestination + (long)y * width * 4);
-                        for (int x = 0; x < width; x++)
-                        {
-                            // GDI+ stores pixels as B,G,R,A bytes; SFML wants R,G,B,A
-                            uint p = src[x];
-                            dst[x] = (p & 0xFF00FF00u) | ((p >> 16) & 0xFFu) | ((p & 0xFFu) << 16);
-                        }
-                    }
+                    var row = new ReadOnlySpan<byte>(
+                        (byte*)data.Scan0 + (long)y * data.Stride,
+                        rowBytes
+                    );
+                    BgraToRgba(row, destination.AsSpan(y * rowBytes, rowBytes));
                 }
             }
             finally
             {
                 frame.UnlockBits(data);
+            }
+        }
+
+        /// <summary>Converts BGRA pixels (from GDI+) to RGBA (for SFML).</summary>
+        private static void BgraToRgba(ReadOnlySpan<byte> source, Span<byte> destination)
+        {
+            int i = 0;
+            if (Vector128.IsHardwareAccelerated)
+            {
+                // Swaps the red and blue of 4 pixels at a time
+                // csharpier-ignore
+                var shuffle = Vector128.Create(
+                    (byte)2, 1, 0, 3,
+                    6, 5, 4, 7,
+                    10, 9, 8, 11,
+                    14, 13, 12, 15
+                );
+                for (; i + 16 <= source.Length; i += 16)
+                {
+                    var pixels = Vector128.Shuffle(Vector128.Create(source.Slice(i, 16)), shuffle);
+                    pixels.CopyTo(destination.Slice(i, 16));
+                }
+            }
+
+            // The rest (or all of it if not hardware accelerated)
+            for (; i + 4 <= source.Length; i += 4)
+            {
+                var pixel = source.Slice(i, 4);
+                var output = destination.Slice(i, 4);
+                output[0] = pixel[2];
+                output[1] = pixel[1];
+                output[2] = pixel[0];
+                output[3] = pixel[3];
             }
         }
     }
