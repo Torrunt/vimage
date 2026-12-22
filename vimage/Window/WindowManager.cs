@@ -202,7 +202,9 @@ namespace vimage.Window
         }
 
         public override bool NeedsTick =>
-            Dragging || ForceAlwaysOnTopNextTick || Overlay?.Active == true;
+            Dragging
+            || ForceAlwaysOnTopNextTick
+            || (Overlay?.Active == true && (Overlay.Animating || !Fullscreen));
 
         public override bool Update(float deltaTime)
         {
