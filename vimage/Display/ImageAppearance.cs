@@ -106,8 +106,6 @@ namespace vimage.Display
             else if (Context.Image is Sprite sprite)
             {
                 sprite.Texture.Smooth = smooth;
-                if (Config.Mipmapping)
-                    sprite.Texture.GenerateMipmap();
             }
 
             if (ImageColor != Color.White)

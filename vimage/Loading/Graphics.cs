@@ -22,6 +22,7 @@ namespace vimage.Loading
         public static uint MaxTextures = 40;
         public static uint MaxAnimations = 8;
         public static uint TextureMaxSize = Texture.MaximumSize;
+        public static bool Mipmap = true;
 
         /// <summary>
         /// Loads an image (static or animated) for display.
@@ -104,10 +105,17 @@ namespace vimage.Loading
         private static SFML.ObjectBase ToDisplayable(TextureType texture) =>
             texture switch
             {
-                SingleTexture tex => new Sprite(tex.Texture),
+                SingleTexture tex => new Sprite(WithMipmap(tex)),
                 SplitTexture split => split.DisplayObject,
                 _ => throw new ArgumentOutOfRangeException(nameof(texture)),
             };
+
+        private static Texture WithMipmap(SingleTexture texture)
+        {
+            if (Mipmap)
+                texture.EnsureMipmap();
+            return texture.Texture;
+        }
 
         public static TextureType? GetTexture(
             string fileName,
@@ -145,7 +153,9 @@ namespace vimage.Loading
                     image.Width,
                     image.Height
                 );
-                output = new SingleTexture(texture) { DefaultRotation = rotation };
+                var single = new SingleTexture(texture) { DefaultRotation = rotation };
+                WithMipmap(single);
+                output = single;
             }
 
             if (!cache)
@@ -215,6 +225,7 @@ namespace vimage.Loading
                     data = new AnimatedImageData
                     {
                         DefaultRotation = MagickUtils.GetDefaultRotationFromEXIF(fileName),
+                        Mipmap = Mipmap,
                     };
 
                     // Store AnimatedImageData

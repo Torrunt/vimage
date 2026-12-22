@@ -41,6 +41,8 @@ namespace vimage.Display
             get { return _Mipmap; }
             set
             {
+                if (_Mipmap == value)
+                    return;
                 _Mipmap = value;
                 if (FullyLoaded && _Mipmap)
                 {

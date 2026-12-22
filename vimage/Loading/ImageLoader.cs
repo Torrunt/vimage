@@ -25,9 +25,12 @@ namespace vimage.Loading
             Graphics.MaxTextures = (uint)Config.MaxTextures;
             Graphics.MaxAnimations = (uint)Config.MaxAnimations;
             Graphics.TextureMaxSize = Math.Min(Graphics.TextureMaxSize, 8192);
+            Graphics.Mipmap = Config.Mipmapping;
 
             AddArgument("-clearMemory", ClearMemory);
         }
+
+        public override void OnConfigReloaded() => Graphics.Mipmap = Config.Mipmapping;
 
         public override void OnResetImage()
         {
@@ -91,7 +94,10 @@ namespace vimage.Loading
                 }
 
                 ClipboardBitmap = new System.Drawing.Bitmap(image);
-                Context.Image = new Sprite(new Texture(stream));
+                var texture = new Texture(stream);
+                if (Config.Mipmapping)
+                    texture.GenerateMipmap();
+                Context.Image = new Sprite(texture);
 
                 if (Context.Image == null)
                 {
