@@ -80,47 +80,48 @@ namespace vimage.Loading
             {
                 Stream.ReadExactly(chunkHeader);
                 var length = BinaryPrimitives.ReadUInt32BigEndian(chunkHeader);
-                var type = Encoding.ASCII.GetString(chunkHeader[4..]);
+                ReadOnlySpan<byte> type = chunkHeader[4..];
                 var dataStart = Stream.Position;
                 if (dataStart + length + 4 > Stream.Length)
-                    throw new InvalidDataException($"PNG chunk {type} is cut off");
-
-                switch (type)
                 {
-                    case "IHDR":
-                        Header = new byte[length];
-                        Stream.ReadExactly(Header);
-                        Width = BinaryPrimitives.ReadUInt32BigEndian(Header);
-                        Height = BinaryPrimitives.ReadUInt32BigEndian(Header.AsSpan(4));
-                        break;
-                    case "fcTL":
-                        frame = ReadFrameControl(length);
-                        Frames.Add(frame);
-                        break;
-                    case "IDAT":
-                        // IDAT is only part of the animation if an fcTL came before it
-                        if (frame is not null && Frames.Count == 1)
-                            frame.Data.Add((dataStart, (int)length));
-                        seenImageData = true;
-                        break;
-                    case "fdAT":
-                        // Same as IDAT, but starts with a sequence number
-                        if (frame is not null && length > 4)
-                            frame.Data.Add((dataStart + 4, (int)length - 4));
-                        break;
-                    case "IEND":
-                        return;
-                    case "acTL":
-                        break;
-                    default:
-                        if (!seenImageData)
-                        {
-                            var chunk = new byte[length + 12];
-                            chunkHeader.CopyTo(chunk);
-                            Stream.ReadExactly(chunk.AsSpan(8));
-                            SharedChunks.Add(chunk);
-                        }
-                        break;
+                    throw new InvalidDataException(
+                        $"PNG chunk {Encoding.ASCII.GetString(type)} is cut off"
+                    );
+                }
+
+                if (type.SequenceEqual("IHDR"u8))
+                {
+                    Header = new byte[length];
+                    Stream.ReadExactly(Header);
+                    Width = BinaryPrimitives.ReadUInt32BigEndian(Header);
+                    Height = BinaryPrimitives.ReadUInt32BigEndian(Header.AsSpan(4));
+                }
+                else if (type.SequenceEqual("fcTL"u8))
+                {
+                    frame = ReadFrameControl(length);
+                    Frames.Add(frame);
+                }
+                else if (type.SequenceEqual("IDAT"u8))
+                {
+                    // IDAT is only part of the animation if an fcTL came before it
+                    if (frame is not null && Frames.Count == 1)
+                        frame.Data.Add((dataStart, (int)length));
+                    seenImageData = true;
+                }
+                else if (type.SequenceEqual("fdAT"u8))
+                {
+                    // Same as IDAT, but starts with a sequence number
+                    if (frame is not null && length > 4)
+                        frame.Data.Add((dataStart + 4, (int)length - 4));
+                }
+                else if (type.SequenceEqual("IEND"u8))
+                    return;
+                else if (!type.SequenceEqual("acTL"u8) && !seenImageData)
+                {
+                    var chunk = new byte[length + 12];
+                    chunkHeader.CopyTo(chunk);
+                    Stream.ReadExactly(chunk.AsSpan(8));
+                    SharedChunks.Add(chunk);
                 }
 
                 // Skip to the next chunk (past the data and CRC)
@@ -186,7 +187,7 @@ namespace vimage.Loading
                 Header.CopyTo(header);
                 BinaryPrimitives.WriteUInt32BigEndian(header, frame.Width);
                 BinaryPrimitives.WriteUInt32BigEndian(header[4..], frame.Height);
-                position += FinishChunk(png[position..], "IHDR", Header.Length);
+                position += FinishChunk(png[position..], "IHDR"u8, Header.Length);
 
                 foreach (var chunk in SharedChunks)
                 {
@@ -197,9 +198,9 @@ namespace vimage.Loading
                 foreach (var (offset, length) in frame.Data)
                 {
                     ReadExactly(png.Slice(position + 8, length), offset);
-                    position += FinishChunk(png[position..], "IDAT", length);
+                    position += FinishChunk(png[position..], "IDAT"u8, length);
                 }
-                FinishChunk(png[position..], "IEND", 0);
+                FinishChunk(png[position..], "IEND"u8, 0);
 
                 return new MagickImage(
                     buffer,
@@ -226,10 +227,10 @@ namespace vimage.Loading
             }
         }
 
-        private static int FinishChunk(Span<byte> chunk, string type, int dataLength)
+        private static int FinishChunk(Span<byte> chunk, ReadOnlySpan<byte> type, int dataLength)
         {
             BinaryPrimitives.WriteUInt32BigEndian(chunk, (uint)dataLength);
-            Encoding.ASCII.GetBytes(type, chunk[4..8]);
+            type.CopyTo(chunk[4..8]);
             var crc = Crc32.HashToUInt32(chunk[4..(8 + dataLength)]);
             BinaryPrimitives.WriteUInt32BigEndian(chunk[(8 + dataLength)..], crc);
             return dataLength + 12;
