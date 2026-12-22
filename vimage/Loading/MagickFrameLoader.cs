@@ -19,7 +19,7 @@ namespace vimage.Loading
 
         public void LoadFrames() => Graphics.RunFrameLoader(Data, Load);
 
-        private void Load()
+        internal void Load()
         {
             var settings = new MagickReadSettings { };
 

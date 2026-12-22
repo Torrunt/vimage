@@ -22,8 +22,23 @@ namespace vimage.Loading
             Canvas = new MagickImage(MagickColors.Transparent, width, height);
         }
 
+        public FrameCompositor(uint width, uint height)
+        {
+            Canvas = new MagickImage(MagickColors.Transparent, width, height);
+        }
+
         /// <summary>Draws a new frame and returns the result.</summary>
-        public IMagickImage<byte> Add(IMagickImage<byte> frame)
+        public IMagickImage<byte> Add(IMagickImage<byte> frame) =>
+            Add(frame, frame.Page.X, frame.Page.Y, frame.GifDisposeMethod, GetBlendOperator(frame));
+
+        /// <summary>Draws a new frame and returns the result.</summary>
+        public IMagickImage<byte> Add(
+            IMagickImage<byte> frame,
+            int x,
+            int y,
+            GifDisposeMethod disposeMethod,
+            CompositeOperator blend
+        )
         {
             // Restore canvas (if previous frame's dispose method is "Previous")
             if (Restore is not null)
@@ -33,20 +48,41 @@ namespace vimage.Loading
                 Restore = null;
             }
 
-            if (frame.GifDisposeMethod == GifDisposeMethod.Previous)
+            if (disposeMethod == GifDisposeMethod.Previous)
                 Restore = (MagickImage)Canvas.Clone();
 
-            var blend = IsFirstFrame ? CompositeOperator.Copy : GetBlendOperator(frame);
-            Canvas.Composite(frame, frame.Page.X, frame.Page.Y, blend, Channels.All);
+            Canvas.Composite(
+                frame,
+                x,
+                y,
+                IsFirstFrame ? CompositeOperator.Copy : blend,
+                Channels.All
+            );
             IsFirstFrame = false;
             return Canvas;
         }
 
         /// <summary>Clears part of the canvas if the frame's dispose method is "Background".</summary>
-        public void DisposeFrame(IMagickImage<byte> frame)
+        public void DisposeFrame(IMagickImage<byte> frame) =>
+            DisposeFrame(
+                frame.Page.X,
+                frame.Page.Y,
+                frame.Width,
+                frame.Height,
+                frame.GifDisposeMethod
+            );
+
+        /// <summary>Clears the given area of the canvas if the dispose method is "Background".</summary>
+        public void DisposeFrame(
+            int x,
+            int y,
+            uint width,
+            uint height,
+            GifDisposeMethod disposeMethod
+        )
         {
-            if (frame.GifDisposeMethod == GifDisposeMethod.Background)
-                ClearAlpha(frame.Page.X, frame.Page.Y, frame.Width, frame.Height);
+            if (disposeMethod == GifDisposeMethod.Background)
+                ClearAlpha(x, y, width, height);
         }
 
         private static CompositeOperator GetBlendOperator(IMagickImage<byte> frame)

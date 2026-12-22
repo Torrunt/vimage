@@ -238,12 +238,20 @@ namespace vimage.Loading
             MagickImageInfo? info
         )
         {
-            ThreadStart loadFrames =
-                info is not null && info.Format == MagickFormat.Gif
-                    // Use System.Drawing (faster)
-                    ? new GifFrameLoader(fileName, data).LoadFrames
-                    // Use ImageMagick
-                    : new MagickFrameLoader(fileName, data, info).LoadFrames;
+            ThreadStart loadFrames = info?.Format switch
+            {
+                // Use System.Drawing (faster)
+                MagickFormat.Gif => new GifFrameLoader(fileName, data).LoadFrames,
+                // Use custom Apng loader
+                // (faster than plain ImageMagick and avoids its use of ffmpeg which the user might not have installed)
+                MagickFormat.Png or MagickFormat.APng => new ApngFrameLoader(
+                    fileName,
+                    data,
+                    info
+                ).LoadFrames,
+                // Use ImageMagick
+                _ => new MagickFrameLoader(fileName, data, info).LoadFrames,
+            };
 
             var loadFramesThread = new Thread(loadFrames)
             {
