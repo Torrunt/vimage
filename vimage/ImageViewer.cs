@@ -138,6 +138,11 @@ namespace vimage
                     // Add in some idle time to not thrash the CPU
                     Thread.Sleep(1);
                 }
+                else if (TimeUntilNextTick() is uint timeout)
+                {
+                    // Wait for input or next tick (the next frame of an animated image)
+                    MessageWait.Wait(timeout);
+                }
                 else
                 {
                     // Nothing to update - wait for input
@@ -187,6 +192,18 @@ namespace vimage
             Context.CloseNextTick
             || Context.Updated
             || Array.Exists(Modules, module => module.NeedsTick);
+
+        /// <summary>Milliseconds until a module needs to update.</summary>
+        private uint? TimeUntilNextTick()
+        {
+            float? soonest = null;
+            foreach (var module in Modules)
+            {
+                if (module.TimeUntilNextTick is float time && (soonest is null || time < soonest))
+                    soonest = time;
+            }
+            return soonest is float ms ? (uint)Math.Clamp(ms, 1, IdleWaitTimeout) : null;
+        }
 
         private void Redraw()
         {

@@ -142,6 +142,19 @@ namespace vimage.Display
             return SetFrame(frame);
         }
 
+        /// <summary>Milliseconds until the next frame should be shown (at the current speed).</summary>
+        public float TimeUntilNextFrame
+        {
+            get
+            {
+                var frames = Data.Frames;
+                var next = CurrentFrame + 1 < frames.Length ? CurrentFrame + 1 : 0;
+                if (frames[next] == null)
+                    return 0;
+                return Math.Max(0, Data.FrameDelays[CurrentFrame] - CurrentTime) / SpeedMultiplier;
+            }
+        }
+
         public bool SetFrame(int number)
         {
             if (number >= TotalFrames)
