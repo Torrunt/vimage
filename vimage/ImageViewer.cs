@@ -276,7 +276,6 @@ namespace vimage
         {
             foreach (var module in Modules)
                 module.OnChangeImage();
-            ContextMenu?.Setup();
         }
 
         /// <summary>Resets the image to how it was when first opened.</summary>
