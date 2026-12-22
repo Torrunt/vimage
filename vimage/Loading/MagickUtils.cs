@@ -206,7 +206,7 @@ namespace vimage.Loading
             using var collection = new MagickImageCollection();
             try
             {
-                collection.Ping(path);
+                collection.Ping(path, new MagickReadSettings { FrameCount = 2 });
             }
             catch (MagickCorruptImageErrorException)
             {
