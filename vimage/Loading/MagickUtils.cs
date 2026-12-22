@@ -39,8 +39,8 @@ namespace vimage.Loading
         private static MagickImage? GetMagickImageIco(string fileName)
         {
             using var images = new MagickImageCollection(fileName);
-            var best = images.OrderByDescending(i => i.Width * i.Height).First();
-            return new MagickImage(best);
+            var best = images.MaxBy(i => i.Width * i.Height);
+            return best is null ? null : new MagickImage(best);
         }
 
         public static MagickImageInfo? GetMagickImageInfo(string fileName)

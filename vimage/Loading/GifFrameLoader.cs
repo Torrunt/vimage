@@ -1,4 +1,4 @@
-using System.Linq;
+using System;
 using SFML.Graphics;
 using SFML.System;
 using vimage.Display;
@@ -36,7 +36,7 @@ namespace vimage.Loading
                     if (
                         frameDelays is null
                         || frameDelays.Length == 0
-                        || (frameDelays[0] == 0 && frameDelays.All(d => d == 0))
+                        || !frameDelays.AsSpan().ContainsAnyExcept((byte)0)
                     )
                         frameDelays = null;
                 }
