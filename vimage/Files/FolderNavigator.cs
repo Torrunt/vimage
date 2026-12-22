@@ -29,10 +29,12 @@ namespace vimage.Files
         private readonly Lock SortingLock = new();
         private bool SortChangedByUser = false;
 
-        /// <summary>0=false, 1=next, -1=prev.</summary>
-        private int PreloadingNextImage = 0;
-        private bool PreloadNextImageStart = false;
-        private bool PreloadingImage = false;
+        /// <summary>Direction of the image to start preloading (0=none, 1=next, -1=prev).</summary>
+        private int PreloadDirection = 0;
+        private readonly ImagePreloader Preloader = new();
+
+        /// <summary>The max amount of images to attempt to preload (when skipping images that fail to load).</summary>
+        private const int MaxPreloadAttempts = 10;
 
         private static readonly Random rnd = new();
 
@@ -71,11 +73,12 @@ namespace vimage.Files
                 needsFile: true
             );
 
-        public override bool NeedsTick => PreloadNextImageStart;
+        public override bool NeedsTick => PreloadDirection != 0;
 
         public override void LateUpdate()
         {
-            if (PreloadNextImageStart)
+            // (done after the new image has been drawn)
+            if (PreloadDirection != 0)
                 PreloadNextImage();
         }
 
@@ -106,24 +109,21 @@ namespace vimage.Files
 
         private void PreloadNextImage()
         {
-            if (PreloadingImage || PreloadingNextImage == 0 || FolderContents.Count <= 1)
+            int dir = PreloadDirection;
+            PreloadDirection = 0;
+            int count = FolderContents.Count;
+            if (count <= 1)
                 return;
 
-            PreloadingImage = true;
-            PreloadNextImageStart = false;
-            int count = FolderContents.Count;
+            // Get short list of the images to preload (just in-case some fail to load and need to be skipped)
+            var files = new string[Math.Min(count - 1, MaxPreloadAttempts)];
             int pos = FolderPosition;
-
-            // Try each image once at most (stops before getting back to the current image)
-            for (int i = 1; i < count; i++)
+            for (int i = 0; i < files.Length; i++)
             {
-                pos = PreloadingNextImage == 1 ? (pos + 1) % count : (pos - 1 + count) % count;
-                if (Graphics.PreloadImage(FolderContents[pos]))
-                    break;
+                pos = dir == 1 ? (pos + 1) % count : (pos - 1 + count) % count;
+                files[i] = FolderContents[pos];
             }
-
-            PreloadingNextImage = 0;
-            PreloadingImage = false;
+            Preloader.Preload(files);
         }
 
         public void NextImage() => ChangeImageInDirection(1);
@@ -213,11 +213,12 @@ namespace vimage.Files
                     Context.Update();
 
                     // Preload next image?
-                    if (Config.PreloadNextImage)
-                    {
-                        PreloadingNextImage = dir;
-                        PreloadNextImageStart = true;
-                    }
+                    if (
+                        Config.PreloadNextImage
+                        && Graphics.MaxTextures >= 3
+                        && Graphics.MaxAnimations >= 2
+                    )
+                        PreloadDirection = dir;
                     return;
                 }
 
