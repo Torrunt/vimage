@@ -18,10 +18,10 @@
         Margin="0,0,0,4"
     >
         <DockPanel LastChildFill="True">
-            <Label
+            <TextBlock
                 Name="ControlName"
                 Width="200"
-                Padding="0"
+                TextWrapping="Wrap"
                 VerticalAlignment="Center"
                 DockPanel.Dock="Left"
                 Margin="0,0,12,0"
@@ -30,7 +30,7 @@
             <Button
                 DockPanel.Dock="Right"
                 Style="{StaticResource SubtleButton}"
-                ToolTip="Clear bindings"
+                ToolTip="{local:Tr ControlBindings.ClearBindings}"
                 Click="Clear_Click"
                 Margin="4,0,0,0"
             >

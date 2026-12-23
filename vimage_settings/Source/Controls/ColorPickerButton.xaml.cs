@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using vimage.Common;
 
 namespace vimage_settings
 {
@@ -93,7 +94,7 @@ namespace vimage_settings
             HexLabel.Text = hex;
             if (!HexInput.IsKeyboardFocusWithin)
                 HexInput.Text = hex;
-            AlphaLabel.Text = $"Opacity {Math.Round(Alpha / 2.55)}%";
+            AlphaLabel.Text = Translations.Format("ColorPicker.Opacity", Math.Round(Alpha / 2.55));
 
             SvHue.Background = new SolidColorBrush(FromHsv(Hue, 1, 1, 255));
             AlphaStart.Color = Color.FromArgb(0, opaque.R, opaque.G, opaque.B);

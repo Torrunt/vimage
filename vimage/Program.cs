@@ -2,6 +2,7 @@
 // Corey Zeke Womack (Torrunt) - me@torrunt.net
 
 using System;
+using vimage.Common;
 using vimage.Loading;
 
 namespace vimage
@@ -92,17 +93,22 @@ namespace vimage
     /// <summary>The results from a file check - either the image info or an error.</summary>
     internal readonly record struct FileCheck(ImageMagick.MagickImageInfo? Info, FileError? Error);
 
-    internal sealed record FileError(string Message, string Title)
+    /// <summary>An error message, as language keys (looked up when shown, once the config's language is set).</summary>
+    internal sealed record FileError(string MessageKey, string TitleKey)
     {
         public static readonly FileError UnknownFormat = new(
-            "vimage does not support this file format.",
-            "vimage - Unknown File Format"
+            "Error.UnknownFormat",
+            "Error.UnknownFormat.Title"
         );
         public static readonly FileError Corrupted = new(
-            "The file appears to be corrupted and cannot be opened.",
-            "vimage - Corrupted File"
+            "Error.Corrupted",
+            "Error.Corrupted.Title"
         );
 
-        public void Show() => System.Windows.Forms.MessageBox.Show(Message, Title);
+        public void Show() =>
+            System.Windows.Forms.MessageBox.Show(
+                Translations.Get(MessageKey),
+                Translations.Get(TitleKey)
+            );
     }
 }

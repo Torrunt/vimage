@@ -25,7 +25,7 @@ namespace vimage_settings
             {
                 if (action == Action.None || action == Action.Custom)
                     continue;
-                var item = new ControlItem(action.ToString(), GetControls(action));
+                var item = new ControlItem(Helpers.ActionName(action), GetControls(action));
                 ActionBindings[action] = item;
                 ControlsPanel.Children.Add(item);
             }

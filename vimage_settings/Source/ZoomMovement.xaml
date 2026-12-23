@@ -10,25 +10,29 @@
     d:DesignWidth="600"
 >
     <StackPanel>
-        <TextBlock Text="Zoom" Style="{StaticResource SectionHeader}" Margin="1,0,0,8" />
+        <TextBlock
+            Text="{local:Tr Zoom.Section.Zoom}"
+            Style="{StaticResource SectionHeader}"
+            Margin="1,0,0,8"
+        />
         <local:SettingsCard
             Icon="&#xE8A3;"
-            Header="Zoom speed"
-            Description="How much the image resizes per Mouse Wheel step. Also affects 'Transparency Hold'."
+            Header="{local:Tr Zoom.ZoomSpeed.Header}"
+            Description="{local:Tr Zoom.ZoomSpeed.Description}"
         >
             <local:NumberBox Value="{Binding ZoomSpeed}" Minimum="0" Suffix="%" />
         </local:SettingsCard>
         <local:SettingsCard
             Icon="&#xE8A3;"
-            Header="Zoom speed (fast)"
-            Description="Zoom speed while holding 'Zoom Faster' (SHIFT by default)."
+            Header="{local:Tr Zoom.ZoomSpeedFast.Header}"
+            Description="{local:Tr Zoom.ZoomSpeedFast.Description}"
         >
             <local:NumberBox Value="{Binding ZoomSpeedFast}" Minimum="0" Suffix="%" />
         </local:SettingsCard>
         <local:SettingsCard
             Icon="&#xE740;"
-            Header="Zoom speed relative to the window size"
-            Description="Each zoom step changes the window by the zoom speed % of its current size, instead of a % of the image's original size."
+            Header="{local:Tr Zoom.ZoomRelativeToWindow.Header}"
+            Description="{local:Tr Zoom.ZoomRelativeToWindow.Description}"
         >
             <CheckBox
                 Style="{StaticResource ToggleSwitch}"
@@ -37,45 +41,45 @@
         </local:SettingsCard>
         <local:SettingsCard
             Icon="&#xE759;"
-            Header="Zoom anchor"
-            Description="The point the image zooms in/out around."
+            Header="{local:Tr Zoom.ZoomAnchor.Header}"
+            Description="{local:Tr Zoom.ZoomAnchor.Description}"
         >
             <ComboBox
                 SelectedIndex="{Binding ZoomAnchor, Converter={StaticResource EnumConverter}}"
                 MinWidth="160"
             >
-                <ComboBoxItem Content="Top left" />
-                <ComboBoxItem Content="Center" />
-                <ComboBoxItem Content="Cursor" />
+                <ComboBoxItem Content="{local:Tr Zoom.Anchor.TopLeft}" />
+                <ComboBoxItem Content="{local:Tr Zoom.Anchor.Center}" />
+                <ComboBoxItem Content="{local:Tr Zoom.Anchor.Cursor}" />
             </ComboBox>
         </local:SettingsCard>
         <local:SettingsCard
             Icon="&#xE759;"
-            Header="Zoom anchor (alt)"
-            Description="The point the image zooms around while holding 'Zoom Alt' (CTRL by default)."
+            Header="{local:Tr Zoom.ZoomAltAnchor.Header}"
+            Description="{local:Tr Zoom.ZoomAltAnchor.Description}"
         >
             <ComboBox
                 SelectedIndex="{Binding ZoomAltAnchor, Converter={StaticResource EnumConverter}}"
                 MinWidth="160"
             >
-                <ComboBoxItem Content="Top left" />
-                <ComboBoxItem Content="Center" />
-                <ComboBoxItem Content="Cursor" />
+                <ComboBoxItem Content="{local:Tr Zoom.Anchor.TopLeft}" />
+                <ComboBoxItem Content="{local:Tr Zoom.Anchor.Center}" />
+                <ComboBoxItem Content="{local:Tr Zoom.Anchor.Cursor}" />
             </ComboBox>
         </local:SettingsCard>
 
-        <TextBlock Text="Movement" Style="{StaticResource SectionHeader}" />
+        <TextBlock Text="{local:Tr Zoom.Section.Movement}" Style="{StaticResource SectionHeader}" />
         <local:SettingsCard
             Icon="&#xE7C2;"
-            Header="Move speed"
-            Description="How fast the image moves when using the movement key binds."
+            Header="{local:Tr Zoom.MoveSpeed.Header}"
+            Description="{local:Tr Zoom.MoveSpeed.Description}"
         >
             <local:NumberBox Value="{Binding MoveSpeed}" Minimum="0" Suffix="px" />
         </local:SettingsCard>
         <local:SettingsCard
             Icon="&#xE7C2;"
-            Header="Move speed (fast)"
-            Description="Move speed while holding 'Zoom Faster' (SHIFT by default)."
+            Header="{local:Tr Zoom.MoveSpeedFast.Header}"
+            Description="{local:Tr Zoom.MoveSpeedFast.Description}"
         >
             <local:NumberBox Value="{Binding MoveSpeedFast}" Minimum="0" Suffix="px" />
         </local:SettingsCard>

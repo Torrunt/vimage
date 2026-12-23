@@ -8,11 +8,18 @@ using Action = vimage.Common.Action;
 
 namespace vimage_settings
 {
+    public sealed record FunctionOption(string Name, ActionFunc Func)
+    {
+        public override string ToString() => Name;
+    }
+
     /// <summary>
     /// Interaction logic for ContextMenuRow.xaml
     /// </summary>
     public sealed partial class ContextMenuRow : UserControl
     {
+        private static readonly FunctionOption NoFunction = new("-", new CustomAction("-"));
+
         private readonly ContextMenu? ContextMenuEditor;
         private readonly Panel? ParentPanel;
         private readonly ContextMenuEditorCanvas? ParentCanvas;
@@ -61,31 +68,21 @@ namespace vimage_settings
 
             ItemName.Text = name;
 
-            var actionName = "";
-            if (func is ActionEnum actionEnum)
-                actionName = actionEnum.Value.ToString();
-            else if (func is CustomAction customAction)
-                actionName = customAction.Value;
-
-            int funcIndex = ItemFunction.Items.IndexOf(actionName);
-            if (funcIndex != -1)
-                ItemFunction.SelectedIndex = funcIndex;
+            for (int i = 0; i < ItemFunction.Items.Count; i++)
+            {
+                if (ItemFunction.Items[i] is FunctionOption option && option.Func == func)
+                {
+                    ItemFunction.SelectedIndex = i;
+                    break;
+                }
+            }
         }
 
-        public ContextMenuItem GetAsContextMenuItem()
-        {
-            var actionName = ItemFunction.Text.Trim();
-            ActionFunc? func;
+        public ContextMenuItem GetAsContextMenuItem() =>
+            new(ItemName.Text, (ItemFunction.SelectedItem as FunctionOption ?? NoFunction).Func);
 
-            if (actionName == null || actionName.Length <= 0)
-                func = null;
-            else if (Enum.TryParse<Action>(actionName, true, out var action))
-                func = new ActionEnum(action);
-            else
-                func = new CustomAction(ItemFunction.Text.Trim());
-
-            return new ContextMenuItem(ItemName.Text, func);
-        }
+        private static FunctionOption CustomActionOption(string name) =>
+            new(name, new CustomAction(name));
 
         public void SetFunctions()
         {
@@ -95,14 +92,18 @@ namespace vimage_settings
 
             ItemFunction.Items.Clear();
 
-            _ = ItemFunction.Items.Add("-");
-            for (int i = 0; i < Actions.MenuActions.Length; i++)
-                _ = ItemFunction.Items.Add(Actions.MenuActions[i].ToString());
+            _ = ItemFunction.Items.Add(NoFunction);
+            foreach (var action in Actions.MenuActions)
+            {
+                _ = ItemFunction.Items.Add(
+                    new FunctionOption(Helpers.ActionName(action), new ActionEnum(action))
+                );
+            }
             if (App.Config != null)
             {
                 CustomActionsStartIndex = ItemFunction.Items.Count;
                 for (int i = 0; i < App.Config.CustomActions.Count; i++)
-                    ItemFunction.Items.Add(App.Config.CustomActions[i].Name);
+                    ItemFunction.Items.Add(CustomActionOption(App.Config.CustomActions[i].Name));
             }
             ItemFunction.SelectedIndex = 0;
 
@@ -127,15 +128,17 @@ namespace vimage_settings
                 {
                     // add
                     ItemFunction.Items.Add(
-                        App.Config.CustomActions[i - CustomActionsStartIndex].Name
+                        CustomActionOption(
+                            App.Config.CustomActions[i - CustomActionsStartIndex].Name
+                        )
                     );
                 }
                 else
                 {
                     // update name
-                    ItemFunction.Items[i] = App.Config
-                        .CustomActions[i - CustomActionsStartIndex]
-                        .Name;
+                    ItemFunction.Items[i] = CustomActionOption(
+                        App.Config.CustomActions[i - CustomActionsStartIndex].Name
+                    );
                 }
             }
             while (

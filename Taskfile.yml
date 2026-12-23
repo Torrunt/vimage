@@ -22,6 +22,7 @@ tasks:
       # Copy binaries to bin/x64 for personal use
       - mkdir -p vimage/bin/x64/vimage
       - cp vimage/bin/Release/{{.FRAMEWORK}}/win-x64/publish/*.exe vimage/bin/Release/{{.FRAMEWORK}}/win-x64/publish/*.dll vimage/bin/x64/vimage
+      - cp -r vimage/bin/Release/{{.FRAMEWORK}}/win-x64/publish/languages vimage/bin/x64/vimage
 
   publish-x86:
     desc: Creates a 32bit release build
@@ -34,6 +35,7 @@ tasks:
       # Copy binaries to bin/x86 for personal use
       - mkdir -p vimage/bin/x86/vimage
       - cp vimage/bin/Release/{{.FRAMEWORK}}/win-x86/publish/*.exe vimage/bin/Release/{{.FRAMEWORK}}/win-x86/publish/*.dll vimage/bin/x86/vimage
+      - cp -r vimage/bin/Release/{{.FRAMEWORK}}/win-x86/publish/languages vimage/bin/x86/vimage
 
   build:
     internal: true

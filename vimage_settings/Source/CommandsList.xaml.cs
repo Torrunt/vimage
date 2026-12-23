@@ -1,5 +1,6 @@
 ﻿using System.Windows;
 using System.Windows.Controls;
+using vimage.Common;
 
 namespace vimage_settings
 {
@@ -8,50 +9,47 @@ namespace vimage_settings
     /// </summary>
     public sealed partial class CommandsList : Window
     {
-        /// <summary>Command and description. A null command is a gap; an empty command is a note spanning the row.</summary>
-        private static readonly (string? Command, string Description)[] Commands =
+        /// <summary>Command and the language key of its description. A null command is a gap; an empty command is a note spanning the row.</summary>
+        private static readonly (string? Command, string DescriptionKey)[] Commands =
         [
-            ("-x 0", "position of the window"),
+            ("-x 0", "Commands.X"),
             ("-y 0", ""),
-            ("-zoom 0.0", "zoom level (1 = full size)"),
-            ("-rotation 0", "rotation of the image (0, 90, 180, 270)"),
-            ("-sizeX 0", "size of the window"),
+            ("-zoom 0.0", "Commands.Zoom"),
+            ("-rotation 0", "Commands.Rotation"),
+            ("-sizeX 0", "Commands.SizeX"),
             ("-sizeY 0", ""),
-            ("-centerX 0.0", "position of the view center (use with sizeX/sizeY to crop view)"),
+            ("-centerX 0.0", "Commands.CenterX"),
             ("-centerY 0.0", ""),
-            ("-colour #FFFFFFFF", "image tint (white = no tint)"),
-            ("-alpha 0", "transparency of the image (0-255)"),
-            ("-speed 0.0", "playback speed of animated images (1 = 100%)"),
+            ("-colour #FFFFFFFF", "Commands.Colour"),
+            ("-alpha 0", "Commands.Alpha"),
+            ("-speed 0.0", "Commands.Speed"),
             (null, ""),
-            ("-frame 0", "set the current frame of the animated gif"),
-            ("-next", "go to the next image"),
-            ("-prev", "go to the previous image"),
-            ("-random", "go to a random image in the folder"),
-            ("-reset", "reset all transformations (position, zoom, colour, rotation, etc)"),
-            ("-clearMemory", "remove all current images/animations from vimage's memory"),
-            ("-rerenderSVG", "Re-render image (if vector graphic) at the current zoom"),
+            ("-frame 0", "Commands.Frame"),
+            ("-next", "Commands.Next"),
+            ("-prev", "Commands.Prev"),
+            ("-random", "Commands.Random"),
+            ("-reset", "Commands.Reset"),
+            ("-clearMemory", "Commands.ClearMemory"),
+            ("-rerenderSVG", "Commands.RerenderSVG"),
             (null, ""),
-            ("-fitToMonitorHeight", "Resizes image to the height of the current monitor"),
-            ("-fitToMonitorWidth", "Resizes image to the width of the current monitor"),
-            (
-                "-fitToMonitorAuto",
-                "Resizes image to the width or height of the current monitor based on its orientation"
-            ),
+            ("-fitToMonitorHeight", "Commands.FitToMonitorHeight"),
+            ("-fitToMonitorWidth", "Commands.FitToMonitorWidth"),
+            ("-fitToMonitorAuto", "Commands.FitToMonitorAuto"),
             (null, ""),
-            ("-toggleSync", "all following toggle commands will sync to the same value"),
+            ("-toggleSync", "Commands.ToggleSync"),
             (null, ""),
-            ("", "put 0/1 after a toggle command to set directly:"),
-            ("-flip", "flips image left/right"),
-            ("-smoothing", "toggles smoothing"),
-            ("-background", "toggles background"),
-            ("-lock", "toggles image lock"),
-            ("-alwaysOnTop", "toggles Always On Top mode"),
-            ("-clickThrough", "toggles Click-Through-Able mode"),
-            ("-titleBar", "toggles window Title Bar"),
-            ("-fullscreen", "toggles Fullscreen mode"),
-            ("-taskbarIcon", "hides/shows window in the task bar"),
-            ("-animation", "pauses/plays animation"),
-            ("-defaultTransparency", "toggles default image transparency"),
+            ("", "Commands.ToggleNote"),
+            ("-flip", "Commands.Flip"),
+            ("-smoothing", "Commands.Smoothing"),
+            ("-background", "Commands.Background"),
+            ("-lock", "Commands.Lock"),
+            ("-alwaysOnTop", "Commands.AlwaysOnTop"),
+            ("-clickThrough", "Commands.ClickThrough"),
+            ("-titleBar", "Commands.TitleBar"),
+            ("-fullscreen", "Commands.Fullscreen"),
+            ("-taskbarIcon", "Commands.TaskbarIcon"),
+            ("-animation", "Commands.Animation"),
+            ("-defaultTransparency", "Commands.DefaultTransparency"),
         ];
 
         public CommandsList()
@@ -66,7 +64,7 @@ namespace vimage_settings
 
         private void AddRows()
         {
-            foreach (var (command, description) in Commands)
+            foreach (var (command, descriptionKey) in Commands)
             {
                 int row = CommandsGrid.RowDefinitions.Count;
                 CommandsGrid.RowDefinitions.Add(
@@ -80,7 +78,7 @@ namespace vimage_settings
 
                 var descriptionText = new TextBlock
                 {
-                    Text = description,
+                    Text = descriptionKey.Length > 0 ? Translations.Get(descriptionKey) : "",
                     TextWrapping = TextWrapping.Wrap,
                     Margin = new Thickness(0, 2, 0, 2),
                 };

@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using vimage.Common;
 
 namespace vimage_settings
 {
@@ -8,7 +9,8 @@ namespace vimage_settings
     {
         public string Extension { get; } = extension;
         public string Description { get; } = description;
-        public string Group { get; } = isCommon ? "Common" : "All formats";
+        public string Group { get; } =
+            Translations.Get(isCommon ? "FileAssoc.Group.Common" : "FileAssoc.Group.All");
 
         public string? CurrentApp
         {
@@ -33,7 +35,8 @@ namespace vimage_settings
 
         public bool Checked { get; private set; }
 
-        public string CurrentAppText => !Checked ? "" : CurrentApp ?? "No default app";
+        public string CurrentAppText =>
+            !Checked ? "" : CurrentApp ?? Translations.Get("FileAssoc.NoDefaultApp");
 
         public void SetCurrentDefault(string? app, bool isVimage)
         {

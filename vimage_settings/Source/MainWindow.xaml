@@ -6,7 +6,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:local="clr-namespace:vimage_settings"
     mc:Ignorable="d"
-    Title="vimage settings"
+    Title="{local:Tr MainWindow.Title}"
     Height="{Binding SettingsWindowHeight, Mode=TwoWay}"
     Width="{Binding SettingsWindowWidth, Mode=TwoWay}"
     WindowStartupLocation="CenterScreen"
@@ -41,7 +41,7 @@
                 DockPanel.Dock="Bottom"
                 Style="{StaticResource NavItem}"
                 Tag="&#xE946;"
-                Content="About"
+                Content="{local:Tr Nav.About}"
                 Checked="Nav_Checked"
             />
             <StackPanel>
@@ -49,63 +49,63 @@
                     x:Name="NavGeneral"
                     Style="{StaticResource NavItem}"
                     Tag="&#xE713;"
-                    Content="General"
+                    Content="{local:Tr Nav.General}"
                     Checked="Nav_Checked"
                 />
                 <RadioButton
                     x:Name="NavDisplay"
                     Style="{StaticResource NavItem}"
                     Tag="&#xEB9F;"
-                    Content="Display"
+                    Content="{local:Tr Nav.Display}"
                     Checked="Nav_Checked"
                 />
                 <RadioButton
                     x:Name="NavZoom"
                     Style="{StaticResource NavItem}"
                     Tag="&#xE8A3;"
-                    Content="Zoom &amp; Movement"
+                    Content="{local:Tr Nav.ZoomMovement}"
                     Checked="Nav_Checked"
                 />
                 <RadioButton
                     x:Name="NavAnimation"
                     Style="{StaticResource NavItem}"
                     Tag="&#xE916;"
-                    Content="Animation"
+                    Content="{local:Tr Nav.Animation}"
                     Checked="Nav_Checked"
                 />
                 <RadioButton
                     x:Name="NavFullscreen"
                     Style="{StaticResource NavItem}"
                     Tag="&#xE740;"
-                    Content="Fullscreen"
+                    Content="{local:Tr Nav.Fullscreen}"
                     Checked="Nav_Checked"
                 />
                 <RadioButton
                     x:Name="NavControls"
                     Style="{StaticResource NavItem}"
                     Tag="&#xE765;"
-                    Content="Control Bindings"
+                    Content="{local:Tr Nav.ControlBindings}"
                     Checked="Nav_Checked"
                 />
                 <RadioButton
                     x:Name="NavContextMenu"
                     Style="{StaticResource NavItem}"
                     Tag="&#xE8FD;"
-                    Content="Context Menu"
+                    Content="{local:Tr Nav.ContextMenu}"
                     Checked="Nav_Checked"
                 />
                 <RadioButton
                     x:Name="NavCustomActions"
                     Style="{StaticResource NavItem}"
                     Tag="&#xE756;"
-                    Content="Custom Actions"
+                    Content="{local:Tr Nav.CustomActions}"
                     Checked="Nav_Checked"
                 />
                 <RadioButton
                     x:Name="NavFileAssociations"
                     Style="{StaticResource NavItem}"
                     Tag="&#xE8E5;"
-                    Content="File Associations"
+                    Content="{local:Tr Nav.FileAssociations}"
                     Checked="Nav_Checked"
                 />
             </StackPanel>
@@ -140,7 +140,7 @@
                                     Style="{StaticResource Glyph}"
                                     Margin="0,0,8,0"
                                 />
-                                <TextBlock Text="Save" />
+                                <TextBlock Text="{local:Tr MainWindow.Save}" />
                             </StackPanel>
                         </Button>
                         <TextBlock
@@ -155,7 +155,8 @@
                                 Text="&#xE73E;"
                                 FontFamily="{StaticResource IconFont}"
                                 Foreground="{DynamicResource SystemFillColorSuccessBrush}"
-                            /> Settings saved
+                            />
+                            <Run Text="{local:Tr MainWindow.Saved}" />
                         </TextBlock>
                         <TextBlock VerticalAlignment="Center">
                             <Hyperlink

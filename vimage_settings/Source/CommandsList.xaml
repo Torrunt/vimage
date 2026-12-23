@@ -6,7 +6,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:local="clr-namespace:vimage_settings"
     mc:Ignorable="d"
-    Title="vimage commands"
+    Title="{local:Tr Commands.Title}"
     WindowStartupLocation="CenterScreen"
     Icon="../Resources/icon.ico"
     SizeToContent="Height"
@@ -17,14 +17,14 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel>
             <TextBlock
-                Text="vimage commands"
+                Text="{local:Tr Commands.Title}"
                 Style="{DynamicResource SubtitleTextBlockStyle}"
                 Margin="16,12,16,0"
             />
             <TextBlock
                 Style="{StaticResource SecondaryText}"
                 Margin="16,2,16,12"
-                Text="For custom actions and command line arguments."
+                Text="{local:Tr Commands.Subtitle}"
             />
             <Border
                 Margin="16,0,16,16"

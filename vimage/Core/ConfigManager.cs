@@ -41,8 +41,8 @@ namespace vimage.Core
             catch (UnauthorizedAccessException)
             {
                 System.Windows.Forms.MessageBox.Show(
-                    "vimage does not have write permissions for the folder it's located in.\nPlease place it somewhere else (or set it to run as admin).",
-                    "vimage - Error"
+                    Translations.Get("Error.NoWritePermission"),
+                    Translations.Get("Error.Title")
                 );
                 Context.Config = new Config();
             }

@@ -176,7 +176,7 @@
                         </Grid.ColumnDefinitions>
                         <TextBlock
                             x:Name="StateText"
-                            Text="Off"
+                            Text="{DynamicResource ToggleSwitch.Off}"
                             MinWidth="24"
                             TextAlignment="Right"
                             VerticalAlignment="Center"
@@ -213,7 +213,11 @@
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="StateText" Property="Text" Value="On" />
+                            <Setter
+                                TargetName="StateText"
+                                Property="Text"
+                                Value="{DynamicResource ToggleSwitch.On}"
+                            />
                             <Setter
                                 TargetName="Track"
                                 Property="Background"

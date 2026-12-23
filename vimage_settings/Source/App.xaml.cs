@@ -25,11 +25,23 @@ namespace vimage_settings
             }
             catch (UnauthorizedAccessException)
             {
-                MessageBox.Show(
-                    "vimage does not have write permissions for the folder it's located in.\nPlease place it somewhere else (or set it to run as admin).",
-                    "vimage - Error"
-                );
+                ShowNoWritePermissionError();
             }
+
+            Translations.SetLanguage(config?.Language);
+            UpdateSharedText();
         }
+
+        public static void UpdateSharedText()
+        {
+            Current.Resources["ToggleSwitch.On"] = Translations.Get("ToggleSwitch.On");
+            Current.Resources["ToggleSwitch.Off"] = Translations.Get("ToggleSwitch.Off");
+        }
+
+        public static void ShowNoWritePermissionError() =>
+            MessageBox.Show(
+                Translations.Get("Error.NoWritePermission"),
+                Translations.Get("Error.Title")
+            );
     }
 }
