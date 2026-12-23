@@ -111,7 +111,7 @@
                 Margin="64,0,0,4"
                 IsEnabled="{Binding IsChecked, ElementName=ZoomAnimationCheckBox}"
                 Header="Zoom animation duration"
-                Description="How long the image takes to ease to its new size. 0 = instant."
+                Description="How long the image takes to ease to its new size."
             >
                 <local:NumberBox
                     Value="{Binding ZoomAnimationDuration}"
@@ -131,6 +131,32 @@
                 <CheckBox
                     Style="{StaticResource ToggleSwitch}"
                     IsChecked="{Binding FitToMonitorAnimation}"
+                />
+            </local:SettingsCard>
+            <local:SettingsCard
+                Style="{StaticResource ChildCard}"
+                Header="Rotate animation"
+                Description="Turn the image to its new rotation instead of jumping straight to it."
+            >
+                <CheckBox
+                    x:Name="RotateAnimationCheckBox"
+                    Style="{StaticResource ToggleSwitch}"
+                    IsChecked="{Binding RotateAnimation}"
+                />
+            </local:SettingsCard>
+            <local:SettingsCard
+                Style="{StaticResource ChildCard}"
+                Margin="64,0,0,4"
+                IsEnabled="{Binding IsChecked, ElementName=RotateAnimationCheckBox}"
+                Header="Rotate animation duration"
+                Description="How long the image takes to turn to its new rotation."
+            >
+                <local:NumberBox
+                    Value="{Binding RotateAnimationDuration}"
+                    Minimum="0"
+                    Maximum="2000"
+                    Increment="10"
+                    Suffix="ms"
                 />
             </local:SettingsCard>
             <local:SettingsCard

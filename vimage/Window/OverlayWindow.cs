@@ -56,14 +56,21 @@ namespace vimage.Window
         /// <summary>Where the image is currently drawn on the screen (eases towards ImagePos/ImageSize when animating).</summary>
         private Vector2f DrawnPos;
         private Vector2f DrawnSize;
+        private float DrawnRotation;
 
         /// <summary>Whether the overlay is currently drawing the image smaller than its actual size (ie: while animating).</summary>
         public bool IsDownscaling(Vector2u actualSize) =>
-            Active && (DrawnSize.X < actualSize.X || DrawnSize.Y < actualSize.Y);
+            Active
+            && (
+                DrawnRotation != 0
+                    ? DrawnSize.X + DrawnSize.Y + 1 < actualSize.X + actualSize.Y
+                    : DrawnSize.X < actualSize.X || DrawnSize.Y < actualSize.Y
+            );
 
         public bool Animating =>
             DrawnPos != (Vector2f)ImagePos
             || DrawnSize != (Vector2f)ImageSize
+            || DrawnRotation != 0
             || BackgroundFade != BackgroundFadeTarget;
 
         /// <summary>The image's drawn area relative to the overlay.</summary>
@@ -251,8 +258,12 @@ namespace vimage.Window
             {
                 DrawnPos = (Vector2f)pos;
                 DrawnSize = (Vector2f)size;
+                DrawnRotation = 0;
             }
         }
+
+        /// <summary>Animates the image rotating to its new rotation.</summary>
+        public void RotateFrom(float degrees) => DrawnRotation -= degrees;
 
         /// <summary>Sets where the image is currently drawn (used for animation).</summary>
         public void SetDrawnRect(Vector2f pos, Vector2f size)
@@ -280,6 +291,9 @@ namespace vimage.Window
             var by = MathUtils.LerpFactor(duration, deltaTime);
             DrawnPos = MathUtils.Lerp(DrawnPos, targetPos, by);
             DrawnSize = MathUtils.Lerp(DrawnSize, targetSize, by);
+            DrawnRotation = MathUtils.Lerp(DrawnRotation, 0, by);
+            if (MathF.Abs(DrawnRotation) < 0.02f)
+                DrawnRotation = 0;
 
             // Fade the background in/out
             var fadeDuration =
@@ -345,34 +359,70 @@ namespace vimage.Window
             var rect = ImageRect;
             Window.Clear(FadedBackground);
 
-            if (rect.Size.X <= 0 || rect.Size.Y <= 0)
+            bool hasSize = rect.Size.X > 0 && rect.Size.Y > 0;
+            if (hasSize && DrawnRotation != 0)
             {
-                // Nothing to draw yet (ie: the start of the open animation)
-                image = null;
-            }
-            else if (background != Color.Transparent)
-            {
-                ScreenView.Center = new Vector2f(size.X / 2f, size.Y / 2f);
-                ScreenView.Size = (Vector2f)size;
-                Window.SetView(ScreenView);
-                BackgroundRect.Size = (Vector2f)rect.Size;
-                BackgroundRect.Position = (Vector2f)rect.Position;
-                BackgroundRect.FillColor = background;
-                Window.Draw(BackgroundRect, new RenderStates(BlendMode.None));
-            }
+                // Animated Rotation
+                var worldSize = new Vector2f(MathF.Abs(view.Size.X), MathF.Abs(view.Size.Y));
+                var scale = (DrawnSize.X + DrawnSize.Y) / (worldSize.X + worldSize.Y);
+                var turnedSize = worldSize * scale;
+                var center = DrawnPos + (DrawnSize / 2f) - (Vector2f)Bounds.Position;
+                var turn = Angle.FromDegrees(DrawnRotation);
+                rect = RotatedBounds(center, turnedSize, turn);
 
-            if (image != null)
+                if (background != Color.Transparent)
+                {
+                    UseScreenView(size);
+                    BackgroundRect.Size = turnedSize;
+                    BackgroundRect.Origin = turnedSize / 2f;
+                    BackgroundRect.Position = center;
+                    BackgroundRect.Rotation = DrawnRotation; // degrees
+                    BackgroundRect.FillColor = background;
+                    Window.Draw(BackgroundRect, new RenderStates(BlendMode.None));
+                }
+
+                if (image != null)
+                {
+                    var flip = new Vector2f(MathF.Sign(view.Size.X), MathF.Sign(view.Size.Y));
+                    var rotation = view.Rotation + (flip.X * flip.Y < 0 ? turn : -turn);
+                    var offset = (center - ((Vector2f)size / 2f)) / scale;
+                    ImageView.Rotation = rotation;
+                    ImageView.Size = new Vector2f(size.X / scale * flip.X, size.Y / scale * flip.Y);
+                    ImageView.Center =
+                        view.Center
+                        - new Vector2f(offset.X * flip.X, offset.Y * flip.Y).RotatedBy(rotation);
+                    ImageView.Viewport = new FloatRect((0, 0), (1, 1));
+                    Window.SetView(ImageView);
+                    Window.Draw(image);
+                    drawExtras?.Invoke(Window);
+                }
+            }
+            else if (hasSize)
             {
-                ImageView.Center = view.Center;
-                ImageView.Size = view.Size;
-                ImageView.Rotation = view.Rotation;
-                ImageView.Viewport = new FloatRect(
-                    ((float)rect.Position.X / size.X, (float)rect.Position.Y / size.Y),
-                    ((float)rect.Size.X / size.X, (float)rect.Size.Y / size.Y)
-                );
-                Window.SetView(ImageView);
-                Window.Draw(image);
-                drawExtras?.Invoke(Window);
+                if (background != Color.Transparent)
+                {
+                    UseScreenView(size);
+                    BackgroundRect.Size = (Vector2f)rect.Size;
+                    BackgroundRect.Origin = new Vector2f();
+                    BackgroundRect.Position = (Vector2f)rect.Position;
+                    BackgroundRect.Rotation = 0;
+                    BackgroundRect.FillColor = background;
+                    Window.Draw(BackgroundRect, new RenderStates(BlendMode.None));
+                }
+
+                if (image != null)
+                {
+                    ImageView.Center = view.Center;
+                    ImageView.Size = view.Size;
+                    ImageView.Rotation = view.Rotation;
+                    ImageView.Viewport = new FloatRect(
+                        ((float)rect.Position.X / size.X, (float)rect.Position.Y / size.Y),
+                        ((float)rect.Size.X / size.X, (float)rect.Size.Y / size.Y)
+                    );
+                    Window.SetView(ImageView);
+                    Window.Draw(image);
+                    drawExtras?.Invoke(Window);
+                }
             }
 
             // The region takes effect immediately (unlike the drawing), so include where the image was last drawn too.
@@ -386,6 +436,27 @@ namespace vimage.Window
                 SetBlurOpacity(BackgroundFade);
 
             Window.Display();
+        }
+
+        private void UseScreenView(Vector2u size)
+        {
+            ScreenView.Center = new Vector2f(size.X / 2f, size.Y / 2f);
+            ScreenView.Size = (Vector2f)size;
+            Window!.SetView(ScreenView);
+        }
+
+        /// <summary>Area covered by a rectangle rotated around its center.</summary>
+        private static IntRect RotatedBounds(Vector2f center, Vector2f size, Angle turn)
+        {
+            var cos = MathF.Abs(MathF.Cos(turn.Radians));
+            var sin = MathF.Abs(MathF.Sin(turn.Radians));
+            var halfWidth = ((size.X * cos) + (size.Y * sin)) / 2f;
+            var halfHeight = ((size.X * sin) + (size.Y * cos)) / 2f;
+            var left = (int)MathF.Floor(center.X - halfWidth);
+            var top = (int)MathF.Floor(center.Y - halfHeight);
+            var right = (int)MathF.Ceiling(center.X + halfWidth);
+            var bottom = (int)MathF.Ceiling(center.Y + halfHeight);
+            return new IntRect((left, top), (right - left, bottom - top));
         }
 
         /// <summary>Removes the image from the overlay.</summary>

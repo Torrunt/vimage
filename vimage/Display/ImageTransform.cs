@@ -96,8 +96,8 @@ namespace vimage.Display
                 () => Zoom(Math.Max(ZoomedOut, ZOOM_MIN), ZoomAnchor, true),
                 whileHeld: true
             );
-            AddAction(Action.RotateClockwise, () => RotateImage(Rotation + 90));
-            AddAction(Action.RotateAntiClockwise, () => RotateImage(Rotation - 90));
+            AddAction(Action.RotateClockwise, () => RotateImage(Rotation + 90, animate: true));
+            AddAction(Action.RotateAntiClockwise, () => RotateImage(Rotation - 90, animate: true));
             AddAction(Action.Flip, () => FlipImage(), isChecked: () => FlippedX);
             AddAction(
                 Action.FitToMonitorHeight,
@@ -541,13 +541,15 @@ namespace vimage.Display
         public void RotateImage(
             int rotation,
             bool aroundCenter = true,
-            bool updateWindowSize = true
+            bool updateWindowSize = true,
+            bool animate = false
         )
         {
             if (rotation >= 360)
                 rotation = 0;
             else if (rotation < 0)
                 rotation = 270;
+            var turn = (((rotation - Rotation) % 360) + 540) % 360 - 180;
             Rotation = rotation;
 
             var center = new Vector2f(
@@ -574,6 +576,19 @@ namespace vimage.Display
 
             if (WindowManager.ShowTitleBar && updateWindowSize)
                 Zoom(CurrentZoom, ZoomAnchorOption.Center); // make sure image is not too thin if title bar is on
+
+            // Animation
+            if (
+                animate
+                && turn != 0
+                && Config.UseOverlay
+                && Config.RotateAnimation
+                && !WindowManager.ShowTitleBar
+            )
+            {
+                WindowManager.SmoothZoomPending = true;
+                WindowManager.PendingRotation = turn;
+            }
 
             Context.Updated = true;
         }
