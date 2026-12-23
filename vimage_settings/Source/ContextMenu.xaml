@@ -26,16 +26,6 @@
                     />
                 </StackPanel>
             </local:SettingsCard>
-            <local:SettingsCard
-                Icon="&#xE786;"
-                Header="Insert animation menu at"
-                Description="Where the Animation items are inserted in the context menu when an animated image is open."
-            >
-                <local:NumberBox
-                    Value="{Binding ContextMenu_Animation_InsertAtIndex}"
-                    Minimum="0"
-                />
-            </local:SettingsCard>
         </StackPanel>
 
         <!-- Actions -->
@@ -82,24 +72,38 @@
                 </Border>
             </TabItem>
             <TabItem Header="Animation">
-                <Border
-                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1"
-                    CornerRadius="4"
-                    Padding="0,1"
-                >
-                    <ScrollViewer
-                        Name="ContextMenuItems_AnimationScroll"
-                        VerticalScrollBarVisibility="Auto"
-                        Focusable="False"
+                <DockPanel>
+                    <local:SettingsCard
+                        DockPanel.Dock="Top"
+                        Margin="0,0,0,8"
+                        Icon="&#xE786;"
+                        Header="Insert animation menu at"
+                        Description="Where the Animation items are inserted in the context menu when an animated image is open."
                     >
-                        <Grid Margin="0,0,16,0">
-                            <StackPanel Name="ContextMenuItems_Animation" />
-                            <local:ContextMenuEditorCanvas x:Name="ContextMenuItems_AnimationCanvas" />
-                        </Grid>
-                    </ScrollViewer>
-                </Border>
+                        <local:NumberBox
+                            Value="{Binding ContextMenu_Animation_InsertAtIndex}"
+                            Minimum="0"
+                        />
+                    </local:SettingsCard>
+                    <Border
+                        Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="4"
+                        Padding="0,1"
+                    >
+                        <ScrollViewer
+                            Name="ContextMenuItems_AnimationScroll"
+                            VerticalScrollBarVisibility="Auto"
+                            Focusable="False"
+                        >
+                            <Grid Margin="0,0,16,0">
+                                <StackPanel Name="ContextMenuItems_Animation" />
+                                <local:ContextMenuEditorCanvas x:Name="ContextMenuItems_AnimationCanvas" />
+                            </Grid>
+                        </ScrollViewer>
+                    </Border>
+                </DockPanel>
             </TabItem>
         </TabControl>
     </DockPanel>
