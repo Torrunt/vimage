@@ -128,7 +128,7 @@ namespace vimage.Common
         /// <summary>
         /// Get the best file for a language code, falling back to English. (eg: if 'pt-BR' doesn't exist, try it's parent 'pt')
         /// </summary>
-        private static string Resolve(string? code)
+        public static string Resolve(string? code)
         {
             CultureInfo? culture;
             try

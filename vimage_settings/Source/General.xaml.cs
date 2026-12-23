@@ -29,11 +29,20 @@ namespace vimage_settings
 
         private void SetupLanguages()
         {
+            var windowsLanguage = Translations.Resolve(null);
             LanguageComboBox.Items.Add(
-                new LanguageInfo("", Translations.Get("General.Language.Windows"))
+                new LanguageInfo("", Translations.GetDisplayName(windowsLanguage))
             );
             foreach (var language in Translations.Available())
             {
+                if (
+                    string.Equals(
+                        language.Code,
+                        windowsLanguage,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
+                    continue;
                 LanguageComboBox.Items.Add(language);
                 if (
                     string.Equals(

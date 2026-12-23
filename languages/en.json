@@ -52,7 +52,6 @@
     "General.ClearMemoryOnResetImage.Description": "The Reset Image action also clears all textures/animations from memory (except the current image).",
     "General.Language.Header": "Language",
     "General.Language.Description": "The language used by the settings and the default context menu labels.",
-    "General.Language.Windows": "Use Windows language",
     "Display.Section.ImageQuality": "Image quality",
     "Display.Smoothing.Header": "Smoothing",
     "Display.Smoothing.Description": "Smooth images when they're scaled.",
