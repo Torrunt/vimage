@@ -1,0 +1,134 @@
+﻿<UserControl
+    x:Class="vimage_settings.AnimationSettings"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="clr-namespace:vimage_settings"
+    mc:Ignorable="d"
+    d:DesignHeight="650"
+    d:DesignWidth="600"
+>
+    <StackPanel>
+        <local:SettingsCard
+            Icon="&#xE737;"
+            Header="Use overlay window (recommended)"
+            Description="Draws the image on a separate transparent window while zooming and animating. Uses a little more memory to avoid shaking from windows being resized. Required for the animations below."
+        >
+            <CheckBox
+                x:Name="UseOverlayCheckBox"
+                Style="{StaticResource ToggleSwitch}"
+                IsChecked="{Binding UseOverlay}"
+            />
+        </local:SettingsCard>
+
+        <Border
+            Height="1"
+            Margin="0,16,0,20"
+            Background="{DynamicResource DividerStrokeColorDefaultBrush}"
+        />
+
+        <StackPanel IsEnabled="{Binding IsChecked, ElementName=UseOverlayCheckBox}">
+            <local:SettingsCard
+                Icon="&#xE8A3;"
+                Header="Zoom animation"
+                Description="Ease the image between zoom steps instead of jumping straight to the new size."
+            >
+                <CheckBox
+                    x:Name="ZoomAnimationCheckBox"
+                    Style="{StaticResource ToggleSwitch}"
+                    IsChecked="{Binding ZoomAnimation}"
+                />
+            </local:SettingsCard>
+            <local:SettingsCard
+                Style="{StaticResource ChildCard}"
+                IsEnabled="{Binding IsChecked, ElementName=ZoomAnimationCheckBox}"
+                Header="Zoom animation duration"
+                Description="How long the image takes to ease to its new size."
+            >
+                <local:NumberBox
+                    Value="{Binding ZoomAnimationDuration}"
+                    Minimum="0"
+                    Maximum="2000"
+                    Increment="10"
+                    Suffix="ms"
+                />
+            </local:SettingsCard>
+            <local:SettingsCard
+                Style="{StaticResource ChildCard}"
+                IsEnabled="{Binding IsChecked, ElementName=ZoomAnimationCheckBox}"
+                Header="Animate fit to monitor"
+                Description="Also animate when using 'Fit to monitor height' or 'Fit to monitor width'"
+            >
+                <CheckBox
+                    Style="{StaticResource ToggleSwitch}"
+                    IsChecked="{Binding FitToMonitorAnimation}"
+                />
+            </local:SettingsCard>
+            <local:SettingsCard
+                Icon="&#xE7AD;"
+                Header="Rotate animation"
+                Description="Turn the image to its new rotation instead of jumping straight to it."
+            >
+                <CheckBox
+                    x:Name="RotateAnimationCheckBox"
+                    Style="{StaticResource ToggleSwitch}"
+                    IsChecked="{Binding RotateAnimation}"
+                />
+            </local:SettingsCard>
+            <local:SettingsCard
+                Style="{StaticResource ChildCard}"
+                IsEnabled="{Binding IsChecked, ElementName=RotateAnimationCheckBox}"
+                Header="Rotate animation duration"
+                Description="How long the image takes to turn to its new rotation."
+            >
+                <local:NumberBox
+                    Value="{Binding RotateAnimationDuration}"
+                    Minimum="0"
+                    Maximum="2000"
+                    Increment="10"
+                    Suffix="ms"
+                />
+            </local:SettingsCard>
+            <local:SettingsCard
+                Icon="&#xE8A7;"
+                Header="Open/close animation"
+                Description="Scale the image in/out when vimage opens/closes."
+            >
+                <CheckBox
+                    x:Name="OpenCloseAnimationCheckBox"
+                    Style="{StaticResource ToggleSwitch}"
+                    IsChecked="{Binding OpenCloseAnimation}"
+                />
+            </local:SettingsCard>
+            <StackPanel IsEnabled="{Binding IsChecked, ElementName=OpenCloseAnimationCheckBox}">
+                <local:SettingsCard
+                    Style="{StaticResource ChildCard}"
+                    Header="Open duration"
+                    Description="How long the open animations takes when vimage opens."
+                >
+                    <local:NumberBox
+                        Value="{Binding OpenAnimationDuration}"
+                        Minimum="0"
+                        Maximum="2000"
+                        Increment="10"
+                        Suffix="ms"
+                    />
+                </local:SettingsCard>
+                <local:SettingsCard
+                    Style="{StaticResource ChildCard}"
+                    Header="Close duration"
+                    Description="How long the close animation takes when vimage closes."
+                >
+                    <local:NumberBox
+                        Value="{Binding CloseAnimationDuration}"
+                        Minimum="0"
+                        Maximum="2000"
+                        Increment="10"
+                        Suffix="ms"
+                    />
+                </local:SettingsCard>
+            </StackPanel>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

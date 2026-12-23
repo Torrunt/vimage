@@ -67,6 +67,13 @@
                     Checked="Nav_Checked"
                 />
                 <RadioButton
+                    x:Name="NavAnimation"
+                    Style="{StaticResource NavItem}"
+                    Tag="&#xE916;"
+                    Content="Animation"
+                    Checked="Nav_Checked"
+                />
+                <RadioButton
                     x:Name="NavFullscreen"
                     Style="{StaticResource NavItem}"
                     Tag="&#xE740;"
@@ -191,6 +198,15 @@
                     >
                         <ContentControl Style="{StaticResource PageContent}">
                             <local:ZoomMovement />
+                        </ContentControl>
+                    </ScrollViewer>
+                    <ScrollViewer
+                        x:Name="AnimationPage"
+                        Style="{StaticResource PageScroll}"
+                        Visibility="Collapsed"
+                    >
+                        <ContentControl Style="{StaticResource PageContent}">
+                            <local:AnimationSettings />
                         </ContentControl>
                     </ScrollViewer>
                     <ScrollViewer
