@@ -18,7 +18,6 @@ namespace vimage.Common
         private static Dictionary<string, string>? English;
         private static Dictionary<string, string>? Current;
         private static string language = DefaultLanguage;
-        private static string? EnglishError;
         public static string? LoadError { get; private set; }
 
         /// <summary>Set the language. Empty/null uses the user's Windows setting.</summary>
@@ -26,15 +25,14 @@ namespace vimage.Common
         {
             lock (LoadLock)
             {
-                English ??= ReadFile(DefaultLanguage, out EnglishError);
+                English ??= ReadEmbeddedEnglish();
                 var resolved = Resolve(code);
                 if (Current is not null && resolved == language)
                     return;
 
                 language = resolved;
-                string? error = null;
-                var table = resolved == DefaultLanguage ? English : ReadFile(resolved, out error);
-                LoadError = error ?? EnglishError;
+                var table = ReadFile(resolved, out var error);
+                LoadError = error;
                 Volatile.Write(ref Current, table);
             }
         }
@@ -74,12 +72,14 @@ namespace vimage.Common
         /// <summary>Get a list of all the translations in the languages folder.</summary>
         public static List<LanguageInfo> Available()
         {
-            List<LanguageInfo> languages = [];
+            List<LanguageInfo> languages = [new(DefaultLanguage, GetDisplayName(DefaultLanguage))];
             try
             {
                 foreach (var file in Directory.EnumerateFiles(Folder, "*.json"))
                 {
                     var code = Path.GetFileNameWithoutExtension(file);
+                    if (code.Equals(DefaultLanguage, StringComparison.OrdinalIgnoreCase))
+                        continue;
                     languages.Add(new LanguageInfo(code, GetDisplayName(code)));
                 }
             }
@@ -97,14 +97,10 @@ namespace vimage.Common
         {
             Dictionary<string, string> table;
             lock (LoadLock)
-                table = new(English ??= ReadFile(DefaultLanguage, out EnglishError));
+                table = new(English ??= ReadEmbeddedEnglish());
 
-            var resolved = Resolve(code);
-            if (resolved != DefaultLanguage)
-            {
-                foreach (var (key, text) in ReadFile(resolved, out _))
-                    table[key] = text;
-            }
+            foreach (var (key, text) in ReadFile(Resolve(code), out _))
+                table[key] = text;
             return table;
         }
 
@@ -164,6 +160,21 @@ namespace vimage.Common
             && code.IndexOfAny(Path.GetInvalidFileNameChars()) == -1
             && !code.Contains("..");
 
+        private const string EnglishResource = "vimage.Common.languages.en.json";
+
+        private static Dictionary<string, string> ReadEmbeddedEnglish()
+        {
+            using var stream = typeof(Translations).Assembly.GetManifestResourceStream(
+                EnglishResource
+            )!;
+            return Clean(
+                JsonSerializer.Deserialize(
+                    stream,
+                    LanguageJsonContext.Default.DictionaryStringString
+                )
+            );
+        }
+
         private static Dictionary<string, string> ReadFile(string code, out string? error)
         {
             error = null;
@@ -174,10 +185,12 @@ namespace vimage.Common
                 var path = Path.Combine(Folder, code + ".json");
                 if (!File.Exists(path))
                     return [];
-                return JsonSerializer.Deserialize(
-                    File.ReadAllText(path),
-                    LanguageJsonContext.Default.DictionaryStringString
-                ) ?? [];
+                return Clean(
+                    JsonSerializer.Deserialize(
+                        File.ReadAllText(path),
+                        LanguageJsonContext.Default.DictionaryStringString
+                    )
+                );
             }
             catch (Exception ex)
                 when (ex is IOException or UnauthorizedAccessException or JsonException)
@@ -186,6 +199,19 @@ namespace vimage.Common
                 Debug.WriteLine($"Translations: couldn't read {error}");
                 return [];
             }
+        }
+
+        /// <summary>Remove null/empty values so they can fallback to English.</summary>
+        private static Dictionary<string, string> Clean(Dictionary<string, string>? table)
+        {
+            if (table is null)
+                return [];
+            foreach (var (key, text) in table)
+            {
+                if (string.IsNullOrEmpty(text))
+                    table.Remove(key);
+            }
+            return table;
         }
     }
 }

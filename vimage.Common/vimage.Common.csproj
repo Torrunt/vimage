@@ -15,5 +15,7 @@
             CopyToPublishDirectory="PreserveNewest"
             ExcludeFromSingleFile="true"
         />
+        <!-- Embed english for an easy fallback -->
+        <EmbeddedResource Include="..\languages\en.json" LogicalName="vimage.Common.languages.en.json" />
     </ItemGroup>
 </Project>
