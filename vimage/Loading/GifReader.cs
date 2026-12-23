@@ -417,13 +417,10 @@ namespace vimage.Loading
                 if (last.Disposal == GifDisposal.Background)
                     ClearArea(canvas, last);
                 else if (last.Disposal == GifDisposal.Previous && Saved is not null)
-                    Saved.CopyTo(canvas);
+                    RestoreArea(canvas, last);
             }
             if (frame.Disposal == GifDisposal.Previous)
-            {
-                Saved ??= new uint[Width * Height];
-                canvas.CopyTo(Saved);
-            }
+                SaveArea(canvas, frame);
             LastFrame = frame;
 
             var source = indices.Span[..indices.Count];
@@ -462,14 +459,46 @@ namespace vimage.Loading
             }
         }
 
-        private void ClearArea(Span<uint> canvas, GifFrame frame)
+        private (int Left, int Top, int Width, int Height) Clip(GifFrame frame)
         {
             int left = Math.Max(0, frame.X);
-            int right = Math.Min(Width, frame.X + frame.Width);
             int top = Math.Max(0, frame.Y);
-            int bottom = Math.Min(Height, frame.Y + frame.Height);
-            for (int y = top; y < bottom && right > left; y++)
-                canvas.Slice(y * Width + left, right - left).Clear();
+            int width = Math.Min(Width, frame.X + frame.Width) - left;
+            int height = Math.Min(Height, frame.Y + frame.Height) - top;
+            return width > 0 && height > 0 ? (left, top, width, height) : (0, 0, 0, 0);
+        }
+
+        private void ClearArea(Span<uint> canvas, GifFrame frame)
+        {
+            var (left, top, width, height) = Clip(frame);
+            for (int y = top; y < top + height; y++)
+                canvas.Slice(y * Width + left, width).Clear();
+        }
+
+        private void SaveArea(ReadOnlySpan<uint> canvas, GifFrame frame)
+        {
+            var (left, top, width, height) = Clip(frame);
+            if (Saved is null || Saved.Length < width * height)
+                Saved = new uint[width * height];
+            if (width == Width)
+            {
+                canvas.Slice(top * Width, width * height).CopyTo(Saved);
+                return;
+            }
+            for (int row = 0; row < height; row++)
+                canvas.Slice((top + row) * Width + left, width).CopyTo(Saved.AsSpan(row * width));
+        }
+
+        private void RestoreArea(Span<uint> canvas, GifFrame frame)
+        {
+            var (left, top, width, height) = Clip(frame);
+            if (width == Width)
+            {
+                Saved.AsSpan(0, width * height).CopyTo(canvas[(top * Width)..]);
+                return;
+            }
+            for (int row = 0; row < height; row++)
+                Saved.AsSpan(row * width, width).CopyTo(canvas.Slice((top + row) * Width + left));
         }
 
         private static int InterlacedRow(int i, int height)
