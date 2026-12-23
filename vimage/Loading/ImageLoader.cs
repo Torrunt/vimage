@@ -25,9 +25,12 @@ namespace vimage.Loading
             Graphics.MaxTextures = (uint)Config.MaxTextures;
             Graphics.MaxAnimations = (uint)Config.MaxAnimations;
             Graphics.TextureMaxSize = Math.Min(Graphics.TextureMaxSize, 8192);
+            Graphics.Mipmap = Config.Mipmapping;
 
             AddArgument("-clearMemory", ClearMemory);
         }
+
+        public override void OnConfigReloaded() => Graphics.Mipmap = Config.Mipmapping;
 
         public override void OnResetImage()
         {
@@ -37,7 +40,7 @@ namespace vimage.Loading
 
         private void ClearMemory() => Graphics.ClearMemory(Context.Image, Context.File);
 
-        private bool LoadImage(string fileName)
+        private bool LoadImage(string fileName, ImageMagick.MagickImageInfo? info)
         {
             Context.File = fileName;
 
@@ -48,7 +51,7 @@ namespace vimage.Loading
                 return false;
             }
 
-            var loaded = Graphics.LoadImage(fileName);
+            var loaded = Graphics.LoadImage(fileName, info);
             Context.Image = loaded?.Image;
 
             if (Context.Image is null)
@@ -91,7 +94,10 @@ namespace vimage.Loading
                 }
 
                 ClipboardBitmap = new System.Drawing.Bitmap(image);
-                Context.Image = new Sprite(new Texture(stream));
+                var texture = new Texture(stream);
+                if (Config.Mipmapping)
+                    texture.GenerateMipmap();
+                Context.Image = new Sprite(texture);
 
                 if (Context.Image == null)
                 {
@@ -112,14 +118,15 @@ namespace vimage.Loading
 
         /// <summary>Changes to a different image. Returns false if it couldn't be loaded.</summary>
         /// <param name="fileName">Attempts to load an image from the clipboard if empty.</param>
-        public bool ChangeImage(string fileName)
+        /// <param name="info">The file's info if it has already been read.</param>
+        public bool ChangeImage(string fileName, ImageMagick.MagickImageInfo? info = null)
         {
             // Dispose of previous image
             Context.Image?.Dispose();
             Context.Image = null;
 
             // Load new image
-            var loaded = fileName == "" ? LoadImageFromClipboard() : LoadImage(fileName);
+            var loaded = fileName == "" ? LoadImageFromClipboard() : LoadImage(fileName, info);
             if (!loaded)
                 return false;
 

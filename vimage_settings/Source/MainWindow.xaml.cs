@@ -25,6 +25,7 @@ namespace vimage_settings
                 [NavGeneral] = GeneralPage,
                 [NavDisplay] = DisplayPage,
                 [NavZoom] = ZoomPage,
+                [NavAnimation] = AnimationPage,
                 [NavFullscreen] = FullscreenPage,
                 [NavControls] = ControlBindings,
                 [NavContextMenu] = ContextMenuEditor,

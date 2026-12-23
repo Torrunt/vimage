@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
-using System.Threading;
+using System.Threading.Tasks;
 using SFML.Graphics;
 using SFML.Window;
 using vimage.Core;
@@ -32,13 +32,14 @@ namespace vimage
 
         private readonly RenderWindow Window;
         private readonly ViewerContext Context;
-        private readonly ContextMenu? ContextMenu;
 
         private readonly Module[] Modules;
         private readonly WindowManager WindowManager;
+        private readonly ImageTransform Transform;
         private readonly ImageAppearance Appearance;
+        private ContextMenu? ContextMenu;
 
-        public ImageViewer(string file, string[] args)
+        public ImageViewer(string file, string[] args, Task<FileCheck> fileCheck)
         {
             // Create Window
             Window = new RenderWindow(new VideoMode((0, 0)), "vimage", Styles.None, State.Windowed);
@@ -59,22 +60,22 @@ namespace vimage
             var loader = new ImageLoader(Context);
             var folder = new FolderNavigator(Context, loader);
             WindowManager = new WindowManager(Context, input);
-            var transform = new ImageTransform(Context, input, WindowManager, loader);
-            Appearance = new ImageAppearance(Context, transform, WindowManager);
+            Transform = new ImageTransform(Context, input, WindowManager, loader);
+            Appearance = new ImageAppearance(Context, Transform, WindowManager);
 
             // Order they are updated and have their events called in
             Modules =
             [
                 config,
                 input,
-                transform,
+                Transform,
                 WindowManager,
                 Appearance,
                 loader,
                 folder,
-                new CropTool(Context, input, transform, WindowManager),
+                new CropTool(Context, input, Transform, WindowManager),
                 new AnimationController(Context),
-                new SVGRenderer(Context, transform, Appearance),
+                new SVGRenderer(Context, Transform, Appearance),
                 new FileOperations(Context, loader, folder),
                 new AppOperations(Context, WindowManager, GetStateArguments),
             ];
@@ -84,10 +85,26 @@ namespace vimage
             config.Reloaded += OnConfigReloaded;
             loader.ImageChanged += OnChangeImage;
             Context.Actions.Register(Action.ResetImage, new ActionHandler(ResetImage));
+            Context.Actions.Register(
+                Action.OpenContextMenu,
+                new ActionHandler(
+                    () => GetContextMenu().Open(Mouse.GetPosition()),
+                    WhenLocked: true
+                )
+            );
             Context.Arguments.Register("-reset", ResetImage);
 
+            // Wait for the file to be checked
+            var checkedFile = fileCheck.GetAwaiter().GetResult();
+            if (checkedFile.Error is FileError error)
+            {
+                Window.Close();
+                error.Show();
+                return;
+            }
+
             // Get Image
-            loader.ChangeImage(file);
+            loader.ChangeImage(file, checkedFile.Info);
 
             if (Context.Image == null)
             {
@@ -97,8 +114,8 @@ namespace vimage
 
             WindowManager.NextWindowPos = WindowManager.GetInitialPosition(
                 mousePos,
-                transform.ZoomedSize(),
-                transform.FitToMonitorHeightForced
+                Transform.ZoomedSize(),
+                Transform.FitToMonitorHeightForced
             );
 
             // Arguments?
@@ -114,10 +131,6 @@ namespace vimage
 
             // Get/Set Folder Sorting
             folder.DetectSorting(file);
-
-            // Create Context Menu
-            ContextMenu = new ContextMenu(Context);
-            ContextMenu.Reload();
 
             // Interaction
             Window.Closed += OnWindowClosed;
@@ -135,8 +148,26 @@ namespace vimage
             {
                 if (NeedsTick())
                 {
-                    // Add in some idle time to not thrash the CPU
-                    Thread.Sleep(1);
+                    // Update once per monitor refresh (to not thrash the CPU)
+                    FramePacer.WaitForNextFrame(Window.NativeHandle);
+                }
+                else if (ContextMenu is null)
+                {
+                    // Setup context menu (while not busy, ie: open animation is playing)
+                    GetContextMenu();
+                    continue;
+                }
+                else if (TimeUntilNextTick() is float timeout)
+                {
+                    // Wait for input or next tick (the next frame of an animated image)
+                    // minus the time since the modules updated
+                    MessageWait.Wait(
+                        Math.Clamp(
+                            timeout - clock.Elapsed.TotalMilliseconds,
+                            MinWaitTimeout,
+                            IdleWaitTimeout
+                        )
+                    );
                 }
                 else
                 {
@@ -181,12 +212,25 @@ namespace vimage
         }
 
         private const uint IdleWaitTimeout = 1000;
+        private const double MinWaitTimeout = 0.5;
 
         /// <summary>Whether the main loop needs to update this frame.</summary>
         private bool NeedsTick() =>
             Context.CloseNextTick
             || Context.Updated
             || Array.Exists(Modules, module => module.NeedsTick);
+
+        /// <summary>Milliseconds until a module needs to update.</summary>
+        private float? TimeUntilNextTick()
+        {
+            float? soonest = null;
+            foreach (var module in Modules)
+            {
+                if (module.TimeUntilNextTick is float time && (soonest is null || time < soonest))
+                    soonest = time;
+            }
+            return soonest;
+        }
 
         private void Redraw()
         {
@@ -195,7 +239,7 @@ namespace vimage
             {
                 WindowManager.Overlay.Draw(
                     Context.Image as IDrawable,
-                    Window.GetView(),
+                    Transform.View,
                     Appearance.ClearColour,
                     DrawModules
                 );
@@ -219,6 +263,16 @@ namespace vimage
                 module.Draw(target);
         }
 
+        private ContextMenu GetContextMenu()
+        {
+            if (ContextMenu is null)
+            {
+                ContextMenu = new ContextMenu(Context);
+                ContextMenu.Reload();
+            }
+            return ContextMenu;
+        }
+
         private void OnConfigReloaded()
         {
             foreach (var module in Modules)
@@ -230,7 +284,6 @@ namespace vimage
         {
             foreach (var module in Modules)
                 module.OnChangeImage();
-            ContextMenu?.Setup();
         }
 
         /// <summary>Resets the image to how it was when first opened.</summary>

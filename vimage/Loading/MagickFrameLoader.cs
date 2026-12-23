@@ -19,7 +19,7 @@ namespace vimage.Loading
 
         public void LoadFrames() => Graphics.RunFrameLoader(Data, Load);
 
-        private void Load()
+        internal void Load()
         {
             var settings = new MagickReadSettings { };
 
@@ -30,15 +30,26 @@ namespace vimage.Loading
                 settings.Format = MagickFormat.APng;
 
             // Load first frame (so it can be shown as soon as possible)
-            var firstFrame = ReadFrame(0, settings.Format, out var firstFrameDelay);
-            Data.FrameDelays = [firstFrameDelay];
-            Data.Frames = [firstFrame];
-            Data.FrameCount = 1;
-            Data.FirstFrameLoaded.Set();
+            // (skipped for WebP since reading any frame decodes the whole animation)
+            Texture? firstFrame = null;
+            if (Info?.Format != MagickFormat.WebP)
+            {
+                firstFrame = ReadFrame(
+                    0,
+                    settings.Format,
+                    out var firstFrameDelay,
+                    out var rotation
+                );
+                Data.DefaultRotation = rotation;
+                Data.FrameDelays = [firstFrameDelay];
+                Data.Frames = [firstFrame];
+                Data.FrameCount = 1;
+                Data.FirstFrameLoaded.Set();
+            }
 
             // Process the rest
             using var collection = new MagickImageCollection(FileName, settings);
-            collection.Coalesce(); // TODO: Find alternative that doesn't use as much resources
+            using var compositor = new FrameCompositor(collection[0]);
 
             var frames = new Texture[collection.Count];
             var frameDelays = new int[collection.Count];
@@ -50,40 +61,64 @@ namespace vimage.Loading
                     return;
                 }
 
-                using var frame = collection[i];
-                frameDelays[i] = GetFrameDelay(frame);
-                using var pixels = frame.GetPixelsUnsafe();
+                using var partialFrame = collection[i];
+                frameDelays[i] = GetFrameDelay(partialFrame);
+                var frame = compositor.Add(partialFrame);
 
-                // Update the first frame that's already being shown instead of making a new texture
-                if (i == 0)
+                using (var pixels = frame.GetPixelsUnsafe())
+                {
+                    if (i == 0 && firstFrame is not null)
+                    {
+                        // Update the first frame that's already being shown instead of making a new texture
+                        lock (Data.LoadLock)
+                        {
+                            if (Data.CancelLoading)
+                                return;
+
+                            if (
+                                firstFrame.Size.X != frame.Width
+                                || firstFrame.Size.Y != frame.Height
+                            )
+                            {
+                                // Resize first frame if needed
+                                firstFrame.Resize(new Vector2u(frame.Width, frame.Height));
+                            }
+                            TextureBuilder.UpdateTexture(
+                                firstFrame,
+                                frame,
+                                pixels,
+                                0,
+                                0,
+                                frame.Width,
+                                frame.Height
+                            );
+                            Data.RemoveMipmap(firstFrame);
+                        }
+                        frames[0] = firstFrame;
+                    }
+                    else
+                        frames[i] = CreateTexture(frame, pixels);
+                }
+                compositor.DisposeFrame(partialFrame);
+
+                // Show first frame if it hasn't been already
+                if (i == 0 && firstFrame is null)
                 {
                     lock (Data.LoadLock)
                     {
                         if (Data.CancelLoading)
-                            return;
-
-                        if (firstFrame.Size.X != frame.Width || firstFrame.Size.Y != frame.Height)
                         {
-                            // Resize first frame place if needed (coalescing can change the size of frames)
-                            firstFrame.Resize(new Vector2u(frame.Width, frame.Height));
+                            frames[0].Dispose();
+                            return;
                         }
-                        TextureBuilder.UpdateTexture(
-                            firstFrame,
-                            frame,
-                            pixels,
-                            0,
-                            0,
-                            frame.Width,
-                            frame.Height
-                        );
-                        if (Data.Mipmap)
-                            firstFrame.GenerateMipmap();
+                        firstFrame = frames[0];
+                        Data.DefaultRotation = MagickUtils.GetDefaultRotation(partialFrame);
+                        Data.FrameDelays = [frameDelays[0]];
+                        Data.Frames = [firstFrame];
+                        Data.FrameCount = 1;
                     }
-                    frames[0] = firstFrame;
-                    continue;
+                    Data.FirstFrameLoaded.Set();
                 }
-
-                frames[i] = CreateTexture(frame, pixels);
             }
 
             lock (Data.LoadLock)
@@ -102,7 +137,7 @@ namespace vimage.Loading
             }
         }
 
-        private Texture ReadFrame(int index, MagickFormat? format, out int delay)
+        private Texture ReadFrame(int index, MagickFormat? format, out int delay, out int rotation)
         {
             var settings = new MagickReadSettings
             {
@@ -115,6 +150,7 @@ namespace vimage.Loading
 
             using var frame = new MagickImage(FileName, settings);
             delay = GetFrameDelay(frame);
+            rotation = MagickUtils.GetDefaultRotation(frame);
             using var pixels = frame.GetPixelsUnsafe();
             return CreateTexture(frame, pixels);
         }
@@ -133,13 +169,11 @@ namespace vimage.Loading
             var texture = new Texture((frame.Width, frame.Height));
             TextureBuilder.UpdateTexture(texture, frame, pixels, 0, 0, frame.Width, frame.Height);
             texture.Smooth = Data.Smooth;
-            if (Data.Mipmap)
-                texture.GenerateMipmap();
             return texture;
         }
 
         /// <summary>Disposes frames that were loaded but never got shown (the first frame gets disposed with the AnimatedImageData).</summary>
-        private static void DisposeFrames(Texture?[] frames, Texture firstFrame)
+        private static void DisposeFrames(Texture?[] frames, Texture? firstFrame)
         {
             foreach (var texture in frames)
             {

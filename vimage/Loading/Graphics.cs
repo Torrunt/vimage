@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Threading;
+using System.Threading.Tasks;
 using ImageMagick;
 using SFML.Graphics;
 using vimage.Display;
@@ -19,20 +20,24 @@ namespace vimage.Loading
         private static readonly OrderedDictionary<string, AnimatedImageData> AnimatedImageDatas =
         [];
 
+        /// <summary>Textures being preloaded in the background.</summary>
+        private static readonly Dictionary<string, Task<TextureType?>> PendingTextures = [];
+
         public static uint MaxTextures = 40;
         public static uint MaxAnimations = 8;
         public static uint TextureMaxSize = Texture.MaximumSize;
+        public static bool Mipmap = true;
 
         /// <summary>
         /// Loads an image (static or animated) for display.
         /// Cached images are returned without touching the file; new images are probed only once.
         /// </summary>
-        public static LoadedImage? LoadImage(string fileName)
+        public static LoadedImage? LoadImage(string fileName, MagickImageInfo? info = null)
         {
             if (TryGetCachedImage(fileName, out var cached))
                 return cached;
 
-            var info = MagickUtils.GetMagickImageInfo(fileName);
+            info ??= MagickUtils.GetMagickImageInfo(fileName);
 
             if (MagickUtils.IsAnimatedImage(fileName, info))
             {
@@ -56,6 +61,7 @@ namespace vimage.Loading
 
         private static bool TryGetCachedImage(string fileName, out LoadedImage? result)
         {
+            Task<TextureType?>? pending;
             lock (Textures)
             {
                 if (TryGetAndMarkUsed(Textures, fileName, out var texture))
@@ -63,6 +69,17 @@ namespace vimage.Loading
                     result = new LoadedImage(ToDisplayable(texture), texture.DefaultRotation);
                     return true;
                 }
+                _ = PendingTextures.TryGetValue(fileName, out pending);
+            }
+
+            // Being preloaded - wait for it instead of reading the file again
+            if (pending is not null)
+            {
+                var texture = pending.GetAwaiter().GetResult();
+                result = texture is null
+                    ? null // failed to load
+                    : new LoadedImage(ToDisplayable(texture), texture.DefaultRotation);
+                return true;
             }
 
             AnimatedImageData? data;
@@ -104,16 +121,83 @@ namespace vimage.Loading
         private static SFML.ObjectBase ToDisplayable(TextureType texture) =>
             texture switch
             {
-                SingleTexture tex => new Sprite(tex.Texture),
+                SingleTexture tex => new Sprite(WithMipmap(tex)),
                 SplitTexture split => split.DisplayObject,
                 _ => throw new ArgumentOutOfRangeException(nameof(texture)),
             };
+
+        private static Texture WithMipmap(SingleTexture texture)
+        {
+            if (Mipmap)
+                texture.EnsureMipmap();
+            return texture.Texture;
+        }
 
         public static TextureType? GetTexture(
             string fileName,
             MagickReadSettings? settings = null,
             bool cache = true,
             MagickImageInfo? info = null
+        )
+        {
+            var texture = cache
+                ? GetCachedTexture(fileName, settings, info)
+                : CreateTexture(fileName, settings, info);
+            if (texture is SingleTexture single)
+                WithMipmap(single);
+            return texture;
+        }
+
+        private static TextureType? GetCachedTexture(
+            string fileName,
+            MagickReadSettings? settings,
+            MagickImageInfo? info
+        )
+        {
+            Task<TextureType?>? pending;
+            TaskCompletionSource<TextureType?>? load = null;
+            lock (Textures)
+            {
+                if (TryGetAndMarkUsed(Textures, fileName, out var cached))
+                    return cached;
+                if (!PendingTextures.TryGetValue(fileName, out pending))
+                {
+                    load = new TaskCompletionSource<TextureType?>(
+                        TaskCreationOptions.RunContinuationsAsynchronously
+                    );
+                    PendingTextures.Add(fileName, load.Task);
+                }
+            }
+            if (pending is not null)
+                return pending.GetAwaiter().GetResult();
+
+            TextureType? output = null;
+            try
+            {
+                output = CreateTexture(fileName, settings, info);
+            }
+            finally
+            {
+                lock (Textures)
+                {
+                    PendingTextures.Remove(fileName);
+                    if (output is not null)
+                    {
+                        Textures.Add(fileName, output);
+                        // Limit amount of textures in memory
+                        if (Textures.Count > MaxTextures)
+                            RemoveTexture();
+                    }
+                }
+                load!.SetResult(output); // null if failed
+            }
+            return output;
+        }
+
+        private static TextureType? CreateTexture(
+            string fileName,
+            MagickReadSettings? settings,
+            MagickImageInfo? info
         )
         {
             using var image = MagickUtils.GetMagickImage(fileName, settings, info);
@@ -148,20 +232,10 @@ namespace vimage.Loading
                 output = new SingleTexture(texture) { DefaultRotation = rotation };
             }
 
-            if (!cache)
-                return output;
-
-            lock (Textures)
-            {
-                Textures.Add(fileName, output);
-                // Limit amount of textures in memory
-                if (Textures.Count > MaxTextures)
-                    RemoveTexture();
-            }
             return output;
         }
 
-        /// <summary>Loads an image into memory but doesn't set it as the displayed image.</summary>
+        /// <summary>Loads an image into memory but doesn't set it as the displayed image (thread safe).</summary>
         public static bool PreloadImage(string fileName)
         {
             if (!File.Exists(fileName))
@@ -188,7 +262,7 @@ namespace vimage.Loading
                     return true;
 
                 // Not animated (or couldn't be loaded as an animation) - load as a normal image
-                return GetTexture(fileName, info: info) is not null;
+                return GetCachedTexture(fileName, null, info) is not null;
             }
             catch (Exception)
             {
@@ -212,10 +286,7 @@ namespace vimage.Loading
             {
                 if (!TryGetAndMarkUsed(AnimatedImageDatas, fileName, out data))
                 {
-                    data = new AnimatedImageData
-                    {
-                        DefaultRotation = MagickUtils.GetDefaultRotationFromEXIF(fileName),
-                    };
+                    data = new AnimatedImageData { Mipmap = Mipmap };
 
                     // Store AnimatedImageData
                     AnimatedImageDatas.Add(fileName, data);
@@ -238,12 +309,20 @@ namespace vimage.Loading
             MagickImageInfo? info
         )
         {
-            ThreadStart loadFrames =
-                info is not null && info.Format == MagickFormat.Gif
-                    // Use System.Drawing (faster)
-                    ? new GifFrameLoader(fileName, data).LoadFrames
-                    // Use ImageMagick
-                    : new MagickFrameLoader(fileName, data, info).LoadFrames;
+            ThreadStart loadFrames = info?.Format switch
+            {
+                // Use System.Drawing (faster)
+                MagickFormat.Gif => new GifFrameLoader(fileName, data).LoadFrames,
+                // Use custom Apng loader
+                // (faster than plain ImageMagick and avoids its use of ffmpeg which the user might not have installed)
+                MagickFormat.Png or MagickFormat.APng => new ApngFrameLoader(
+                    fileName,
+                    data,
+                    info
+                ).LoadFrames,
+                // Use ImageMagick
+                _ => new MagickFrameLoader(fileName, data, info).LoadFrames,
+            };
 
             var loadFramesThread = new Thread(loadFrames)
             {
@@ -354,15 +433,21 @@ namespace vimage.Loading
 
         public static void RemoveFileFromMemory(string fileName)
         {
-            var index = Textures.IndexOf(fileName);
-            if (index != -1)
+            lock (Textures)
             {
-                RemoveTexture(index);
-                return;
+                var index = Textures.IndexOf(fileName);
+                if (index != -1)
+                {
+                    RemoveTexture(index);
+                    return;
+                }
             }
-            index = AnimatedImageDatas.IndexOf(fileName);
-            if (index != -1)
-                RemoveAnimatedImage(index);
+            lock (AnimatedImageDatas)
+            {
+                var index = AnimatedImageDatas.IndexOf(fileName);
+                if (index != -1)
+                    RemoveAnimatedImage(index);
+            }
         }
 
         /// <summary>Runs the frame loading on another thread and catches any errors.</summary>

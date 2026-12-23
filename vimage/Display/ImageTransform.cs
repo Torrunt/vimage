@@ -28,9 +28,17 @@ namespace vimage.Display
         public const float ZOOM_MAX = 75f;
 
         public Vector2u Size = new();
+
+        public View View { get; } = new();
+
         public int Rotation = 0;
         private int DefaultRotation = 0;
         public float CurrentZoom = 1;
+
+        /// <summary>Whether the image is drawn smaller than its actual size (by zooming out or the overlay animating it).</summary>
+        public bool IsDownscaled =>
+            CurrentZoom < 1 || WindowManager.Overlay?.IsDownscaling(RealSize()) == true;
+
         public bool AutomaticallyZoomed = false;
         public bool FlippedX = false;
         public bool FitToMonitorHeight = false;
@@ -88,8 +96,8 @@ namespace vimage.Display
                 () => Zoom(Math.Max(ZoomedOut, ZOOM_MIN), ZoomAnchor, true),
                 whileHeld: true
             );
-            AddAction(Action.RotateClockwise, () => RotateImage(Rotation + 90));
-            AddAction(Action.RotateAntiClockwise, () => RotateImage(Rotation - 90));
+            AddAction(Action.RotateClockwise, () => RotateImage(Rotation + 90, animate: true));
+            AddAction(Action.RotateAntiClockwise, () => RotateImage(Rotation - 90, animate: true));
             AddAction(Action.Flip, () => FlipImage(), isChecked: () => FlippedX);
             AddAction(
                 Action.FitToMonitorHeight,
@@ -286,7 +294,7 @@ namespace vimage.Display
 
         public override IEnumerable<string> GetStateArguments()
         {
-            var center = Window.GetView().Center;
+            var center = View.Center;
             yield return $"-sizeX {Size.X}";
             yield return $"-sizeY {Size.Y}";
             yield return $"-centerX {center.X}";
@@ -329,22 +337,31 @@ namespace vimage.Display
                 : new Vector2f(Size.X * (FlippedX ? -1 : 1), Size.Y);
         }
 
+        public void SetView(View view)
+        {
+            View.Center = view.Center;
+            View.Size = view.Size;
+            View.Rotation = view.Rotation;
+            View.Viewport = view.Viewport;
+            View.Scissor = view.Scissor;
+            Window.SetView(View);
+        }
+
         /// <summary>Sets the view to show the whole image (unrotated and unflipped).</summary>
         private void ResetView()
         {
-            Window.SetView(
-                new View(Window.DefaultView)
-                {
-                    Center = new Vector2f(Size.X / 2f, Size.Y / 2f),
-                    Size = new Vector2f(Size.X, Size.Y),
-                }
-            );
+            View.Center = new Vector2f(Size.X / 2f, Size.Y / 2f);
+            View.Size = new Vector2f(Size.X, Size.Y);
+            View.Rotation = Angle.Zero;
+            View.Viewport = new FloatRect((0, 0), (1, 1));
+            View.Scissor = new FloatRect((0, 0), (1, 1));
+            Window.SetView(View);
         }
 
         /// <summary>Centers the view on the given point (in image coordinates) and resizes the window to fit the current state.</summary>
         public void ApplyView(Vector2f center)
         {
-            var view = Window.GetView();
+            var view = View;
             view.Center = center;
             view.Size = ViewSize();
             Window.SetView(view);
@@ -358,7 +375,7 @@ namespace vimage.Display
             if (!ViewChangedByArguments)
             {
                 ViewChangedByArguments = true;
-                ArgumentCenter = Window.GetView().Center;
+                ArgumentCenter = View.Center;
             }
             set();
             Context.Updated = true;
@@ -524,13 +541,15 @@ namespace vimage.Display
         public void RotateImage(
             int rotation,
             bool aroundCenter = true,
-            bool updateWindowSize = true
+            bool updateWindowSize = true,
+            bool animate = false
         )
         {
             if (rotation >= 360)
                 rotation = 0;
             else if (rotation < 0)
                 rotation = 270;
+            var turn = (((rotation - Rotation) % 360) + 540) % 360 - 180;
             Rotation = rotation;
 
             var center = new Vector2f(
@@ -540,7 +559,7 @@ namespace vimage.Display
 
             WindowManager.UnforceAlwaysOnTop();
 
-            var view = Window.GetView();
+            var view = View;
             view.Rotation = Angle.FromDegrees(-Rotation);
             view.Size = ViewSize();
             Window.SetView(view);
@@ -558,13 +577,26 @@ namespace vimage.Display
             if (WindowManager.ShowTitleBar && updateWindowSize)
                 Zoom(CurrentZoom, ZoomAnchorOption.Center); // make sure image is not too thin if title bar is on
 
+            // Animation
+            if (
+                animate
+                && turn != 0
+                && Config.UseOverlay
+                && Config.RotateAnimation
+                && !WindowManager.ShowTitleBar
+            )
+            {
+                WindowManager.SmoothZoomPending = true;
+                WindowManager.PendingRotation = turn;
+            }
+
             Context.Updated = true;
         }
 
         public bool FlipImage(int val = -1)
         {
             FlippedX = val == -1 ? !FlippedX : val == 1;
-            var view = Window.GetView();
+            var view = View;
             view.Size = new Vector2f(
                 IsSideways ? view.Size.X : Math.Abs(view.Size.X) * (FlippedX ? -1 : 1),
                 IsSideways ? Math.Abs(view.Size.Y) * (FlippedX ? -1 : 1) : view.Size.Y
@@ -668,6 +700,13 @@ namespace vimage.Display
             // Temporarily set always on top to bring it infront of the taskbar?
             if (!fitToMonitorAlt)
                 WindowManager.ForceAlwaysOnTopCheck(bounds, workingArea);
+
+            // Animate the resize on the overlay if enabled
+            WindowManager.SmoothZoomPending =
+                Config.UseOverlay
+                && Config.ZoomAnimation
+                && Config.FitToMonitorAnimation
+                && !WindowManager.ShowTitleBar;
 
             AutomaticallyZoomed = false;
         }

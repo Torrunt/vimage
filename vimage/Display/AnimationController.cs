@@ -29,7 +29,10 @@ namespace vimage.Display
             AddToggleArgument("-animation", ToggleAnimation);
         }
 
-        public override bool NeedsTick => Context.Image is AnimatedImage { Playing: true };
+        public override float? TimeUntilNextTick =>
+            Context.Image is AnimatedImage { Playing: true } animatedImage
+                ? animatedImage.TimeUntilNextFrame
+                : null;
 
         public override bool Update(float deltaTime) =>
             Context.Image is AnimatedImage animatedImage && animatedImage.Update(deltaTime);

@@ -30,6 +30,17 @@ namespace vimage
                 file = System.IO.Path.GetFullPath(file);
             }
 
+            // Load the config in the background
+            Core.ConfigManager.StartLoading();
+
+            // Validate the file and setup Sentry in the background
+            var fileCheck = System.Threading.Tasks.Task.Run(() => CheckFile(file));
+
+            new ImageViewer(file, args, fileCheck).Run();
+        }
+
+        private static FileCheck CheckFile(string file)
+        {
             // Extension supported?
             ImageMagick.MagickImageInfo? imageInfo = null;
             if (file != "")
@@ -43,28 +54,14 @@ namespace vimage
                 }
                 catch (ImageMagick.MagickMissingDelegateErrorException)
                 {
-                    System.Windows.Forms.MessageBox.Show(
-                        "vimage does not support this file format.",
-                        "vimage - Unknown File Format"
-                    );
-                    return;
+                    return new FileCheck(null, FileError.UnknownFormat);
                 }
                 catch (ImageMagick.MagickCorruptImageErrorException)
                 {
-                    System.Windows.Forms.MessageBox.Show(
-                        "The file appears to be corrupted and cannot be opened.",
-                        "vimage - Corrupted File"
-                    );
-                    return;
+                    return new FileCheck(null, FileError.Corrupted);
                 }
                 if (!MagickUtils.IsSupportedFileType(imageInfo.Format))
-                {
-                    System.Windows.Forms.MessageBox.Show(
-                        "vimage does not support this file format.",
-                        "vimage - Unknown File Format"
-                    );
-                    return;
-                }
+                    return new FileCheck(null, FileError.UnknownFormat);
             }
 
             // Setup Sentry
@@ -88,8 +85,24 @@ namespace vimage
                     };
                 });
             }
-
-            new ImageViewer(file, args).Run();
+            return new FileCheck(imageInfo, null);
         }
+    }
+
+    /// <summary>The results from a file check - either the image info or an error.</summary>
+    internal readonly record struct FileCheck(ImageMagick.MagickImageInfo? Info, FileError? Error);
+
+    internal sealed record FileError(string Message, string Title)
+    {
+        public static readonly FileError UnknownFormat = new(
+            "vimage does not support this file format.",
+            "vimage - Unknown File Format"
+        );
+        public static readonly FileError Corrupted = new(
+            "The file appears to be corrupted and cannot be opened.",
+            "vimage - Corrupted File"
+        );
+
+        public void Show() => System.Windows.Forms.MessageBox.Show(Message, Title);
     }
 }

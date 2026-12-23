@@ -1,8 +1,9 @@
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 
 namespace vimage.Common
 {
-    [JsonConverter(typeof(JsonStringEnumConverter))]
+    [JsonConverter(typeof(JsonStringEnumConverter<SortBy>))]
     public enum SortBy
     {
         Folder,
@@ -13,7 +14,7 @@ namespace vimage.Common
         Size,
     }
 
-    [JsonConverter(typeof(JsonStringEnumConverter))]
+    [JsonConverter(typeof(JsonStringEnumConverter<SortDirection>))]
     public enum SortDirection
     {
         Folder,
@@ -21,7 +22,7 @@ namespace vimage.Common
         Descending,
     }
 
-    [JsonConverter(typeof(JsonStringEnumConverter))]
+    [JsonConverter(typeof(JsonStringEnumConverter<SizingOption>))]
     public enum SizingOption
     {
         FitWidth,
@@ -31,7 +32,7 @@ namespace vimage.Common
         FullSize,
     }
 
-    [JsonConverter(typeof(JsonStringEnumConverter))]
+    [JsonConverter(typeof(JsonStringEnumConverter<LimitImagesToMonitorOption>))]
     public enum LimitImagesToMonitorOption
     {
         None,
@@ -40,7 +41,7 @@ namespace vimage.Common
         Auto,
     }
 
-    [JsonConverter(typeof(JsonStringEnumConverter))]
+    [JsonConverter(typeof(JsonStringEnumConverter<ZoomAnchorOption>))]
     public enum ZoomAnchorOption
     {
         TopLeft,
@@ -72,6 +73,8 @@ namespace vimage.Common
         public bool Mipmapping { get; set; } = true;
         public bool UseOverlay { get; set; } = true;
         public bool ZoomAnimation { get; set; } = true;
+        public bool FitToMonitorAnimation { get; set; } = true;
+        public bool RotateAnimation { get; set; } = false;
         public bool OpenCloseAnimation { get; set; } = false;
         public bool Fullscreen { get; set; } = false;
         public string FullscreenBackgroundColour { get; set; } = "#B4000000";
@@ -96,6 +99,7 @@ namespace vimage.Common
         public int ZoomSpeed { get; set; } = 4;
         public int ZoomSpeedFast { get; set; } = 10;
         public int ZoomAnimationDuration { get; set; } = 150;
+        public int RotateAnimationDuration { get; set; } = 200;
         public int OpenAnimationDuration { get; set; } = 250;
         public int CloseAnimationDuration { get; set; } = 100;
         public int FullscreenBackgroundFadeInDuration { get; set; } = 250;
@@ -261,20 +265,22 @@ namespace vimage.Common
             ["TOGGLE TASKBAR"] = ["SHIFT+G"],
         };
 
-        private static readonly System.Text.Json.JsonSerializerOptions JsonOptions = new()
-        {
-            WriteIndented = true,
-            IncludeFields = true,
-            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-            Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-        };
+        private static readonly JsonTypeInfo<Config> JsonInfo = new JsonContext(
+            new System.Text.Json.JsonSerializerOptions
+            {
+                WriteIndented = true,
+                IncludeFields = true,
+                DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+                Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+            }
+        ).Config;
 
         /// <summary>
         /// Serialize Config to JSON and save to file
         /// </summary>
         public void Save(string path)
         {
-            var json = System.Text.Json.JsonSerializer.Serialize(this, JsonOptions);
+            var json = System.Text.Json.JsonSerializer.Serialize(this, JsonInfo);
             File.WriteAllText(path, json);
         }
 
@@ -286,16 +292,13 @@ namespace vimage.Common
             if (!File.Exists(path))
             {
                 var cfg = new Config();
-                File.WriteAllText(
-                    path,
-                    System.Text.Json.JsonSerializer.Serialize(cfg, JsonOptions)
-                );
+                File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(cfg, JsonInfo));
                 return cfg;
             }
 
             var config = System.Text.Json.JsonSerializer.Deserialize<Config>(
                 File.ReadAllText(path),
-                JsonOptions
+                JsonInfo
             ) ?? new Config();
 
             // Add any missing controls from the default config

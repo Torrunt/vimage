@@ -14,11 +14,11 @@ namespace vimage.Input
 
     public abstract record ControlInput;
 
-    public record KeyInput(Keyboard.Key Key) : ControlInput;
+    public sealed record KeyInput(Keyboard.Key Key) : ControlInput;
 
-    public record MouseInput(Mouse.Button Button) : ControlInput;
+    public sealed record MouseInput(Mouse.Button Button) : ControlInput;
 
-    public record MouseWheelInput(MouseWheel Wheel) : ControlInput;
+    public sealed record MouseWheelInput(MouseWheel Wheel) : ControlInput;
 
     public sealed class ControlBinding : List<(ActionFunc Action, List<ControlInput> ComboKeys)>;
 

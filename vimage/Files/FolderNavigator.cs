@@ -29,10 +29,24 @@ namespace vimage.Files
         private readonly Lock SortingLock = new();
         private bool SortChangedByUser = false;
 
-        /// <summary>0=false, 1=next, -1=prev.</summary>
-        private int PreloadingNextImage = 0;
-        private bool PreloadNextImageStart = false;
-        private bool PreloadingImage = false;
+        /// <summary>Sorted list of supported files in a folder with their position.</summary>
+        private sealed record FolderListing(
+            string File,
+            SortBy SortBy,
+            SortDirection SortDir,
+            List<string> Contents,
+            int Position
+        );
+
+        private Task<FolderListing?>? BackgroundListing;
+        private volatile bool ListingFolder = false;
+
+        /// <summary>Direction of the image to start preloading (0=none, 1=next, -1=prev).</summary>
+        private int PreloadDirection = 0;
+        private readonly ImagePreloader Preloader = new();
+
+        /// <summary>The max amount of images to attempt to preload (when skipping images that fail to load).</summary>
+        private const int MaxPreloadAttempts = 10;
 
         private static readonly Random rnd = new();
 
@@ -71,21 +85,22 @@ namespace vimage.Files
                 needsFile: true
             );
 
-        public override bool NeedsTick => PreloadNextImageStart;
+        public override bool NeedsTick => PreloadDirection != 0;
 
         public override void LateUpdate()
         {
-            if (PreloadNextImageStart)
+            // (done after the new image has been drawn)
+            if (PreloadDirection != 0)
                 PreloadNextImage();
         }
 
         /// <summary>
         /// Gets/Sets the folder sorting.
-        /// (threaded to avoid potential hang when having to check Windows for current folder sorting)
+        /// (threaded to avoid potential hang with large folders or when having to check Windows for current folder sorting)
         /// </summary>
         public void DetectSorting(string file)
         {
-            Task.Run(() =>
+            BackgroundListing = Task.Run(() =>
             {
                 var (sortBy, sortDir, folderOrder) = FolderSorting.GetSorting(
                     Config.DefaultSortBy,
@@ -96,133 +111,162 @@ namespace vimage.Files
                 {
                     // User already changed the sort, don't overwrite it
                     if (SortChangedByUser)
-                        return;
+                        return null;
                     SortImagesBy = sortBy;
                     SortImagesByDir = sortDir;
                     ExplorerFolderOrder = folderOrder;
+                }
+
+                ListingFolder = true;
+                try
+                {
+                    return ListFolder(file, sortBy, sortDir, folderOrder);
+                }
+                catch (Exception)
+                {
+                    return null;
                 }
             });
         }
 
         private void PreloadNextImage()
         {
-            if (PreloadingImage || PreloadingNextImage == 0 || FolderContents.Count <= 1)
-                return;
-
-            PreloadingImage = true;
-            PreloadNextImageStart = false;
+            int dir = PreloadDirection;
+            PreloadDirection = 0;
             int count = FolderContents.Count;
+            if (count <= 1)
+                return;
+
+            // Get short list of the images to preload (just in-case some fail to load and need to be skipped)
+            var files = new string[Math.Min(count - 1, MaxPreloadAttempts)];
             int pos = FolderPosition;
-
-            // Try each image once at most (stops before getting back to the current image)
-            for (int i = 1; i < count; i++)
+            for (int i = 0; i < files.Length; i++)
             {
-                pos = PreloadingNextImage == 1 ? (pos + 1) % count : (pos - 1 + count) % count;
-                if (Graphics.PreloadImage(FolderContents[pos]))
-                    break;
+                pos = dir == 1 ? (pos + 1) % count : (pos - 1 + count) % count;
+                files[i] = FolderContents[pos];
             }
-
-            PreloadingNextImage = 0;
-            PreloadingImage = false;
+            Preloader.Preload(files);
         }
 
-        public void NextImage()
-        {
-            GetFolderContents();
-            if (FolderContents.Count <= 1)
-                return;
+        public void NextImage() => ChangeImageInDirection(1);
 
-            if (!Config.LoopImageNavigation && FolderPosition == FolderContents.Count - 1)
-                return;
-
-            // Images after this one, then the ones before it (if looping)
-            var files = FolderContents.Skip(FolderPosition + 1);
-            if (Config.LoopImageNavigation)
-                files = files.Concat(FolderContents.Take(FolderPosition));
-            if (!ChangeToFirstLoadableImage([.. files]))
-                return;
-
-            Context.Update();
-
-            // Preload next image?
-            if (Config.PreloadNextImage)
-            {
-                PreloadingNextImage = 1;
-                PreloadNextImageStart = true;
-            }
-        }
-
-        public void PrevImage()
-        {
-            GetFolderContents();
-            if (FolderContents.Count <= 1)
-                return;
-
-            if (!Config.LoopImageNavigation && FolderPosition == 0)
-                return;
-
-            // Images before this one, then the ones after it (if looping)
-            var files = FolderContents.Take(Math.Max(FolderPosition, 0)).Reverse();
-            if (Config.LoopImageNavigation || FolderPosition < 0)
-                files = files.Concat(FolderContents.Skip(FolderPosition + 1).Reverse());
-            if (!ChangeToFirstLoadableImage([.. files]))
-                return;
-
-            Context.Update();
-
-            // Preload next image?
-            if (Config.PreloadNextImage)
-            {
-                PreloadingNextImage = -1;
-                PreloadNextImageStart = true;
-            }
-        }
+        public void PrevImage() => ChangeImageInDirection(-1);
 
         public void RandomImage()
         {
             GetFolderContents();
+            int count = FolderContents.Count;
+            if (count <= 1)
+                return;
+
+            // A random image other than the current one
+            var inFolder = FolderPosition >= 0;
+            int i = rnd.Next(inFolder ? count - 1 : count);
+            if (inFolder && i >= FolderPosition)
+                i++;
+
+            // If that image can't be loaded, keep jumping ahead by a random amount to try the others.
+            int step;
+            do step = rnd.Next(1, count);
+            while (GreatestCommonDivisor(step, count) != 1);
+
+            var currentFile = Context.File;
+            List<string>? missing = null;
+            for (int n = 0; n < count; n++, i = (i + step) % count)
+            {
+                if (i == FolderPosition)
+                    continue;
+
+                var file = FolderContents[i];
+                if (Loader.ChangeImage(file))
+                {
+                    FolderPosition = i;
+                    // (removed after stepping through, so the indices don't shift while stepping)
+                    if (missing != null)
+                    {
+                        FolderContents.RemoveAll(missing.Contains);
+                        FolderPosition = FolderContents.IndexOf(file);
+                    }
+                    return;
+                }
+                if (!File.Exists(file))
+                    (missing ??= []).Add(file);
+            }
+
+            if (missing != null)
+                FolderContents.RemoveAll(missing.Contains);
+            RestoreImage(currentFile);
+        }
+
+        private static int GreatestCommonDivisor(int a, int b)
+        {
+            while (b != 0)
+                (a, b) = (b, a % b);
+            return a;
+        }
+
+        private void ChangeImageInDirection(int dir)
+        {
+            GetFolderContents();
             if (FolderContents.Count <= 1)
                 return;
 
-            // The other images in a random order
-            string[] files = [.. FolderContents.Where((_, i) => i != FolderPosition)];
-            rnd.Shuffle(files);
-            _ = ChangeToFirstLoadableImage(files);
-        }
-
-        /// <summary>
-        /// Changes to the first image in the list that can be loaded.
-        /// If none of them can be it goes back to the current image (closes vimage if that can't be loaded either).
-        /// Returns false if it didn't change images.
-        /// </summary>
-        private bool ChangeToFirstLoadableImage(IReadOnlyList<string> files)
-        {
-            if (files.Count == 0)
-                return false;
-
             var currentFile = Context.File;
-            foreach (var file in files)
+            var inFolder = FolderPosition >= 0;
+            int pos = inFolder ? FolderPosition : (dir > 0 ? -1 : FolderContents.Count);
+            int remaining = inFolder ? FolderContents.Count - 1 : FolderContents.Count;
+            var tried = false;
+
+            for (; remaining > 0; remaining--)
             {
+                int i = pos + dir;
+                if (i < 0 || i >= FolderContents.Count)
+                {
+                    if (!Config.LoopImageNavigation)
+                        break;
+                    i = dir > 0 ? 0 : FolderContents.Count - 1;
+                }
+
+                var file = FolderContents[i];
+                tried = true;
                 if (Loader.ChangeImage(file))
                 {
-                    FolderPosition = FolderContents.IndexOf(file);
-                    return true;
-                }
-                if (!File.Exists(file))
-                    FolderContents.Remove(file);
-            }
+                    FolderPosition = i;
+                    Context.Update();
 
-            // None of them loaded - go back to the current image
-            // (ChangeImage disposes the current image before trying to load the new one)
+                    // Preload next image?
+                    if (
+                        Config.PreloadNextImage
+                        && Graphics.MaxTextures >= 3
+                        && Graphics.MaxAnimations >= 2
+                    )
+                        PreloadDirection = dir;
+                    return;
+                }
+
+                pos = i;
+                if (!File.Exists(file))
+                {
+                    FolderContents.RemoveAt(i);
+                    if (dir > 0)
+                        pos--;
+                }
+            }
+            if (tried)
+                RestoreImage(currentFile);
+        }
+
+        /// <summary>Go back to the original image if failed to change to another one.</summary>
+        private void RestoreImage(string currentFile)
+        {
             if (!Loader.ChangeImage(currentFile))
             {
                 // Can't load that either (ie: it was deleted)
                 Context.CloseNextTick = true;
-                return false;
+                return;
             }
             FolderPosition = FolderContents.IndexOf(currentFile);
             Context.Update();
-            return false;
         }
 
         public void ChangeSortBy(SortBy by)
@@ -241,6 +285,7 @@ namespace vimage.Files
                         : SortDirection.Descending;
             }
 
+            BackgroundListing = null;
             FolderContents.Clear();
             GetFolderContents();
         }
@@ -256,6 +301,7 @@ namespace vimage.Files
                 ExplorerFolderOrder = null;
             }
 
+            BackgroundListing = null;
             FolderContents.Clear();
             GetFolderContents();
         }
@@ -272,33 +318,65 @@ namespace vimage.Files
                 return;
             }
 
+            // Use the list calculated in the background
+            var background = BackgroundListing;
+            BackgroundListing = null;
+            var listing =
+                background is not null && (ListingFolder || background.IsCompleted)
+                    ? background.GetAwaiter().GetResult()
+                    : null;
+            if (
+                listing is null
+                || !string.Equals(listing.File, file, StringComparison.OrdinalIgnoreCase)
+                || listing.SortBy != SortImagesBy
+                || listing.SortDir != SortImagesByDir
+            )
+                listing = ListFolder(file, SortImagesBy, SortImagesByDir, ExplorerFolderOrder);
+
+            if (listing is null)
+                return;
+            FolderContents = listing.Contents;
+            FolderPosition = listing.Position;
+        }
+
+        /// <summary>Gets a list of supported files in the file's folder (thread safe).</summary>
+        private static FolderListing? ListFolder(
+            string file,
+            SortBy sortBy,
+            SortDirection sortDir,
+            List<string>? explorerOrder
+        )
+        {
             var directory = Path.GetDirectoryName(file);
             if (directory is null || !Directory.Exists(directory))
-                return;
+                return null;
 
-            if (GetFolderContentsFromExplorerOrder(directory))
-                return;
+            if (explorerOrder is not null)
+            {
+                var ordered = GetExplorerOrderContents(directory, explorerOrder);
+                var position = IndexOfFile(ordered, file);
+                // (unless the file isn't in the window, ie: hidden file or the explorer window was closed)
+                if (position >= 0)
+                    return new FolderListing(file, sortBy, sortDir, ordered, position);
+            }
 
-            (string Path, FileInfo Info)[] contents =
+            (string Path, FileInfo Info)[] files =
             [
                 .. new DirectoryInfo(directory)
                     .EnumerateFiles("*.*", SearchOption.TopDirectoryOnly)
-                    .Select(f => (Path: Path.Join(directory, f.Name), Info: f))
+                    .Select(f => (Path: f.FullName, Info: f))
                     .Where(f => MagickUtils.IsSupportedFileType(f.Path)),
             ];
 
-            FolderContents = FolderSorting.Sort(contents, SortImagesBy, SortImagesByDir, directory);
-            FolderPosition = IndexOfFile(FolderContents, file);
+            var contents = FolderSorting.Sort(files, sortBy, sortDir, directory);
+            return new FolderListing(file, sortBy, sortDir, contents, IndexOfFile(contents, file));
         }
 
-        /// <summary>Uses the same order as the folder's Explorer window (if sorting by Folder and it's open).</summary>
-        private bool GetFolderContentsFromExplorerOrder(string directory)
-        {
-            var order = ExplorerFolderOrder;
-            if (order is null)
-                return false;
-
-            List<string> contents =
+        /// <summary>Get files in the same order as the folder's Explorer window.</summary>
+        private static List<string> GetExplorerOrderContents(
+            string directory,
+            List<string> order
+        ) =>
             [
                 .. order
                     .Where(p =>
@@ -311,16 +389,6 @@ namespace vimage.Files
                     .Select(p => Path.Join(directory, Path.GetFileName(p)))
                     .Where(MagickUtils.IsSupportedFileType),
             ];
-
-            // Current image isn't in the window (ie: hidden file or the explorer window was closed)
-            var position = IndexOfFile(contents, Context.File);
-            if (position < 0)
-                return false;
-
-            FolderContents = contents;
-            FolderPosition = position;
-            return true;
-        }
 
         private static int IndexOfFile(List<string> files, string file) =>
             files.FindIndex(f => string.Equals(f, file, StringComparison.OrdinalIgnoreCase));

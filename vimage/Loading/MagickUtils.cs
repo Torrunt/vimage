@@ -1,8 +1,9 @@
 using System;
+using System.Buffers.Binary;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text;
 using ImageMagick;
 using ImageMagick.Formats;
 using vimage.Common;
@@ -38,8 +39,8 @@ namespace vimage.Loading
         private static MagickImage? GetMagickImageIco(string fileName)
         {
             using var images = new MagickImageCollection(fileName);
-            var best = images.OrderByDescending(i => i.Width * i.Height).First();
-            return new MagickImage(best);
+            var best = images.MaxBy(i => i.Width * i.Height);
+            return best is null ? null : new MagickImage(best);
         }
 
         public static MagickImageInfo? GetMagickImageInfo(string fileName)
@@ -66,14 +67,6 @@ namespace vimage.Loading
             );
             configure?.Invoke(settings);
             return settings;
-        }
-
-        /// <summary>Returns Orientation from the EXIF data of a jpg.</summary>
-        public static int GetDefaultRotationFromEXIF(string path)
-        {
-            using var image = new MagickImage();
-            image.Ping(path, GetDefaultMagickReadSettings());
-            return GetDefaultRotation(image);
         }
 
         /// <summary>Returns rotation from the EXIF Orientation of an already read/pinged image.</summary>
@@ -124,14 +117,16 @@ namespace vimage.Loading
         /// Checks if file is supported by checking the extension.
         /// This is done instead of getting the actual MagickImageInfo to avoid a performance hit when used in loops.
         /// </summary>
-        public static bool IsSupportedFileType(string path)
-        {
-            // Checks via extension instead of MagickImageInfo to avoid performance hit
-            var formatInfo = MagickFormatInfo.Create(path);
-            if (formatInfo is null)
-                return false;
-            return IsSupportedFileType(formatInfo.Format);
-        }
+        public static bool IsSupportedFileType(string path) =>
+            SupportedExtensions.GetOrAdd(Path.GetExtension(path), static extension =>
+                MagickFormatInfo.Create("file" + extension) is { } formatInfo
+                && IsSupportedFileType(formatInfo.Format)
+            );
+
+        /// <summary>Remembers which extensions are supported.</summary>
+        private static readonly ConcurrentDictionary<string, bool> SupportedExtensions = new(
+            StringComparer.OrdinalIgnoreCase
+        );
 
         /// <summary>ImageMagick formats excluded from the file types list.</summary>
         private static readonly HashSet<string> ExcludedFormats = Formats(
@@ -203,7 +198,7 @@ namespace vimage.Loading
             using var collection = new MagickImageCollection();
             try
             {
-                collection.Ping(path);
+                collection.Ping(path, new MagickReadSettings { FrameCount = 2 });
             }
             catch (MagickCorruptImageErrorException)
             {
@@ -215,37 +210,27 @@ namespace vimage.Loading
         private static bool IsAnimatedPng(string path)
         {
             using var fs = File.OpenRead(path);
-            using var br = new BinaryReader(fs);
 
             // skip PNG signature
-            br.BaseStream.Seek(8, SeekOrigin.Begin);
+            fs.Seek(8, SeekOrigin.Begin);
 
-            while (br.BaseStream.Position + 8 <= br.BaseStream.Length)
+            // chunk: [length][type][data][CRC]
+            Span<byte> chunk = stackalloc byte[8];
+            while (fs.Position + 8 <= fs.Length)
             {
-                var lengthBytes = br.ReadBytes(4);
-                if (lengthBytes.Length < 4)
+                if (fs.ReadAtLeast(chunk, chunk.Length, throwOnEndOfStream: false) < chunk.Length)
                     break;
 
-                var typeBytes = br.ReadBytes(4);
-                if (typeBytes.Length < 4)
-                    break;
-
-                var type = Encoding.ASCII.GetString(typeBytes);
-
-                if (type == "acTL")
+                var type = chunk[4..];
+                if (type.SequenceEqual("acTL"u8))
                     return true; // APNG detected
 
-                if (type == "IDAT" || type == "IEND")
+                if (type.SequenceEqual("IDAT"u8) || type.SequenceEqual("IEND"u8))
                     break; // no animation info before first image data
 
                 // skip chunk data + CRC
-                uint length = (uint)(
-                    (lengthBytes[0] << 24)
-                    | (lengthBytes[1] << 16)
-                    | (lengthBytes[2] << 8)
-                    | lengthBytes[3]
-                );
-                br.BaseStream.Seek(length + 4, SeekOrigin.Current);
+                uint length = BinaryPrimitives.ReadUInt32BigEndian(chunk);
+                fs.Seek(length + 4L, SeekOrigin.Current);
             }
 
             return false;
@@ -255,17 +240,15 @@ namespace vimage.Loading
         private static bool IsAnimatedAvif(string path)
         {
             // ftyp box: [size][ftyp][major brand][minor version][compatible brands...]
-            var header = new byte[256];
+            Span<byte> header = stackalloc byte[256];
             int read;
             using (var fs = File.OpenRead(path))
-                read = fs.ReadAtLeast(header, header.Length, false);
+                read = fs.ReadAtLeast(header, header.Length, throwOnEndOfStream: false);
 
-            if (read < 16 || Encoding.ASCII.GetString(header, 4, 4) != "ftyp")
+            if (read < 16 || !header.Slice(4, 4).SequenceEqual("ftyp"u8))
                 return false;
 
-            uint size = (uint)(
-                (header[0] << 24) | (header[1] << 16) | (header[2] << 8) | header[3]
-            );
+            uint size = BinaryPrimitives.ReadUInt32BigEndian(header);
             int majorBrandOffset = 8;
             int end;
             if (size == 1)
@@ -273,9 +256,7 @@ namespace vimage.Loading
                 // 64-bit largesize follows the box type
                 if (read < 24)
                     return false;
-                ulong largeSize = 0;
-                for (int i = 8; i < 16; i++)
-                    largeSize = (largeSize << 8) | header[i];
+                ulong largeSize = BinaryPrimitives.ReadUInt64BigEndian(header[8..]);
                 majorBrandOffset = 16;
                 end = largeSize < (ulong)read ? (int)largeSize : read;
             }
@@ -284,11 +265,11 @@ namespace vimage.Loading
             else
                 end = size < (uint)read ? (int)size : read;
 
-            if (Encoding.ASCII.GetString(header, majorBrandOffset, 4) == "avis")
+            if (header.Slice(majorBrandOffset, 4).SequenceEqual("avis"u8))
                 return true;
             for (int i = majorBrandOffset + 8; i + 4 <= end; i += 4)
             {
-                if (Encoding.ASCII.GetString(header, i, 4) == "avis")
+                if (header.Slice(i, 4).SequenceEqual("avis"u8))
                     return true;
             }
             return false;

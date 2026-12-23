@@ -32,6 +32,7 @@
         <PackageReference Include="SFML.Graphics" Version="3.0.0" />
         <PackageReference Include="SFML.System" Version="3.0.0" />
         <PackageReference Include="SFML.Window" Version="3.0.0" />
+        <PackageReference Include="System.IO.Hashing" Version="11.0.1" />
     </ItemGroup>
     <ItemGroup>
         <ProjectReference Include="..\vimage.Common\vimage.Common.csproj" />

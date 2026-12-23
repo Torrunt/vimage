@@ -39,6 +39,12 @@ namespace vimage.Core
         /// <summary>Whether the main loop needs to keep updating (instead of waiting for input).</summary>
         public virtual bool NeedsTick => false;
 
+        /// <summary>
+        /// Milliseconds until the module next needs to update.
+        /// Used instead of NeedsTick for things that happen at a set time (ie: the next frame of an animation)
+        /// </summary>
+        public virtual float? TimeUntilNextTick => null;
+
         /// <summary>Called every tick before the window is updated. Returns true if a redraw is needed.</summary>
         /// <param name="deltaTime">Milliseconds since the last tick.</param>
         public virtual bool Update(float deltaTime) => false;

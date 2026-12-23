@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.Threading;
 using SFML.Graphics;
 using SFML.System;
 using SFML.Window;
@@ -56,6 +55,9 @@ namespace vimage.Window
         /// <summary>If true; the next update is a zoom that moves the window (and will use the zoom overlay if enabled).</summary>
         public bool SmoothZoomPending = false;
 
+        /// <summary>Degrees the image was just rotated clockwise (for animated rotation).</summary>
+        public float PendingRotation = 0;
+
         /// <summary>How long after the last zoom step until the image is moved back to the main window.</summary>
         private const long SmoothZoomIdleTimeout = 300;
         private long LastSmoothZoomTicks = 0;
@@ -69,10 +71,8 @@ namespace vimage.Window
         private bool OpenInFullscreen = false;
         private bool Opened = false;
 
-        /// <summary>If true; the overlay is showing the open animation.</summary>
         private bool OpenAnimating = false;
-
-        /// <summary>If true; fullscreen has been exited and the background is fading out (still drawn on the overlay).</summary>
+        private bool RotateAnimating = false;
         private bool ExitingFullscreen = false;
 
         private Color FullscreenBackgroundColour =>
@@ -202,17 +202,23 @@ namespace vimage.Window
         }
 
         public override bool NeedsTick =>
-            Dragging || ForceAlwaysOnTopNextTick || Overlay?.Active == true;
+            Dragging
+            || ForceAlwaysOnTopNextTick
+            || (Overlay?.Active == true && (Overlay.Animating || !Fullscreen));
+
+        private int AnimationDuration =>
+            OpenAnimating ? Config.OpenAnimationDuration
+            : RotateAnimating ? Config.RotateAnimationDuration
+            : Config.ZoomAnimationDuration;
 
         public override bool Update(float deltaTime)
         {
             bool redraw = false;
             if (Overlay?.Active == true)
             {
-                var duration = OpenAnimating
-                    ? Config.OpenAnimationDuration
-                    : Config.ZoomAnimationDuration;
-                redraw = Overlay.Animate(duration, deltaTime);
+                redraw = Overlay.Animate(AnimationDuration, deltaTime);
+                if (!Overlay.Animating)
+                    RotateAnimating = false;
 
                 if (
                     !Fullscreen
@@ -350,16 +356,22 @@ namespace vimage.Window
         /// <summary>Updates the window to the next size and position.</summary>
         public void ApplyNext()
         {
+            var rotation = PendingRotation;
+            PendingRotation = 0;
+
             if (Fullscreen && Overlay != null)
             {
                 // Move the (invisible) window as normal and show the image at the same place on the overlay
-                bool animate = SmoothZoomPending && Config.ZoomAnimation;
+                bool animate = SmoothZoomPending && (rotation != 0 || Config.ZoomAnimation);
                 SmoothZoomPending = false;
                 OpenAnimating = false;
+                RotateAnimating = animate && rotation != 0;
                 Win32Window.SetWindowBounds(Window, NextWindowPos, NextWindowSize);
                 Window.Clear(Color.Transparent);
                 Window.Display();
                 Overlay.SetImageRect(NextWindowPos, NextWindowSize, animate);
+                if (RotateAnimating)
+                    Overlay.RotateFrom(rotation);
                 return;
             }
 
@@ -368,9 +380,16 @@ namespace vimage.Window
                 // Show the zoom on the overlay instead (moved back to the window once zooming stops)
                 SmoothZoomPending = false;
                 OpenAnimating = false;
+                RotateAnimating = rotation != 0;
                 if (Overlay?.Active != true)
-                    BeginSmoothZoom();
-                Overlay!.SetImageRect(NextWindowPos, NextWindowSize, Config.ZoomAnimation);
+                    BeginSmoothZoom(rotation);
+                else if (rotation != 0)
+                    Overlay!.RotateFrom(rotation);
+                Overlay!.SetImageRect(
+                    NextWindowPos,
+                    NextWindowSize,
+                    RotateAnimating || Config.ZoomAnimation
+                );
                 LastSmoothZoomTicks = Environment.TickCount64;
                 return;
             }
@@ -588,11 +607,15 @@ namespace vimage.Window
             if (Config.FullscreenBackgroundFade)
                 Overlay.FadeBackground(0);
 
+            // The image shrinks while closing
+            if (Context.Image is AnimatedImage animatedImage)
+                animatedImage.NeedsMipmaps = true;
+
             var duration = Config.CloseAnimationDuration;
             var clock = Stopwatch.StartNew();
             while (Overlay.Animating)
             {
-                Thread.Sleep(1);
+                FramePacer.WaitForNextFrame(Window.NativeHandle);
                 Overlay.DispatchEvents();
                 Overlay.Animate(duration, (float)clock.Elapsed.TotalMilliseconds);
                 clock.Restart();
@@ -604,10 +627,12 @@ namespace vimage.Window
             Config.OpenCloseAnimation && Config.UseOverlay && !ShowTitleBar && Overlay != null;
 
         /// <summary>Moves the image from the window to the overlay.</summary>
-        private void BeginSmoothZoom()
+        private void BeginSmoothZoom(float rotation = 0)
         {
             UpdateOverlay();
             Overlay!.Begin(Window.Position, Window.Size, AlwaysOnTop, ClickThroughAble);
+            if (rotation != 0)
+                Overlay.RotateFrom(rotation);
 
             // Make the overlay visible before anything is drawn on it
             Overlay.Reveal();
@@ -626,6 +651,7 @@ namespace vimage.Window
         {
             SmoothZoomPending = false;
             OpenAnimating = false;
+            RotateAnimating = false;
             if (Fullscreen)
                 return;
 

@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
 using SFML.System;
-using SFML.Window;
 using vimage.Common;
 using vimage.Core;
 using vimage.Display;
@@ -38,11 +37,6 @@ namespace vimage.UI
         {
             Context = context;
 
-            Context.Actions.Register(
-                Action.OpenContextMenu,
-                new ActionHandler(() => Open(Mouse.GetPosition()), WhenLocked: true)
-            );
-
             SetupToolTip();
 
             // Keep the system rendering in high contrast mode
@@ -67,6 +61,7 @@ namespace vimage.UI
                 }
             }
 
+            Setup();
             RefreshItems();
             Show(position.X, position.Y);
             Capture = true;
@@ -76,7 +71,6 @@ namespace vimage.UI
         public void Reload()
         {
             var config = Context.Config;
-            FileNameCurrent = ".";
             LoadItems(
                 config.ContextMenu,
                 config.ContextMenu_Animation,
@@ -179,7 +173,7 @@ namespace vimage.UI
                 && handler.NeedsFile;
         }
 
-        public void Setup(bool force = false)
+        private void Setup(bool force = false)
         {
             var targetType =
                 Context.Image is AnimatedImage
@@ -188,6 +182,9 @@ namespace vimage.UI
 
             if (!force && Type == targetType)
                 return;
+
+            // The new items have the raw [filename] text, so RefreshItems needs to fill it in again
+            FileNameCurrent = ".";
 
             foreach (var i in Items)
             {
@@ -268,8 +265,6 @@ namespace vimage.UI
                 StyleItems(Items);
                 ApplyTheme();
             }
-
-            RefreshItems();
         }
 
         protected override void OnHandleCreated(EventArgs e)
