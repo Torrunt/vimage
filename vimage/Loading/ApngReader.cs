@@ -161,7 +161,7 @@ namespace vimage.Loading
 
         /// <summary>
         /// Get a frame as a MagickImage in png format.
-        /// Note: this is can be a partial frame so the FrameCompositor is required.
+        /// Note: this can be a partial frame so the FrameCompositor is required.
         /// </summary>
         public MagickImage ReadFrame(int index)
         {

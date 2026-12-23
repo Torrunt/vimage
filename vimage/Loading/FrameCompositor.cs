@@ -5,7 +5,7 @@ using ImageMagick;
 namespace vimage.Loading
 {
     /// <summary>
-    /// Composes animated image frames one at a time.
+    /// Builds each frame of an animation by drawing it on top of the frames before it.
     /// Works the same as ImageMagick's Coalesce method but without putting every frame into memory at once.
     /// </summary>
     internal sealed class FrameCompositor : IDisposable
