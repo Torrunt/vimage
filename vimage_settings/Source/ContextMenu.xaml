@@ -14,13 +14,16 @@
         <StackPanel DockPanel.Dock="Top">
             <local:SettingsCard
                 Icon="&#xE73A;"
-                Header="Checkboxes"
-                Description="Show checkboxes/margin in the main context menu and its submenus."
+                Header="{local:Tr ContextMenu.Checkboxes.Header}"
+                Description="{local:Tr ContextMenu.Checkboxes.Description}"
             >
                 <StackPanel Orientation="Horizontal">
-                    <CheckBox Content="Menu" IsChecked="{Binding ContextMenuShowMargin}" />
                     <CheckBox
-                        Content="Submenus"
+                        Content="{local:Tr ContextMenu.Checkboxes.Menu}"
+                        IsChecked="{Binding ContextMenuShowMargin}"
+                    />
+                    <CheckBox
+                        Content="{local:Tr ContextMenu.Checkboxes.Submenus}"
                         IsChecked="{Binding ContextMenuShowMarginSub}"
                         Margin="12,0,0,0"
                     />
@@ -30,28 +33,28 @@
 
         <!-- Actions -->
         <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
-            <Button Click="Add_Click" ToolTip="Add an item below the selected one">
+            <Button Click="Add_Click" ToolTip="{local:Tr ContextMenu.AddItem.ToolTip}">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="&#xE710;" Style="{StaticResource Glyph}" Margin="0,0,8,0" />
-                    <TextBlock Text="Add item" />
+                    <TextBlock Text="{local:Tr ContextMenu.AddItem}" />
                 </StackPanel>
             </Button>
             <Button DockPanel.Dock="Right" Click="Default_Click">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="&#xE777;" Style="{StaticResource Glyph}" Margin="0,0,8,0" />
-                    <TextBlock Text="Reset to default" />
+                    <TextBlock Text="{local:Tr Common.ResetToDefault}" />
                 </StackPanel>
             </Button>
             <TextBlock
                 Style="{StaticResource SecondaryText}"
                 VerticalAlignment="Center"
                 Margin="12,0"
-                Text="Drag items by the handle to reorder. Drag right to make a submenu. Name an item '-' for a separator."
+                Text="{local:Tr ContextMenu.Help}"
             />
         </DockPanel>
 
         <TabControl Name="Tabs" Style="{StaticResource SelectorBar}" Margin="0,12,0,0">
-            <TabItem Header="General">
+            <TabItem Header="{local:Tr ContextMenu.Tab.General}">
                 <Border
                     Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                     BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
@@ -71,14 +74,14 @@
                     </ScrollViewer>
                 </Border>
             </TabItem>
-            <TabItem Header="Animation">
+            <TabItem Header="{local:Tr ContextMenu.Tab.Animation}">
                 <DockPanel>
                     <local:SettingsCard
                         DockPanel.Dock="Top"
                         Margin="0,0,0,8"
                         Icon="&#xE786;"
-                        Header="Insert animation menu at"
-                        Description="Where the Animation items are inserted in the context menu when an animated image is open."
+                        Header="{local:Tr ContextMenu.AnimationInsertAtIndex.Header}"
+                        Description="{local:Tr ContextMenu.AnimationInsertAtIndex.Description}"
                     >
                         <local:NumberBox
                             Value="{Binding ContextMenu_Animation_InsertAtIndex}"

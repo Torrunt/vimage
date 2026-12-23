@@ -14,4 +14,12 @@ namespace vimage.Common
     [JsonSerializable(typeof(Config))]
     [JsonSerializable(typeof(List<FileTypeInfo>))]
     internal sealed partial class JsonContext : JsonSerializerContext;
+
+    /// <summary>Used to deserialize language json files.</summary>
+    [JsonSourceGenerationOptions(
+        ReadCommentHandling = System.Text.Json.JsonCommentHandling.Skip,
+        AllowTrailingCommas = true
+    )]
+    [JsonSerializable(typeof(Dictionary<string, string>))]
+    internal sealed partial class LanguageJsonContext : JsonSerializerContext;
 }

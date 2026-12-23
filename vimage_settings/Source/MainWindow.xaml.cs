@@ -1,10 +1,12 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media.Animation;
 using System.Windows.Navigation;
+using vimage.Common;
 
 namespace vimage_settings
 {
@@ -68,10 +70,45 @@ namespace vimage_settings
             }
             catch (UnauthorizedAccessException)
             {
-                MessageBox.Show(
-                    "vimage does not have write permissions for the folder it's located in.\nPlease place it somewhere else (or set it to run as admin).",
-                    "vimage - Error"
-                );
+                App.ShowNoWritePermissionError();
+            }
+        }
+
+        public void ChangeLanguage(string code)
+        {
+            if (App.Config is null || code == App.Config.Language)
+                return;
+
+            // Update labels in the context menu (if the user hasn't manually changed them)
+            ContextMenuEditor.Save();
+            var from = Translations.LoadTable(App.Config.Language);
+            var to = Translations.LoadTable(code);
+            Config.RelabelContextMenu(App.Config.ContextMenu, from, to);
+            Config.RelabelContextMenu(App.Config.ContextMenu_Animation, from, to);
+
+            App.Config.Language = code;
+            Translations.SetLanguage(code);
+            App.UpdateSharedText();
+
+            var window = new MainWindow
+            {
+                WindowStartupLocation = WindowStartupLocation.Manual,
+                Left = Left,
+                Top = Top,
+            };
+            var page = Pages.Keys.FirstOrDefault(nav => nav.IsChecked == true)?.Name;
+            if (page is not null && window.FindName(page) is RadioButton nav)
+                nav.IsChecked = true;
+            if (WindowState == WindowState.Maximized)
+                window.WindowState = WindowState.Maximized;
+
+            // Refresh the window
+            Application.Current.MainWindow = window;
+            window.Show();
+            foreach (var other in Application.Current.Windows.OfType<Window>().ToList())
+            {
+                if (other != window)
+                    other.Close();
             }
         }
 

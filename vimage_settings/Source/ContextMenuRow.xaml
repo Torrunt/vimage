@@ -35,7 +35,7 @@
             Style="{StaticResource Glyph}"
             Foreground="{DynamicResource TextFillColorTertiaryBrush}"
             Cursor="SizeAll"
-            ToolTip="Drag to move"
+            ToolTip="{local:Tr ContextMenu.DragToMove}"
         />
         <TextBox
             Name="ItemName"
@@ -60,7 +60,7 @@
             Name="ButtonDelete"
             Grid.Column="4"
             Style="{StaticResource SubtleButton}"
-            ToolTip="Delete item"
+            ToolTip="{local:Tr ContextMenu.DeleteItem}"
             HorizontalAlignment="Center"
             Click="Delete_Click"
         >

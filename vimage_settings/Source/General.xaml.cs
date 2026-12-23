@@ -1,4 +1,5 @@
-﻿using System.Windows;
+﻿using System;
+using System.Windows;
 using System.Windows.Controls;
 using vimage.Common;
 
@@ -23,6 +24,48 @@ namespace vimage_settings
             }
 
             DataContext = App.Config;
+            SetupLanguages();
+        }
+
+        private void SetupLanguages()
+        {
+            LanguageComboBox.Items.Add(
+                new LanguageInfo("", Translations.Get("General.Language.Windows"))
+            );
+            foreach (var language in Translations.Available())
+            {
+                LanguageComboBox.Items.Add(language);
+                if (
+                    string.Equals(
+                        language.Code,
+                        App.Config?.Language,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
+                    LanguageComboBox.SelectedItem = language;
+            }
+            if (LanguageComboBox.SelectedIndex == -1)
+                LanguageComboBox.SelectedIndex = 0;
+
+            LanguageComboBox.SelectionChanged += LanguageComboBox_SelectionChanged;
+
+            if (Translations.LoadError is { } error)
+            {
+                LanguageWarningText.Text =
+                    $"The language file couldn't be read, so some text won't be translated. {error}";
+                LanguageWarning.Visibility = Visibility.Visible;
+            }
+        }
+
+        private void LanguageComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (
+                LanguageComboBox.SelectedItem is not LanguageInfo language
+                || Window.GetWindow(this) is not MainWindow window
+            )
+                return;
+
+            Dispatcher.BeginInvoke(() => window.ChangeLanguage(language.Code));
         }
 
         private void SortByComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)

@@ -26,7 +26,14 @@ namespace vimage.Core
         private static Task<Config>? Loading;
 
         /// <summary>Starts loading the config file in the background.</summary>
-        public static void StartLoading() => Loading ??= Task.Run(() => Config.Load(ConfigPath));
+        public static void StartLoading() => Loading ??= Task.Run(LoadConfig);
+
+        private static Config LoadConfig()
+        {
+            var config = Config.Load(ConfigPath);
+            Translations.SetLanguage(config.Language);
+            return config;
+        }
 
         public ConfigManager(ViewerContext context)
             : base(context)
@@ -36,13 +43,13 @@ namespace vimage.Core
             {
                 var loading = Loading;
                 Loading = null;
-                Context.Config = loading?.GetAwaiter().GetResult() ?? Config.Load(ConfigPath);
+                Context.Config = loading?.GetAwaiter().GetResult() ?? LoadConfig();
             }
             catch (UnauthorizedAccessException)
             {
                 System.Windows.Forms.MessageBox.Show(
-                    "vimage does not have write permissions for the folder it's located in.\nPlease place it somewhere else (or set it to run as admin).",
-                    "vimage - Error"
+                    Translations.Get("Error.NoWritePermission"),
+                    Translations.Get("Error.Title")
                 );
                 Context.Config = new Config();
             }
@@ -74,7 +81,7 @@ namespace vimage.Core
 
         private void ReloadConfig()
         {
-            Context.Config = Config.Load(ConfigPath);
+            Context.Config = LoadConfig();
             Reloaded?.Invoke();
         }
 

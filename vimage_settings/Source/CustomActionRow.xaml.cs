@@ -61,7 +61,7 @@ namespace vimage_settings
             var isDuplicate = App
                 .Config.CustomActions.Where((a, i) => i != Index && a.Name == ItemName.Text)
                 .Any();
-            ItemName.ToolTip = isDuplicate ? "Another action already has this name" : null;
+            ItemName.ToolTip = isDuplicate ? Translations.Get("CustomActions.DuplicateName") : null;
             if (isDuplicate)
             {
                 ItemName.Foreground = TryFindResource("SystemFillColorCriticalBrush") as Brush;
@@ -83,7 +83,7 @@ namespace vimage_settings
             if (Application.Current.MainWindow is MainWindow mainWindow)
             {
                 // update controls tab
-                mainWindow.ControlBindings.CustomActionBindings[Index].ControlName.Content =
+                mainWindow.ControlBindings.CustomActionBindings[Index].ControlName.Text =
                     ItemName.Text;
                 // update context menu function list
                 mainWindow.ContextMenuEditor.UpdateCustomActions();

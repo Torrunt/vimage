@@ -10,11 +10,42 @@
     d:DesignWidth="600"
 >
     <StackPanel>
-        <TextBlock Text="Opening images" Style="{StaticResource SectionHeader}" Margin="1,0,0,8" />
+        <local:SettingsCard
+            Icon="&#xF2B7;"
+            Header="{local:Tr General.Language.Header}"
+            Description="{local:Tr General.Language.Description}"
+        >
+            <ComboBox x:Name="LanguageComboBox" DisplayMemberPath="Name" MinWidth="200" />
+        </local:SettingsCard>
+        <!-- Shown when the language file couldn't be read (eg: a translator's typo) -->
+        <Border
+            x:Name="LanguageWarning"
+            Style="{StaticResource InfoBar}"
+            Background="{DynamicResource InfoBarWarningSeverityBackgroundBrush}"
+            Margin="0,0,0,4"
+            Visibility="Collapsed"
+        >
+            <DockPanel>
+                <TextBlock
+                    Text="&#xE7BA;"
+                    Style="{StaticResource Glyph}"
+                    FontSize="16"
+                    VerticalAlignment="Top"
+                    Margin="0,1,12,0"
+                    Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                />
+                <TextBlock x:Name="LanguageWarningText" TextWrapping="Wrap" LineHeight="20" />
+            </DockPanel>
+        </Border>
+
+        <TextBlock
+            Text="{local:Tr General.Section.OpeningImages}"
+            Style="{StaticResource SectionHeader}"
+        />
         <local:SettingsCard
             Icon="&#xE7C4;"
-            Header="Open images at mouse position"
-            Description="Centre opened images on the mouse (commonly where the image file is), otherwise on the current monitor."
+            Header="{local:Tr General.OpenAtMousePosition.Header}"
+            Description="{local:Tr General.OpenAtMousePosition.Description}"
         >
             <CheckBox
                 Style="{StaticResource ToggleSwitch}"
@@ -23,8 +54,8 @@
         </local:SettingsCard>
         <local:SettingsCard
             Icon="&#xE744;"
-            Header="Position large/wide images in corner"
-            Description="Images as wide as the monitor or wider (eg: wallpapers, screenshots) are placed in the top left corner."
+            Header="{local:Tr General.PositionLargeWideImagesInCorner.Header}"
+            Description="{local:Tr General.PositionLargeWideImagesInCorner.Description}"
         >
             <CheckBox
                 Style="{StaticResource ToggleSwitch}"
@@ -33,17 +64,20 @@
         </local:SettingsCard>
         <local:SettingsCard
             Icon="&#xE737;"
-            Header="Show title bar"
-            Description="Show the Windows title bar on images by default."
+            Header="{local:Tr General.ShowTitleBar.Header}"
+            Description="{local:Tr General.ShowTitleBar.Description}"
         >
             <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding ShowTitleBar}" />
         </local:SettingsCard>
 
-        <TextBlock Text="Navigation" Style="{StaticResource SectionHeader}" />
+        <TextBlock
+            Text="{local:Tr General.Section.Navigation}"
+            Style="{StaticResource SectionHeader}"
+        />
         <local:SettingsCard
             Icon="&#xE8EE;"
-            Header="Loop image navigation"
-            Description="Wrap around to the first/last image in the folder when using next/previous image."
+            Header="{local:Tr General.LoopImageNavigation.Header}"
+            Description="{local:Tr General.LoopImageNavigation.Description}"
         >
             <CheckBox
                 Style="{StaticResource ToggleSwitch}"
@@ -52,8 +86,8 @@
         </local:SettingsCard>
         <local:SettingsCard
             Icon="&#xE896;"
-            Header="Image preloading"
-            Description="When using next/previous image, also load the image after it."
+            Header="{local:Tr General.PreloadNextImage.Header}"
+            Description="{local:Tr General.PreloadNextImage.Description}"
         >
             <CheckBox
                 Style="{StaticResource ToggleSwitch}"
@@ -62,8 +96,8 @@
         </local:SettingsCard>
         <local:SettingsCard
             Icon="&#xE8CB;"
-            Header="Default sorting"
-            Description="How images in a folder are ordered. FOLDER sorts the same way Windows is sorting the folder."
+            Header="{local:Tr General.DefaultSorting.Header}"
+            Description="{local:Tr General.DefaultSorting.Description}"
         >
             <StackPanel Orientation="Horizontal">
                 <ComboBox
@@ -72,12 +106,12 @@
                     SelectionChanged="SortByComboBox_SelectionChanged"
                     MinWidth="150"
                 >
-                    <ComboBoxItem Content="FOLDER" />
-                    <ComboBoxItem Content="Name" />
-                    <ComboBoxItem Content="Date" />
-                    <ComboBoxItem Content="Date modified" />
-                    <ComboBoxItem Content="Date created" />
-                    <ComboBoxItem Content="Size" />
+                    <ComboBoxItem Content="{local:Tr General.Sort.Folder}" />
+                    <ComboBoxItem Content="{local:Tr General.Sort.Name}" />
+                    <ComboBoxItem Content="{local:Tr General.Sort.Date}" />
+                    <ComboBoxItem Content="{local:Tr General.Sort.DateModified}" />
+                    <ComboBoxItem Content="{local:Tr General.Sort.DateCreated}" />
+                    <ComboBoxItem Content="{local:Tr General.Sort.Size}" />
                 </ComboBox>
                 <ComboBox
                     x:Name="SortDirComboBox"
@@ -88,34 +122,37 @@
                     <!-- Only shown (and forced) when Sort By is FOLDER -->
                     <ComboBoxItem
                         x:Name="SortDirFolderItem"
-                        Content="FOLDER"
+                        Content="{local:Tr General.Sort.Folder}"
                         Visibility="Collapsed"
                     />
-                    <ComboBoxItem Content="Ascending" />
-                    <ComboBoxItem Content="Descending" />
+                    <ComboBoxItem Content="{local:Tr General.Sort.Ascending}" />
+                    <ComboBoxItem Content="{local:Tr General.Sort.Descending}" />
                 </ComboBox>
             </StackPanel>
         </local:SettingsCard>
 
-        <TextBlock Text="Memory" Style="{StaticResource SectionHeader}" />
+        <TextBlock
+            Text="{local:Tr General.Section.Memory}"
+            Style="{StaticResource SectionHeader}"
+        />
         <local:SettingsCard
             Icon="&#xE8B9;"
-            Header="Max textures in memory"
-            Description="The most images vimage will keep loaded."
+            Header="{local:Tr General.MaxTextures.Header}"
+            Description="{local:Tr General.MaxTextures.Description}"
         >
             <local:NumberBox Value="{Binding MaxTextures}" Minimum="3" />
         </local:SettingsCard>
         <local:SettingsCard
             Icon="&#xE786;"
-            Header="Max animations in memory"
-            Description="The most animated images vimage will keep loaded."
+            Header="{local:Tr General.MaxAnimations.Header}"
+            Description="{local:Tr General.MaxAnimations.Description}"
         >
             <local:NumberBox Value="{Binding MaxAnimations}" Minimum="2" />
         </local:SettingsCard>
         <local:SettingsCard
             Icon="&#xE74D;"
-            Header="Clear memory on reset image"
-            Description="The Reset Image action also clears all textures/animations from memory (except the current image)."
+            Header="{local:Tr General.ClearMemoryOnResetImage.Header}"
+            Description="{local:Tr General.ClearMemoryOnResetImage.Description}"
         >
             <CheckBox
                 Style="{StaticResource ToggleSwitch}"

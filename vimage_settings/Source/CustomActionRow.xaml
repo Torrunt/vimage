@@ -44,7 +44,7 @@
                 Grid.Column="2"
                 Style="{StaticResource SubtleButton}"
                 HorizontalAlignment="Right"
-                ToolTip="Delete action"
+                ToolTip="{local:Tr CustomActions.DeleteAction}"
                 Click="Delete_Click"
             >
                 <TextBlock Text="&#xE74D;" Style="{StaticResource Glyph}" />

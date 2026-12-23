@@ -61,9 +61,7 @@ namespace vimage_settings
             UpdateRegistration();
             if (!FileAssociationRegistry.VimageExists)
             {
-                ShowWarning(
-                    "vimage.exe wasn't found next to the settings app, so file types can't be listed or registered."
-                );
+                ShowWarning(Translations.Get("FileAssoc.Warning.VimageNotFound"));
                 return;
             }
 
@@ -72,7 +70,7 @@ namespace vimage_settings
             LoadingPanel.Visibility = Visibility.Collapsed;
             if (Types is null)
             {
-                ShowWarning("Couldn't get the list of supported file types from vimage.exe.");
+                ShowWarning(Translations.Get("FileAssoc.Warning.TypesNotLoaded"));
                 UpdateRegistration();
                 return;
             }
@@ -112,24 +110,24 @@ namespace vimage_settings
             var registered = FileAssociationRegistry.IsRegistered;
             var registeredHere = FileAssociationRegistry.IsRegisteredHere;
 
-            string description =
-                "Tell Windows that this app can be used to open these file types, so it can be set as their default.";
-            string buttonText = "Register";
+            string description = Translations.Get("FileAssoc.Register.Description");
+            string buttonText = Translations.Get("FileAssoc.Register.Button");
             if (!exists)
             {
-                description = "vimage.exe wasn't found in this folder.";
+                description = Translations.Get("FileAssoc.Register.VimageNotFound");
             }
             else if (registeredHere)
             {
-                description =
-                    "vimage has been registered with Windows for these file types. Click Set defaults to pick it as their default.";
-                buttonText = "Unregister";
+                description = Translations.Get("FileAssoc.Register.Registered");
+                buttonText = Translations.Get("FileAssoc.Unregister.Button");
             }
             else if (registered)
             {
-                description =
-                    $"Registered to another copy of vimage ({FileAssociationRegistry.RegisteredPath}).";
-                buttonText = "Register this copy";
+                description = Translations.Format(
+                    "FileAssoc.Register.RegisteredElsewhere",
+                    FileAssociationRegistry.RegisteredPath
+                );
+                buttonText = Translations.Get("FileAssoc.RegisterThisCopy.Button");
             }
 
             RegisterCard.Description = description;
@@ -244,7 +242,7 @@ namespace vimage_settings
             }
             catch (Exception ex)
             {
-                MessageBox.Show(ex.Message, "vimage - Error");
+                MessageBox.Show(ex.Message, Translations.Get("Error.Title"));
                 return false;
             }
         }

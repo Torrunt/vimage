@@ -12,24 +12,27 @@
     <StackPanel>
         <local:SettingsCard
             Icon="&#xE740;"
-            Header="Fullscreen mode"
-            Description="Open images in fullscreen mode by default."
+            Header="{local:Tr Fullscreen.Fullscreen.Header}"
+            Description="{local:Tr Fullscreen.Fullscreen.Description}"
         >
             <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding Fullscreen}" />
         </local:SettingsCard>
 
-        <TextBlock Text="Background" Style="{StaticResource SectionHeader}" />
+        <TextBlock
+            Text="{local:Tr Fullscreen.Section.Background}"
+            Style="{StaticResource SectionHeader}"
+        />
         <local:SettingsCard
             Icon="&#xE790;"
-            Header="Background colour"
-            Description="The colour covering the monitor behind the image in fullscreen."
+            Header="{local:Tr Fullscreen.BackgroundColour.Header}"
+            Description="{local:Tr Fullscreen.BackgroundColour.Description}"
         >
             <local:ColorPickerButton Colour="{Binding FullscreenBackgroundColour}" />
         </local:SettingsCard>
         <local:SettingsCard
             Icon="&#xE727;"
-            Header="Background blur"
-            Description="Blur whatever is behind the background colour (works best with a semi-transparent colour)."
+            Header="{local:Tr Fullscreen.BackgroundBlur.Header}"
+            Description="{local:Tr Fullscreen.BackgroundBlur.Description}"
         >
             <CheckBox
                 Style="{StaticResource ToggleSwitch}"
@@ -38,8 +41,8 @@
         </local:SettingsCard>
         <local:SettingsCard
             Icon="&#xE916;"
-            Header="Background fade animation"
-            Description="The background fades in/out when entering/exiting fullscreen mode."
+            Header="{local:Tr Fullscreen.BackgroundFade.Header}"
+            Description="{local:Tr Fullscreen.BackgroundFade.Description}"
         >
             <CheckBox
                 x:Name="FullscreenBackgroundFadeCheckBox"
@@ -50,8 +53,8 @@
         <StackPanel IsEnabled="{Binding IsChecked, ElementName=FullscreenBackgroundFadeCheckBox}">
             <local:SettingsCard
                 Style="{StaticResource ChildCard}"
-                Header="Fade in duration"
-                Description="How long the background takes to fade in."
+                Header="{local:Tr Fullscreen.FadeInDuration.Header}"
+                Description="{local:Tr Fullscreen.FadeInDuration.Description}"
             >
                 <local:NumberBox
                     Value="{Binding FullscreenBackgroundFadeInDuration}"
@@ -63,8 +66,8 @@
             </local:SettingsCard>
             <local:SettingsCard
                 Style="{StaticResource ChildCard}"
-                Header="Fade out duration"
-                Description="How long the background takes to fade out."
+                Header="{local:Tr Fullscreen.FadeOutDuration.Header}"
+                Description="{local:Tr Fullscreen.FadeOutDuration.Description}"
             >
                 <local:NumberBox
                     Value="{Binding FullscreenBackgroundFadeOutDuration}"

@@ -114,6 +114,9 @@ namespace vimage.Common
         public int MaxAnimations { get; set; } = 8;
         public int MaxTextureSize { get; set; } = 10000;
 
+        /// <summary>Language code of the file in the languages folder to use. Will use the user's Windows setting if empty.</summary>
+        public string Language { get; set; } = "";
+
         public int SettingsWindowWidth { get; set; } = 900;
         public int SettingsWindowHeight { get; set; } = 650;
 
@@ -193,51 +196,8 @@ namespace vimage.Common
             [Action.SortDescending] = [],
         };
 
-        public List<ContextMenuItem> ContextMenu =
-        [
-            new ContextMenuItem("Close", new ActionEnum(Action.Close)),
-            new ContextMenuItem("-", new ActionEnum(Action.None)),
-            new ContextMenuItem("Next", new ActionEnum(Action.NextImage)),
-            new ContextMenuItem("Previous", new ActionEnum(Action.PrevImage)),
-            new ContextMenuItem(
-                "Sort by",
-                children:
-                [
-                    new ContextMenuItem("Name", new ActionEnum(Action.SortName)),
-                    new ContextMenuItem("Date", new ActionEnum(Action.SortDate)),
-                    new ContextMenuItem("Date modified", new ActionEnum(Action.SortDateModified)),
-                    new ContextMenuItem("Date created", new ActionEnum(Action.SortDateCreated)),
-                    new ContextMenuItem("Size", new ActionEnum(Action.SortSize)),
-                    new ContextMenuItem("-", new ActionEnum(Action.None)),
-                    new ContextMenuItem("Ascending", new ActionEnum(Action.SortAscending)),
-                    new ContextMenuItem("Descending", new ActionEnum(Action.SortDescending)),
-                ]
-            ),
-            new ContextMenuItem("-", new ActionEnum(Action.None)),
-            new ContextMenuItem("Rotate right", new ActionEnum(Action.RotateClockwise)),
-            new ContextMenuItem("Rotate left", new ActionEnum(Action.RotateAntiClockwise)),
-            new ContextMenuItem("Flip", new ActionEnum(Action.Flip)),
-            new ContextMenuItem("Fit to height", new ActionEnum(Action.FitToMonitorHeight)),
-            new ContextMenuItem("Fit to width", new ActionEnum(Action.FitToMonitorWidth)),
-            new ContextMenuItem("Smoothing", new ActionEnum(Action.ToggleSmoothing)),
-            new ContextMenuItem("Always on top", new ActionEnum(Action.ToggleAlwaysOnTop)),
-            new ContextMenuItem("Fullscreen", new ActionEnum(Action.ToggleFullscreen)),
-            new ContextMenuItem("Reset", new ActionEnum(Action.ResetImage)),
-            new ContextMenuItem("-", new ActionEnum(Action.None)),
-            new ContextMenuItem("Edit", new CustomAction("EDIT PAINT")),
-            new ContextMenuItem("Copy", new ActionEnum(Action.Copy)),
-            new ContextMenuItem("Delete", new ActionEnum(Action.Delete)),
-            new ContextMenuItem("-", new ActionEnum(Action.None)),
-            new ContextMenuItem("[filename.14]", new ActionEnum(Action.OpenAtLocation)),
-            new ContextMenuItem("-", new ActionEnum(Action.None)),
-            new ContextMenuItem("Settings", new ActionEnum(Action.OpenSettings)),
-            new ContextMenuItem("vimage [version]", new ActionEnum(Action.VisitWebsite)),
-        ];
-        public List<ContextMenuItem> ContextMenu_Animation =
-        [
-            new ContextMenuItem("Pause/Play", new ActionEnum(Action.PauseAnimation)),
-            new ContextMenuItem("-", new ActionEnum(Action.None)),
-        ];
+        public List<ContextMenuItem> ContextMenu = DefaultContextMenu();
+        public List<ContextMenuItem> ContextMenu_Animation = DefaultContextMenuAnimation();
 
         public int ContextMenu_Animation_InsertAtIndex { get; set; } = 2;
         public bool ContextMenuShowMargin { get; set; } = false;
@@ -264,6 +224,97 @@ namespace vimage.Common
             ["TOGGLE OVERLAY MODE"] = ["SHIFT+L"],
             ["TOGGLE TASKBAR"] = ["SHIFT+G"],
         };
+
+        public const string DefaultMenuKeyPrefix = "DefaultMenu.";
+
+        private static ContextMenuItem MenuItem(
+            string key,
+            Action action,
+            List<ContextMenuItem>? children = null
+        ) => new(Translations.Get(DefaultMenuKeyPrefix + key), new ActionEnum(action), children);
+
+        private static ContextMenuItem MenuSeparator() => new("-", new ActionEnum(Action.None));
+
+        public static List<ContextMenuItem> DefaultContextMenu() =>
+            [
+                MenuItem("Close", Action.Close),
+                MenuSeparator(),
+                MenuItem("Next", Action.NextImage),
+                MenuItem("Previous", Action.PrevImage),
+                new ContextMenuItem(
+                    Translations.Get(DefaultMenuKeyPrefix + "SortBy"),
+                    children:
+                    [
+                        MenuItem("SortName", Action.SortName),
+                        MenuItem("SortDate", Action.SortDate),
+                        MenuItem("SortDateModified", Action.SortDateModified),
+                        MenuItem("SortDateCreated", Action.SortDateCreated),
+                        MenuItem("SortSize", Action.SortSize),
+                        MenuSeparator(),
+                        MenuItem("SortAscending", Action.SortAscending),
+                        MenuItem("SortDescending", Action.SortDescending),
+                    ]
+                ),
+                MenuSeparator(),
+                MenuItem("RotateRight", Action.RotateClockwise),
+                MenuItem("RotateLeft", Action.RotateAntiClockwise),
+                MenuItem("Flip", Action.Flip),
+                MenuItem("FitToHeight", Action.FitToMonitorHeight),
+                MenuItem("FitToWidth", Action.FitToMonitorWidth),
+                MenuItem("Smoothing", Action.ToggleSmoothing),
+                MenuItem("AlwaysOnTop", Action.ToggleAlwaysOnTop),
+                MenuItem("Fullscreen", Action.ToggleFullscreen),
+                MenuItem("Reset", Action.ResetImage),
+                MenuSeparator(),
+                new ContextMenuItem(
+                    Translations.Get(DefaultMenuKeyPrefix + "Edit"),
+                    new CustomAction("EDIT PAINT")
+                ),
+                MenuItem("Copy", Action.Copy),
+                MenuItem("Delete", Action.Delete),
+                MenuSeparator(),
+                new ContextMenuItem("[filename.14]", new ActionEnum(Action.OpenAtLocation)),
+                MenuSeparator(),
+                MenuItem("Settings", Action.OpenSettings),
+                new ContextMenuItem("vimage [version]", new ActionEnum(Action.VisitWebsite)),
+            ];
+
+        public static List<ContextMenuItem> DefaultContextMenuAnimation() =>
+            [MenuItem("PausePlay", Action.PauseAnimation), MenuSeparator()];
+
+        /// <summary>Updates context menu labels from one language to another, ignoring any that were changed by the user manually.</summary>
+        public static void RelabelContextMenu(
+            List<ContextMenuItem> items,
+            IReadOnlyDictionary<string, string> from,
+            IReadOnlyDictionary<string, string> to
+        )
+        {
+            Dictionary<string, string> keyByLabel = [];
+            foreach (var (key, label) in from)
+            {
+                if (key.StartsWith(DefaultMenuKeyPrefix, StringComparison.Ordinal))
+                    keyByLabel.TryAdd(label, key);
+            }
+            Relabel(items, keyByLabel, to);
+        }
+
+        private static void Relabel(
+            List<ContextMenuItem> items,
+            Dictionary<string, string> keyByLabel,
+            IReadOnlyDictionary<string, string> to
+        )
+        {
+            foreach (var item in items)
+            {
+                if (
+                    keyByLabel.TryGetValue(item.Name, out var key)
+                    && to.TryGetValue(key, out var label)
+                )
+                    item.Name = label;
+                if (item.Children is not null)
+                    Relabel(item.Children, keyByLabel, to);
+            }
+        }
 
         private static readonly JsonTypeInfo<Config> JsonInfo = new JsonContext(
             new System.Text.Json.JsonSerializerOptions

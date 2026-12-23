@@ -14,7 +14,7 @@
             <Button DockPanel.Dock="Right" Click="Default_Click" VerticalAlignment="Top">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="&#xE777;" Style="{StaticResource Glyph}" Margin="0,0,8,0" />
-                    <TextBlock Text="Reset to default" />
+                    <TextBlock Text="{local:Tr Common.ResetToDefault}" />
                 </StackPanel>
             </Button>
             <TextBlock
@@ -22,7 +22,7 @@
                 FontSize="14"
                 VerticalAlignment="Center"
                 Margin="0,0,16,0"
-                Text="Click a box, then press a key (or key combo), mouse button or scroll to add a binding."
+                Text="{local:Tr ControlBindings.Help}"
             />
         </DockPanel>
 

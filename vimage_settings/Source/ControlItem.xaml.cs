@@ -24,7 +24,7 @@ namespace vimage_settings
         {
             InitializeComponent();
 
-            ControlName.Content = Helpers.SplitCamelCase(name);
+            ControlName.Text = name;
             Controls = controls;
             UpdateBindings();
         }

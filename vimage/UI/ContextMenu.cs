@@ -360,7 +360,7 @@ namespace vimage.UI
                     fileNameItem?.Text = item.Replace(
                         "[filename]",
                         Context.File == ""
-                            ? "Clipboard Image"
+                            ? Translations.Get("ContextMenu.ClipboardImage")
                             : Context.File[(Context.File.LastIndexOf('\\') + 1)..]
                     );
                 }
@@ -373,7 +373,7 @@ namespace vimage.UI
                     {
                         var fileName =
                             Context.File == ""
-                                ? "Clipboard Image"
+                                ? Translations.Get("ContextMenu.ClipboardImage")
                                 : Context.File[(Context.File.LastIndexOf('\\') + 1)..];
                         var extension =
                             Context.File == "" ? "" : fileName[fileName.LastIndexOf('.')..];

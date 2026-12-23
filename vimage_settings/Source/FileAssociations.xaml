@@ -19,7 +19,7 @@
             x:Name="RegisterCard"
             DockPanel.Dock="Top"
             Icon="&#xE71B;"
-            Header="Register vimage with Windows"
+            Header="{local:Tr FileAssoc.Register.Header}"
         >
             <StackPanel Orientation="Horizontal">
                 <Button
@@ -27,12 +27,12 @@
                     Style="{DynamicResource AccentButtonStyle}"
                     MinWidth="110"
                     Click="Register_Click"
-                    Content="Register"
+                    Content="{local:Tr FileAssoc.Register.Button}"
                 />
                 <Button
                     x:Name="SetDefaultsButton"
                     Margin="8,0,0,0"
-                    ToolTip="Open vimage's page in Windows Settings &gt; Apps &gt; Default apps"
+                    ToolTip="{local:Tr FileAssoc.SetDefaults.ToolTip}"
                     Click="SetDefaults_Click"
                 >
                     <StackPanel Orientation="Horizontal">
@@ -41,7 +41,7 @@
                             Style="{StaticResource Glyph}"
                             Margin="0,0,8,0"
                         />
-                        <TextBlock Text="Set defaults" />
+                        <TextBlock Text="{local:Tr FileAssoc.SetDefaults}" />
                     </StackPanel>
                 </Button>
             </StackPanel>
@@ -69,7 +69,7 @@
                     TextWrapping="Wrap"
                     VerticalAlignment="Center"
                     LineHeight="20"
-                    Text="Windows only allows setting the default app for file types within Windows Settings. Clicking 'Set defaults' will open it to the page for vimage."
+                    Text="{local:Tr FileAssoc.Info}"
                 />
             </DockPanel>
         </Border>
@@ -96,7 +96,7 @@
                     Padding="6"
                     MinHeight="24"
                     Margin="0,0,4,0"
-                    ToolTip="Clear search"
+                    ToolTip="{local:Tr FileAssoc.ClearSearch}"
                     Visibility="Collapsed"
                     Click="ClearSearch_Click"
                 >
@@ -105,7 +105,7 @@
                 <Grid>
                     <TextBlock
                         x:Name="SearchPlaceholder"
-                        Text="Search file types"
+                        Text="{local:Tr FileAssoc.Search}"
                         Margin="12,0,0,1"
                         VerticalAlignment="Center"
                         IsHitTestVisible="False"
@@ -224,7 +224,7 @@
                                     />
                                     <TextBlock
                                         Text="{Binding CurrentAppText}"
-                                        ToolTip="Current default app"
+                                        ToolTip="{local:Tr FileAssoc.CurrentDefaultApp}"
                                         Style="{StaticResource SecondaryText}"
                                         TextWrapping="NoWrap"
                                         TextTrimming="CharacterEllipsis"
@@ -246,14 +246,14 @@
             >
                 <ProgressBar IsIndeterminate="True" Width="200" Margin="0,0,0,10" />
                 <TextBlock
-                    Text="Loading file types..."
+                    Text="{local:Tr FileAssoc.Loading}"
                     Style="{StaticResource SecondaryText}"
                     HorizontalAlignment="Center"
                 />
             </StackPanel>
             <TextBlock
                 x:Name="NoResultsText"
-                Text="No file types match your search."
+                Text="{local:Tr FileAssoc.NoResults}"
                 Style="{StaticResource SecondaryText}"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Top"

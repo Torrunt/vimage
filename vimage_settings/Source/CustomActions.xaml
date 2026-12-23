@@ -33,18 +33,16 @@
                             Style="{StaticResource Glyph}"
                             Margin="0,0,8,0"
                         />
-                        <TextBlock Text="Commands list" />
+                        <TextBlock Text="{local:Tr CustomActions.CommandsList}" />
                     </StackPanel>
                 </Button>
                 <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" LineHeight="20">
-                    Programs or vimage commands that can be bound to controls and added to the context menu.<LineBreak />
-                    <Run FontFamily="Consolas" FontWeight="SemiBold">
-                        %f
-                    </Run> current file (with quotes)
+                    <Run Text="{local:Tr CustomActions.Help}" /><LineBreak />
+                    <Run Text="%f" FontFamily="Consolas" FontWeight="SemiBold" />
+                    <Run Text="{local:Tr CustomActions.Help.CurrentFile}" />
                     <Run Text="   " />
-                    <Run FontFamily="Consolas" FontWeight="SemiBold">
-                        %d
-                    </Run> current directory (without quotes)
+                    <Run Text="%d" FontFamily="Consolas" FontWeight="SemiBold" />
+                    <Run Text="{local:Tr CustomActions.Help.CurrentDirectory}" />
                 </TextBlock>
             </DockPanel>
         </Border>
@@ -53,7 +51,7 @@
             <Button Click="Add_Click" HorizontalAlignment="Left">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="&#xE710;" Style="{StaticResource Glyph}" Margin="0,0,8,0" />
-                    <TextBlock Text="Add action" />
+                    <TextBlock Text="{local:Tr CustomActions.AddAction}" />
                 </StackPanel>
             </Button>
         </DockPanel>
@@ -65,10 +63,13 @@
                 <ColumnDefinition Width="5*" />
                 <ColumnDefinition Width="40" />
             </Grid.ColumnDefinitions>
-            <TextBlock Text="Name" Style="{StaticResource SecondaryText}" />
+            <TextBlock
+                Text="{local:Tr CustomActions.Column.Name}"
+                Style="{StaticResource SecondaryText}"
+            />
             <TextBlock
                 Grid.Column="1"
-                Text="Command"
+                Text="{local:Tr CustomActions.Column.Command}"
                 Style="{StaticResource SecondaryText}"
                 Margin="8,0,0,0"
             />

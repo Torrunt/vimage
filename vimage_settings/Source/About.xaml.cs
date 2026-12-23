@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Windows.Controls;
 using System.Windows.Media.Imaging;
 using System.Windows.Navigation;
+using vimage.Common;
 
 namespace vimage_settings
 {
@@ -21,7 +22,7 @@ namespace vimage_settings
                 .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
                 ?.InformationalVersion.Split('+')[0]
                 ?? "#";
-            VersionLabel.Text = $"Version {version}";
+            VersionLabel.Text = Translations.Format("About.Version", version);
 
             // Get largest version of the icon
             var decoder = BitmapDecoder.Create(
