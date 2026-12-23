@@ -50,6 +50,16 @@ namespace vimage.Window
                 hRgnBlur = CreateRectRgn(0, 0, -1, -1),
             };
             DwmEnableBlurBehindWindow(hWnd, ref bb);
+
+            // Also make the window layered
+            // Without this, transparent parts show as black on some NVIDIA setups
+            // (when OpenGL present method is using DXGI Swapchain)
+            _ = SetWindowLongPtr(
+                hWnd,
+                GWL_EX_STYLE,
+                new nint(GetWindowLongPtr(hWnd, GWL_EX_STYLE).ToInt64() | WS_EX_LAYERED)
+            );
+            _ = SetLayeredWindowAttributes(hWnd, 0, 255, LWA_ALPHA);
         }
 
         // Blur Behind Window
@@ -341,22 +351,19 @@ namespace vimage.Window
         private const uint WS_EX_TRANSPARENT = 0x00000020,
             WS_EX_LAYERED = 0x00080000;
 
+        /// <summary>
+        /// Lets clicks pass through the window.
+        /// Doesn't touch WS_EX_LAYERED (set by <see cref="EnableTransparency"/>), since removing it breaks transparency.
+        /// </summary>
         public static void SetClickThroughAble(IntPtr hWnd, bool canClickThrough = true)
         {
+            var exStyle = GetWindowLongPtr(hWnd, GWL_EX_STYLE).ToInt64();
             _ = SetWindowLongPtr(
                 hWnd,
                 GWL_EX_STYLE,
-                canClickThrough
-                    ? new nint(
-                        GetWindowLongPtr(hWnd, GWL_EX_STYLE).ToInt64()
-                            | WS_EX_LAYERED
-                            | WS_EX_TRANSPARENT
-                    )
-                    : new nint(
-                        GetWindowLongPtr(hWnd, GWL_EX_STYLE).ToInt64()
-                            & ~WS_EX_LAYERED
-                            & ~WS_EX_TRANSPARENT
-                    )
+                new nint(
+                    canClickThrough ? exStyle | WS_EX_TRANSPARENT : exStyle & ~WS_EX_TRANSPARENT
+                )
             );
         }
 
