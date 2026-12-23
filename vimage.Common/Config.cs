@@ -73,6 +73,7 @@ namespace vimage.Common
         public bool Mipmapping { get; set; } = true;
         public bool UseOverlay { get; set; } = true;
         public bool ZoomAnimation { get; set; } = true;
+        public bool FitToMonitorAnimation { get; set; } = true;
         public bool OpenCloseAnimation { get; set; } = false;
         public bool Fullscreen { get; set; } = false;
         public string FullscreenBackgroundColour { get; set; } = "#B4000000";

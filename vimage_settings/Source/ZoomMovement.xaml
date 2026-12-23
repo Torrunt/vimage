@@ -123,6 +123,18 @@
             </local:SettingsCard>
             <local:SettingsCard
                 Style="{StaticResource ChildCard}"
+                Margin="64,0,0,4"
+                IsEnabled="{Binding IsChecked, ElementName=ZoomAnimationCheckBox}"
+                Header="Animate fit to monitor"
+                Description="Also animate when using 'Fit to monitor height' or 'Fit to monitor width'"
+            >
+                <CheckBox
+                    Style="{StaticResource ToggleSwitch}"
+                    IsChecked="{Binding FitToMonitorAnimation}"
+                />
+            </local:SettingsCard>
+            <local:SettingsCard
+                Style="{StaticResource ChildCard}"
                 Header="Open/close animation"
                 Description="Scale the image in/out when vimage opens/closes."
             >

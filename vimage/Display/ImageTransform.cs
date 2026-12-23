@@ -686,6 +686,13 @@ namespace vimage.Display
             if (!fitToMonitorAlt)
                 WindowManager.ForceAlwaysOnTopCheck(bounds, workingArea);
 
+            // Animate the resize on the overlay if enabled
+            WindowManager.SmoothZoomPending =
+                Config.UseOverlay
+                && Config.ZoomAnimation
+                && Config.FitToMonitorAnimation
+                && !WindowManager.ShowTitleBar;
+
             AutomaticallyZoomed = false;
         }
 
