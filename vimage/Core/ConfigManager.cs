@@ -26,14 +26,7 @@ namespace vimage.Core
         private static Task<Config>? Loading;
 
         /// <summary>Starts loading the config file in the background.</summary>
-        public static void StartLoading() => Loading ??= Task.Run(LoadConfig);
-
-        private static Config LoadConfig()
-        {
-            var config = Config.Load(ConfigPath);
-            Translations.SetLanguage(config.Language);
-            return config;
-        }
+        public static void StartLoading() => Loading ??= Task.Run(() => Config.Load(ConfigPath));
 
         public ConfigManager(ViewerContext context)
             : base(context)
@@ -43,7 +36,7 @@ namespace vimage.Core
             {
                 var loading = Loading;
                 Loading = null;
-                Context.Config = loading?.GetAwaiter().GetResult() ?? LoadConfig();
+                Context.Config = loading?.GetAwaiter().GetResult() ?? Config.Load(ConfigPath);
             }
             catch (UnauthorizedAccessException)
             {
@@ -81,7 +74,7 @@ namespace vimage.Core
 
         private void ReloadConfig()
         {
-            Context.Config = LoadConfig();
+            Context.Config = Config.Load(ConfigPath);
             Reloaded?.Invoke();
         }
 

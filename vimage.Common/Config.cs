@@ -1,4 +1,4 @@
-using System.Text.Json.Serialization;
+﻿using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 
 namespace vimage.Common
@@ -196,8 +196,13 @@ namespace vimage.Common
             [Action.SortDescending] = [],
         };
 
-        public List<ContextMenuItem> ContextMenu = DefaultContextMenu();
-        public List<ContextMenuItem> ContextMenu_Animation = DefaultContextMenuAnimation();
+        [ThreadStatic]
+        private static bool SkipDefaultMenus;
+
+        public List<ContextMenuItem> ContextMenu = SkipDefaultMenus ? null! : DefaultContextMenu();
+        public List<ContextMenuItem> ContextMenu_Animation = SkipDefaultMenus
+            ? null!
+            : DefaultContextMenuAnimation();
 
         public int ContextMenu_Animation_InsertAtIndex { get; set; } = 2;
         public bool ContextMenuShowMargin { get; set; } = false;
@@ -290,12 +295,26 @@ namespace vimage.Common
         )
         {
             Dictionary<string, string> keyByLabel = [];
-            foreach (var (key, label) in from)
+            AddDefaultLabels(keyByLabel, from);
+            AddDefaultLabels(keyByLabel, Translations.LoadTable(Translations.DefaultLanguage));
+            foreach (var language in Translations.Available())
+            {
+                if (language.Code != Translations.DefaultLanguage)
+                    AddDefaultLabels(keyByLabel, Translations.LoadTable(language.Code));
+            }
+            Relabel(items, keyByLabel, to);
+        }
+
+        private static void AddDefaultLabels(
+            Dictionary<string, string> keyByLabel,
+            IReadOnlyDictionary<string, string> table
+        )
+        {
+            foreach (var (key, label) in table)
             {
                 if (key.StartsWith(DefaultMenuKeyPrefix, StringComparison.Ordinal))
                     keyByLabel.TryAdd(label, key);
             }
-            Relabel(items, keyByLabel, to);
         }
 
         private static void Relabel(
@@ -342,15 +361,30 @@ namespace vimage.Common
         {
             if (!File.Exists(path))
             {
+                Translations.SetLanguage(null);
                 var cfg = new Config();
                 File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(cfg, JsonInfo));
                 return cfg;
             }
 
-            var config = System.Text.Json.JsonSerializer.Deserialize<Config>(
-                File.ReadAllText(path),
-                JsonInfo
-            ) ?? new Config();
+            Config config;
+            SkipDefaultMenus = true;
+            try
+            {
+                config = System.Text.Json.JsonSerializer.Deserialize<Config>(
+                    File.ReadAllText(path),
+                    JsonInfo
+                ) ?? new Config();
+            }
+            finally
+            {
+                SkipDefaultMenus = false;
+            }
+
+            // Build any missing default menus in the configured language
+            Translations.SetLanguage(config.Language);
+            config.ContextMenu ??= DefaultContextMenu();
+            config.ContextMenu_Animation ??= DefaultContextMenuAnimation();
 
             // Add any missing controls from the default config
             foreach (var (action, controls) in new Config().Controls)
