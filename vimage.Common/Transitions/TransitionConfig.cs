@@ -44,7 +44,7 @@ namespace vimage.Common
                 [.. (Keyframes ?? []).OrderBy(k => k.At).Select(k => k.ToKeyframe())],
                 Duration ?? defaultDuration,
                 Delay,
-                Common.Easing.Parse(Easing) ?? Common.Easing.Ease,
+                Common.Easing.CubicBezier(Common.Easing.Parse(Easing) ?? Common.Easing.Default),
                 alternate
             );
     }

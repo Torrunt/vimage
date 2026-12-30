@@ -12,7 +12,7 @@
     ShowInTaskbar="False"
     Width="920"
     Height="980"
-    MinWidth="700"
+    MinWidth="800"
     MinHeight="560"
 >
     <Window.Resources>
@@ -349,6 +349,12 @@
                                 />
                             </DockPanel>
                             <WrapPanel x:Name="LayerFields" Margin="0,8,0,0" />
+                            <Border
+                                x:Name="EasingHost"
+                                Style="{StaticResource Card}"
+                                Padding="12"
+                                Margin="0,0,4,4"
+                            />
                         </StackPanel>
                     </Border>
 

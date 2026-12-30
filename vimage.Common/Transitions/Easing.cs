@@ -2,43 +2,49 @@ using System.Globalization;
 
 namespace vimage.Common
 {
+    /// <summary>A cubic Bézier curve from (0,0) to (1,1) with the control points (X1,Y1) and (X2,Y2).</summary>
+    public readonly record struct BezierCurve(float X1, float Y1, float X2, float Y2)
+    {
+        /// <summary>The 4 numbers, in the format that <see cref="Easing.Parse"/> supports.</summary>
+        public override string ToString() =>
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"{X1:0.####}, {Y1:0.####}, {X2:0.####}, {Y2:0.####}"
+            );
+    }
+
     /// <summary>Easing functions like CSS.</summary>
     public static class Easing
     {
-        public static readonly Func<float, float> Linear = t => t;
-        public static readonly Func<float, float> Ease = CubicBezier(0.25f, 0.1f, 0.25f, 1f);
-        public static readonly Func<float, float> EaseIn = CubicBezier(0.42f, 0f, 1f, 1f);
-        public static readonly Func<float, float> EaseOut = CubicBezier(0f, 0f, 0.58f, 1f);
-        public static readonly Func<float, float> EaseInOut = CubicBezier(0.42f, 0f, 0.58f, 1f);
-
-        /// <summary>Names of the easings that <see cref="Parse"/> supports.</summary>
-        public static readonly string[] Names =
-        [
-            "linear",
-            "ease",
-            "ease-in",
-            "ease-out",
-            "ease-in-out",
-        ];
-
-        private static Func<float, float>? GetPreset(string? text) =>
-            text?.Trim().ToLowerInvariant() switch
-            {
-                "linear" => Linear,
-                "ease" => Ease,
-                "ease-in" => EaseIn,
-                "ease-out" => EaseOut,
-                "ease-in-out" => EaseInOut,
-                _ => null,
-            };
-
-        /// <summary>Parses the name of an easing preset or the 4 numbers of a cubic Bézier curve (eg: "0.34, 1.56, 0.64, 1").</summary>
-        public static Func<float, float>? Parse(string? text)
+        private static readonly OrderedDictionary<string, BezierCurve> Presets = new(
+            StringComparer.OrdinalIgnoreCase
+        )
         {
-            if (GetPreset(text) is { } preset)
+            ["linear"] = new(0, 0, 1, 1),
+            ["ease"] = new(0.25f, 0.1f, 0.25f, 1),
+            ["ease-in"] = new(0.42f, 0, 1, 1),
+            ["ease-out"] = new(0, 0, 0.58f, 1),
+            ["ease-in-out"] = new(0.42f, 0, 0.58f, 1),
+        };
+
+        public const string DefaultName = "ease";
+        public static BezierCurve Default => Presets[DefaultName];
+
+        public static IEnumerable<string> PresetNames => Presets.Keys;
+
+        /// <summary>Name of the preset with the same curve.</summary>
+        public static string? FindPreset(BezierCurve? curve) =>
+            Presets.FirstOrDefault(p => p.Value == curve).Key;
+
+        /// <summary>Parses the name of a preset or the 4 numbers of a cubic Bézier curve (eg: "0.34, 1.56, 0.64, 1").</summary>
+        public static BezierCurve? Parse(string? text)
+        {
+            if (text is null)
+                return null;
+            if (Presets.TryGetValue(text.Trim(), out var preset))
                 return preset;
 
-            var parts = text?.Split(',') ?? [];
+            var parts = text.Split(',');
             if (parts.Length != 4)
                 return null;
             var points = new float[4];
@@ -54,15 +60,20 @@ namespace vimage.Common
                 )
                     return null;
             }
-            return CubicBezier(points[0], points[1], points[2], points[3]);
+            return new BezierCurve(points[0], points[1], points[2], points[3]);
         }
 
-        /// <summary>A cubic Bézier curve from (0,0) to (1,1) with the control points (x1,y1) and (x2,y2).</summary>
+        /// <summary>Makes the easing function for a curve.</summary>
         /// <remarks>Based on WebKit's UnitBezier (https://github.com/WebKit/WebKit/blob/main/Source/WebCore/platform/graphics/UnitBezier.h).</remarks>
-        public static Func<float, float> CubicBezier(float x1, float y1, float x2, float y2)
+        public static Func<float, float> CubicBezier(BezierCurve curve)
         {
+            var (x1, y1, x2, y2) = curve;
             x1 = Math.Clamp(x1, 0, 1);
             x2 = Math.Clamp(x2, 0, 1);
+
+            // Straight line
+            if (x1 == y1 && x2 == y2)
+                return x => x;
 
             float cx = 3 * x1;
             float bx = (3 * (x2 - x1)) - cx;

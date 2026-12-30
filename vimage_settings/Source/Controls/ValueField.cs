@@ -1,9 +1,7 @@
 using System;
-using System.Collections.Generic;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 
 namespace vimage_settings
 {
@@ -14,14 +12,13 @@ namespace vimage_settings
 
         private readonly Func<string> GetText;
         private readonly Func<string, bool> TrySetText;
-        private readonly Control Input;
+        private readonly TextBox Input = new();
         private readonly Border Outline;
         private readonly TextBlock? Placeholder;
         private bool Updating = false;
 
         /// <param name="getText">Gets the current value as text.</param>
         /// <param name="trySetText">Applies the text to the value (returns false if it isn't valid).</param>
-        /// <param name="presets">Values to pick from in a dropdown (other values can still be typed in).</param>
         /// <param name="showLabel">Whether to show the label above the input.</param>
         /// <param name="suffix">Shown inside the input, after the text (for units).</param>
         /// <param name="placeholder">Shown inside the input while it's unset.</param>
@@ -30,7 +27,6 @@ namespace vimage_settings
             double inputWidth,
             Func<string> getText,
             Func<string, bool> trySetText,
-            IEnumerable<string>? presets = null,
             bool showLabel = true,
             string? suffix = null,
             string? placeholder = null
@@ -47,9 +43,6 @@ namespace vimage_settings
                 _ = Children.Add(labelText);
             }
 
-            Input = presets is null
-                ? new TextBox()
-                : new ComboBox { IsEditable = true, ItemsSource = presets };
             Input.VerticalContentAlignment = VerticalAlignment.Center;
             System.Windows.Automation.AutomationProperties.SetName(Input, label);
 
@@ -81,10 +74,7 @@ namespace vimage_settings
             };
             _ = Children.Add(Outline);
 
-            Input.AddHandler(
-                TextBoxBase.TextChangedEvent,
-                new TextChangedEventHandler((s, e) => Apply())
-            );
+            Input.TextChanged += (s, e) => Apply();
             UpdateText();
             Input.LostKeyboardFocus += (s, e) =>
             {
@@ -114,29 +104,18 @@ namespace vimage_settings
             return frame;
         }
 
-        public void SetText(string text) => Text = text;
-
-        private string Text
-        {
-            get => Input is ComboBox combo ? combo.Text : ((TextBox)Input).Text;
-            set
-            {
-                if (Input is ComboBox combo)
-                    combo.Text = value;
-                else
-                    ((TextBox)Input).Text = value;
-            }
-        }
+        public void SetText(string text) => Input.Text = text;
 
         private void Apply()
         {
-            Placeholder?.Visibility = Text.Length == 0 ? Visibility.Visible : Visibility.Hidden;
-            if (Updating || Text.Trim() == GetText())
+            Placeholder?.Visibility =
+                Input.Text.Length == 0 ? Visibility.Visible : Visibility.Hidden;
+            if (Updating || Input.Text.Trim() == GetText())
             {
                 SetValid(true);
                 return;
             }
-            var valid = TrySetText(Text.Trim());
+            var valid = TrySetText(Input.Text.Trim());
             SetValid(valid);
             if (valid)
                 Changed?.Invoke();
@@ -145,7 +124,7 @@ namespace vimage_settings
         public void UpdateText()
         {
             Updating = true;
-            Text = GetText();
+            Input.Text = GetText();
             Updating = false;
             SetValid(true);
         }

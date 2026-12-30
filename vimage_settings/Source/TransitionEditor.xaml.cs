@@ -4,6 +4,7 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using vimage.Common;
 
 namespace vimage_settings
@@ -42,6 +43,8 @@ namespace vimage_settings
         private ValueField? DurationField;
         private ValueField? DelayField;
         private StackPanel? ShowingAlternate;
+
+        private bool ShowEasingCurve = false;
 
         /// <summary>Length of the transition's timelines (milliseconds).</summary>
         private float TimelineLength = 1;
@@ -182,7 +185,7 @@ namespace vimage_settings
             transition.OutgoingOnTop = original.OutgoingOnTop;
             transition.Alternate = original.Alternate;
             foreach (var type in Timelines.Keys)
-                _ = DisabledLayers.Remove((transition, type));
+                DisabledLayers.Remove((transition, type));
             TransitionList.Items.Refresh();
             ShowTransition();
         }
@@ -237,7 +240,7 @@ namespace vimage_settings
                 );
                 field.Changed += TransitionList.Items.Refresh;
                 field.Changed += UpdateEnabled;
-                _ = NameHost.Children.Add(field);
+                NameHost.Children.Add(field);
             }
             foreach (var type in Timelines.Keys)
                 ShowTimeline(type);
@@ -306,6 +309,8 @@ namespace vimage_settings
             UpdateRanges();
 
             LayerFields.Children.Clear();
+            EasingHost.Child = null;
+            EasingHost.Visibility = Visibility.Collapsed;
             var layer = Layer;
             LayerEnabled.IsChecked = layer is not null;
             LayerFields.Visibility = StepCard.Visibility = layer is null
@@ -345,15 +350,7 @@ namespace vimage_settings
                     return true;
                 }
             );
-            var easingField = AddField(
-                LayerFields,
-                "Easing",
-                160,
-                () => layer.Easing ?? "",
-                text => TryParseEasing(text, value => layer.Easing = value),
-                Easing.Names
-            );
-            easingField.ToolTip = Translations.Get("TransitionEditor.Easing.ToolTip");
+            AddEasingDropdown(layer);
             if (showing)
                 AddShowingAlternateDropdown(layer);
             if (SelectedLayer == LayerType.Outgoing && Selected is { } transition)
@@ -580,7 +577,7 @@ namespace vimage_settings
         {
             if (Layer is not { } layer)
                 return;
-            _ = layer.Keyframes.Remove(Timeline.Selected);
+            layer.Keyframes.Remove(Timeline.Selected);
             ShowSteps(layer);
             UpdatePreview();
         }
@@ -637,7 +634,7 @@ namespace vimage_settings
                     ShowSteps(layer, step);
                     UpdatePreview();
                 };
-                _ = menu.Items.Add(item);
+                menu.Items.Add(item);
             }
             menu.IsOpen = true;
         }
@@ -820,9 +817,9 @@ namespace vimage_settings
             {
                 var unitButton = CreateUnitButton(step, value);
                 DockPanel.SetDock(unitButton, Dock.Right);
-                _ = label.Children.Add(unitButton);
+                label.Children.Add(unitButton);
             }
-            _ = label.Children.Add(
+            label.Children.Add(
                 new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center }
             );
             Add(0, label);
@@ -830,9 +827,9 @@ namespace vimage_settings
             if (startField is not null)
             {
                 startField.Margin = new Thickness(12, 0, 0, 0);
-                _ = content.Children.Add(startField);
+                content.Children.Add(startField);
             }
-            _ = content.Children.Add(slider);
+            content.Children.Add(slider);
             Add(1, content);
             Add(2, field);
 
@@ -853,12 +850,12 @@ namespace vimage_settings
                 UpdatePreview();
             };
             Add(3, removeButton);
-            _ = StepFields.Children.Add(row);
+            StepFields.Children.Add(row);
 
             void Add(int column, UIElement element)
             {
                 Grid.SetColumn(element, column);
-                _ = row.Children.Add(element);
+                row.Children.Add(element);
             }
         }
 
@@ -872,7 +869,6 @@ namespace vimage_settings
             double width,
             Func<string> getText,
             Func<string, bool> trySetText,
-            IEnumerable<string>? presets = null,
             string? placeholder = null
         )
         {
@@ -881,11 +877,10 @@ namespace vimage_settings
                 width,
                 getText,
                 trySetText,
-                presets,
                 placeholder: placeholder
             );
             field.Changed += PlayPreview;
-            _ = panel.Children.Add(field);
+            panel.Children.Add(field);
             return field;
         }
 
@@ -907,7 +902,7 @@ namespace vimage_settings
                 Translations.Get("TransitionEditor.Alternate")
             );
             foreach (var mode in modes)
-                _ = dropdown.Items.Add(
+                dropdown.Items.Add(
                     new ComboBoxItem
                     {
                         Content = Translations.Get($"TransitionEditor.Alternate.{mode}"),
@@ -927,24 +922,135 @@ namespace vimage_settings
                 layer.Alternate = mode;
                 PlayPreview();
             });
-            dropdown.Margin = new Thickness(1);
+            ShowingAlternate = AddDropdown("Alternate", dropdown);
+            UpdateEnabled();
+        }
 
-            ShowingAlternate = new StackPanel
+        /// <summary>Adds a dropdown to the layer's fields with a label above it.</summary>
+        private StackPanel AddDropdown(
+            string translationKey,
+            ComboBox dropdown,
+            UIElement? button = null
+        )
+        {
+            dropdown.Margin = new Thickness(1);
+            var row = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Children = { dropdown },
+            };
+            if (button is not null)
+                row.Children.Add(button);
+            var panel = new StackPanel
             {
                 Margin = new Thickness(0, 0, 8, 8),
                 Children =
                 {
                     new TextBlock
                     {
-                        Text = Translations.Get("TransitionEditor.Alternate"),
+                        Text = Translations.Get($"TransitionEditor.{translationKey}"),
                         Style = (Style)FindResource("FieldLabel"),
                         Margin = new Thickness(2, 0, 0, 2),
                     },
-                    dropdown,
+                    row,
                 },
             };
-            _ = LayerFields.Children.Add(ShowingAlternate);
-            UpdateEnabled();
+            LayerFields.Children.Add(panel);
+            return panel;
+        }
+
+        private void AddEasingDropdown(LayerConfig layer)
+        {
+            const string custom = "cubic-bezier";
+            var dropdown = new ComboBox
+            {
+                Width = 150,
+                ItemsSource = new List<string>([.. Easing.PresetNames, custom]),
+                ToolTip = Translations.Get("TransitionEditor.Easing.ToolTip"),
+            };
+            System.Windows.Automation.AutomationProperties.SetName(
+                dropdown,
+                Translations.Get("TransitionEditor.Easing")
+            );
+
+            var easing = Easing.Parse(layer.Easing) is null ? Easing.DefaultName : layer.Easing;
+            var preset = Easing.PresetNames.FirstOrDefault(name =>
+                name.Equals(easing?.Trim(), StringComparison.OrdinalIgnoreCase)
+            );
+            dropdown.SelectedItem = preset ?? custom;
+
+            var editText = Translations.Get("TransitionEditor.Easing.Edit");
+            var button = new ToggleButton
+            {
+                Content = "\uE70F",
+                FontFamily = (System.Windows.Media.FontFamily)FindResource("IconFont"),
+                ToolTip = editText,
+                Margin = new Thickness(4, 1, 1, 1),
+                VerticalAlignment = VerticalAlignment.Stretch,
+            };
+            System.Windows.Automation.AutomationProperties.SetName(button, editText);
+            UpdateEditor();
+            button.Checked += OnToggled;
+            button.Unchecked += OnToggled;
+
+            dropdown.SelectionChanged += (s, e) =>
+            {
+                var name = (string)dropdown.SelectedItem;
+                if (name == custom)
+                {
+                    layer.Easing = (Easing.Parse(layer.Easing) ?? Easing.Default).ToString();
+                    ShowEasingCurve = true;
+                }
+                else
+                    layer.Easing = name;
+                UpdateEditor();
+                PlayPreview();
+            };
+            AddDropdown("Easing", dropdown, button);
+
+            bool IsCustom() => (string)dropdown.SelectedItem == custom;
+
+            void OnToggled(object sender, RoutedEventArgs e)
+            {
+                var show = button.IsChecked == true;
+                if (!IsCustom())
+                {
+                    // Switch to cubic-bezier
+                    if (show)
+                        dropdown.SelectedItem = custom;
+                }
+                else if (show != ShowEasingCurve)
+                {
+                    ShowEasingCurve = show;
+                    // Switch back to the preset if the curve wasn't changed
+                    if (!show && Easing.FindPreset(Easing.Parse(layer.Easing)) is { } unchanged)
+                        dropdown.SelectedItem = unchanged;
+                    else
+                        UpdateEditor();
+                }
+            }
+
+            void UpdateEditor()
+            {
+                var show = IsCustom() && ShowEasingCurve;
+                button.IsChecked = show;
+                EasingHost.Child = show ? CreateEasingEditor(layer) : null;
+                EasingHost.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            }
+        }
+
+        private EasingEditor CreateEasingEditor(LayerConfig layer)
+        {
+            var editor = new EasingEditor(
+                Easing.Parse(layer.Easing) ?? Easing.Default,
+                Timeline.Foreground
+            );
+            editor.Changed += () =>
+            {
+                layer.Easing = editor.Curve.ToString();
+                UpdatePreview();
+            };
+            return editor;
         }
 
         private void ShowTransitionAlternateDropdown()
@@ -975,21 +1081,13 @@ namespace vimage_settings
             };
             checkBox.Checked += OnChanged;
             checkBox.Unchecked += OnChanged;
-            _ = LayerFields.Children.Add(checkBox);
+            LayerFields.Children.Add(checkBox);
 
             void OnChanged(object sender, RoutedEventArgs e)
             {
                 set(checkBox.IsChecked == true);
                 PlayPreview();
             }
-        }
-
-        private static bool TryParseEasing(string text, Action<string?> set)
-        {
-            if (text.Length > 0 && Easing.Parse(text) is null)
-                return false;
-            set(text.Length == 0 ? null : text);
-            return true;
         }
 
         #endregion
