@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using vimage.Core;
 using Action = vimage.Common.Action;
 
@@ -34,8 +35,22 @@ namespace vimage.Display
                 ? animatedImage.TimeUntilNextFrame
                 : null;
 
-        public override bool Update(float deltaTime) =>
-            Context.Image is AnimatedImage animatedImage && animatedImage.Update(deltaTime);
+        /// <summary>Time since the image changed (until its first update).</summary>
+        private readonly Stopwatch SinceImageChanged = new();
+
+        public override void OnChangeImage() => SinceImageChanged.Restart();
+
+        public override bool Update(float deltaTime)
+        {
+            // If the image just changed, only count the time since then
+            // (deltaTime can include time from before it, which would skip the start of the animation)
+            if (SinceImageChanged.IsRunning)
+            {
+                deltaTime = Math.Min(deltaTime, (float)SinceImageChanged.Elapsed.TotalMilliseconds);
+                SinceImageChanged.Reset();
+            }
+            return Context.Image is AnimatedImage animatedImage && animatedImage.Update(deltaTime);
+        }
 
         private void SetFrame(int frame)
         {

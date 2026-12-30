@@ -1,0 +1,112 @@
+<UserControl
+    x:Class="vimage_settings.CropSlider"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Focusable="False"
+>
+    <UserControl.Resources>
+        <Style x:Key="ThumbOnly" TargetType="Slider">
+            <Setter Property="Maximum" Value="100" />
+            <Setter Property="IsSnapToTickEnabled" Value="True" />
+            <Setter Property="TickFrequency" Value="1" />
+            <Setter Property="LargeChange" Value="10" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Track x:Name="PART_Track">
+                            <Track.Thumb>
+                                <Thumb x:Name="Thumb" Width="20" Height="20">
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Border
+                                                Margin="-2"
+                                                CornerRadius="12"
+                                                BorderThickness="1"
+                                                Background="{DynamicResource SliderOuterThumbBackground}"
+                                                BorderBrush="{TemplateBinding BorderBrush}"
+                                            >
+                                                <Ellipse
+                                                    x:Name="Dot"
+                                                    Width="10"
+                                                    Height="10"
+                                                    Fill="{DynamicResource SliderThumbBackground}"
+                                                />
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter
+                                                        TargetName="Dot"
+                                                        Property="Width"
+                                                        Value="14"
+                                                    />
+                                                    <Setter
+                                                        TargetName="Dot"
+                                                        Property="Height"
+                                                        Value="14"
+                                                    />
+                                                </Trigger>
+                                                <Trigger Property="IsDragging" Value="True">
+                                                    <Setter
+                                                        TargetName="Dot"
+                                                        Property="Width"
+                                                        Value="8"
+                                                    />
+                                                    <Setter
+                                                        TargetName="Dot"
+                                                        Property="Height"
+                                                        Value="8"
+                                                    />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                    <Thumb.BorderBrush>
+                                        <DynamicResource ResourceKey="ControlElevationBorderBrush" />
+                                    </Thumb.BorderBrush>
+                                </Thumb>
+                            </Track.Thumb>
+                        </Track>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter
+                                    TargetName="Thumb"
+                                    Property="BorderBrush"
+                                    Value="{DynamicResource TextFillColorPrimaryBrush}"
+                                />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+    <Grid
+        x:Name="Root"
+        Height="32"
+        Background="Transparent"
+        SizeChanged="Root_SizeChanged"
+        MouseLeftButtonDown="Root_MouseLeftButtonDown"
+    >
+        <Rectangle Height="4" RadiusX="2" RadiusY="2" Fill="{DynamicResource SliderTrackFill}" />
+        <Rectangle
+            x:Name="VisibleLine"
+            Height="4"
+            HorizontalAlignment="Left"
+            Fill="{DynamicResource SliderThumbBackground}"
+        />
+        <Slider
+            x:Name="StartSlider"
+            Margin="0,0,24,0"
+            Style="{StaticResource ThumbOnly}"
+            ValueChanged="Slider_ValueChanged"
+        />
+        <Slider
+            x:Name="EndSlider"
+            Margin="24,0,0,0"
+            IsDirectionReversed="True"
+            Style="{StaticResource ThumbOnly}"
+            ValueChanged="Slider_ValueChanged"
+        />
+    </Grid>
+</UserControl>

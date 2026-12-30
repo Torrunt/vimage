@@ -69,7 +69,12 @@ namespace vimage.Window
         public bool Fullscreen { get; private set; }
 
         private bool OpenInFullscreen = false;
-        private bool Opened = false;
+
+        /// <summary>Whether the window has been opened (arguments are applied before it opens).</summary>
+        public bool Opened { get; private set; } = false;
+
+        /// <summary>Whether it's in fullscreen (or will be once the window opens).</summary>
+        public bool FullscreenOrOpeningInFullscreen => Opened ? Fullscreen : OpenInFullscreen;
 
         private bool OpenAnimating = false;
         private bool RotateAnimating = false;

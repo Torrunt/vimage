@@ -29,6 +29,7 @@ namespace vimage_settings
                 [NavZoom] = ZoomPage,
                 [NavAnimation] = AnimationPage,
                 [NavFullscreen] = FullscreenPage,
+                [NavSlideshow] = SlideshowPage,
                 [NavControls] = ControlBindings,
                 [NavContextMenu] = ContextMenuEditor,
                 [NavCustomActions] = CustomActions,

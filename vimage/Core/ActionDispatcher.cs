@@ -32,6 +32,25 @@ namespace vimage.Core
         bool BlocksRelease
     );
 
+    /// <summary>An item of a list that replaces an action's item in the context menu (ie: the slideshow transitions).</summary>
+    /// <param name="Label">Text of the context menu item.</param>
+    /// <param name="Run">What the action does.</param>
+    /// <param name="IsChecked">Whether the item should be ticked.</param>
+    /// <param name="KeepOpen">Keeps the menu open when it's clicked (ie: so multiple can ticked).</param>
+    internal sealed record MenuListEntry(
+        string Label,
+        System.Action Run,
+        Func<bool> IsChecked,
+        bool KeepOpen = false
+    );
+
+    /// <param name="Entries">Gets the items (called when the context menu is loaded).</param>
+    /// <param name="NeedsFile">Hides the items when there is no file (ie: viewing a clipboard image).</param>
+    internal sealed record MenuList(
+        Func<IEnumerable<MenuListEntry>> Entries,
+        bool NeedsFile = false
+    );
+
     /// <summary>
     /// Runs actions (from controls, the context menu and custom actions).
     /// What each action does is registered by the modules.
@@ -40,6 +59,8 @@ namespace vimage.Core
     {
         private readonly Dictionary<Action, ActionHandler> Handlers = [];
         private readonly Dictionary<Action, ModifierHandler> ModifierHandlers = [];
+        private readonly Dictionary<Action, MenuList> ListHandlers = [];
+        private readonly List<Func<Action, bool>> Interceptors = [];
 
         private Config Config => context.Config;
 
@@ -48,10 +69,23 @@ namespace vimage.Core
         /// <summary>Actions that are active while held down (multiple can be active simultaneously).</summary>
         public IReadOnlyDictionary<Action, ModifierHandler> Modifiers => ModifierHandlers;
 
+        /// <summary>Actions that are replaced by a list of items in the context menu.</summary>
+        public IReadOnlyDictionary<Action, MenuList> Lists => ListHandlers;
+
         /// <summary>Called just before an action or modifier starts (with null for custom actions).</summary>
         public event Action<Action?>? Starting;
 
         public void Register(Action action, ActionHandler handler) => Handlers.Add(action, handler);
+
+        /// <summary>Registers a list of items to show in the context menu using.</summary>
+        public void RegisterList(
+            Action action,
+            Func<IEnumerable<MenuListEntry>> entries,
+            bool needsFile = false
+        ) => ListHandlers.Add(action, new MenuList(entries, needsFile));
+
+        /// <summary>Adds an action interceptor to allow modules to override actions. Returns true if it was handled.</summary>
+        public void AddInterceptor(Func<Action, bool> intercept) => Interceptors.Add(intercept);
 
         public void RegisterModifier(Action action, ModifierHandler handler) =>
             ModifierHandlers.Add(
@@ -70,6 +104,11 @@ namespace vimage.Core
         {
             if (!Handlers.TryGetValue(action, out var handler))
                 return;
+            foreach (var intercept in Interceptors)
+            {
+                if (intercept(action))
+                    return;
+            }
             Starting?.Invoke(action);
             handler.Run();
         }

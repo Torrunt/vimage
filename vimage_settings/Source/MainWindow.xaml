@@ -81,6 +81,13 @@
                     Checked="Nav_Checked"
                 />
                 <RadioButton
+                    x:Name="NavSlideshow"
+                    Style="{StaticResource NavItem}"
+                    Tag="&#xE786;"
+                    Content="{local:Tr Nav.Slideshow}"
+                    Checked="Nav_Checked"
+                />
+                <RadioButton
                     x:Name="NavControls"
                     Style="{StaticResource NavItem}"
                     Tag="&#xE765;"
@@ -217,6 +224,15 @@
                     >
                         <ContentControl Style="{StaticResource PageContent}">
                             <local:FullscreenSettings />
+                        </ContentControl>
+                    </ScrollViewer>
+                    <ScrollViewer
+                        x:Name="SlideshowPage"
+                        Style="{StaticResource PageScroll}"
+                        Visibility="Collapsed"
+                    >
+                        <ContentControl Style="{StaticResource PageContent}">
+                            <local:SlideshowSettings />
                         </ContentControl>
                     </ScrollViewer>
                     <local:ControlBindings

@@ -1,0 +1,84 @@
+<UserControl
+    x:Class="vimage_settings.SlideshowSettings"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="clr-namespace:vimage_settings"
+    mc:Ignorable="d"
+    d:DesignHeight="650"
+    d:DesignWidth="600"
+>
+    <StackPanel>
+        <local:SettingsCard
+            Icon="&#xE823;"
+            Header="{local:Tr Slideshow.Interval.Header}"
+            Description="{local:Tr Slideshow.Interval.Description}"
+        >
+            <local:NumberBox
+                Value="{Binding SlideshowInterval}"
+                Minimum="0"
+                Maximum="600000"
+                Increment="500"
+                Suffix="ms"
+            />
+        </local:SettingsCard>
+        <local:SettingsCard
+            Icon="&#xE8B1;"
+            Header="{local:Tr Slideshow.Shuffle.Header}"
+            Description="{local:Tr Slideshow.Shuffle.Description}"
+        >
+            <CheckBox
+                Style="{StaticResource ToggleSwitch}"
+                IsChecked="{Binding SlideshowShuffle}"
+            />
+        </local:SettingsCard>
+
+        <TextBlock
+            Text="{local:Tr Slideshow.Section.Transition}"
+            Style="{StaticResource SectionHeader}"
+        />
+        <local:SettingsCard
+            Icon="&#xE786;"
+            Header="{local:Tr Slideshow.Transition.Header}"
+            Description="{local:Tr Slideshow.Transition.Description}"
+        >
+            <Button
+                MinWidth="110"
+                Click="EditTransitions_Click"
+                Content="{local:Tr Slideshow.Transition.Button}"
+            />
+        </local:SettingsCard>
+        <Border
+            x:Name="TransitionCard"
+            Margin="32,0,0,4"
+            Padding="16,8"
+            CornerRadius="4"
+            BorderThickness="1"
+            Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+        >
+            <ItemsControl x:Name="TransitionList" Focusable="False">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel ItemWidth="150" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <CheckBox
+                            IsChecked="{Binding IsSelected}"
+                            AutomationProperties.Name="{Binding Name}"
+                        >
+                            <TextBlock
+                                Text="{Binding Name}"
+                                TextTrimming="CharacterEllipsis"
+                                ToolTip="{Binding Name}"
+                            />
+                        </CheckBox>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Border>
+    </StackPanel>
+</UserControl>

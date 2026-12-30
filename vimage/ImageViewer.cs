@@ -73,6 +73,7 @@ namespace vimage
                 Appearance,
                 loader,
                 folder,
+                new Slideshow(Context, WindowManager, folder, Transform, Appearance),
                 new CropTool(Context, input, Transform, WindowManager),
                 new AnimationController(Context),
                 new SVGRenderer(Context, Transform, Appearance),

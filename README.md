@@ -18,6 +18,7 @@ Corey Zeke Womack (Torrunt) - [me@torrunt.net](mailto:me@torrunt.net) - [torrunt
 - Supports transparency
 - Toggleable Always on Top Mode
 - View Cropping
+- Fullscreen mode & Slideshows with customisable transitions
 - Settings, Keyboard/Mouse Bindings and Context Menu are completely configurable
 
 ### Basic Controls
@@ -35,3 +36,5 @@ Corey Zeke Womack (Torrunt) - [me@torrunt.net](mailto:me@torrunt.net) - [torrunt
 - R to Reset Image
 - Space to pause Animated Images
 - </> to step through Animated Image frames
+- F11 to enter fullscreen
+- F5 to start/stop a Slideshow

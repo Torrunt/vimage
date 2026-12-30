@@ -104,6 +104,12 @@ namespace vimage.Common
         public int CloseAnimationDuration { get; set; } = 100;
         public int FullscreenBackgroundFadeInDuration { get; set; } = 250;
         public int FullscreenBackgroundFadeOutDuration { get; set; } = 150;
+
+        public int SlideshowInterval { get; set; } = 5000;
+        public bool SlideshowShuffle { get; set; } = false;
+        public List<string> SlideshowTransitions { get; set; } = [Transitions.DefaultTransition];
+        public List<TransitionConfig>? CustomTransitions { get; set; }
+
         public bool ZoomRelativeToWindow { get; set; } = true;
         public ZoomAnchorOption ZoomAnchor { get; set; } = ZoomAnchorOption.Center;
         public ZoomAnchorOption ZoomAltAnchor { get; set; } = ZoomAnchorOption.TopLeft;
@@ -154,6 +160,8 @@ namespace vimage.Common
             [Action.ToggleAlwaysOnTop] = ["L"],
             [Action.ToggleTitleBar] = [],
             [Action.ToggleFullscreen] = ["F11"],
+            [Action.ToggleSlideshow] = ["F5"],
+            [Action.ToggleSlideshowShuffle] = [],
 
             [Action.PauseAnimation] = ["SPACE"],
             [Action.PrevFrame] = ["<"],
@@ -269,6 +277,19 @@ namespace vimage.Common
                 MenuItem("Smoothing", Action.ToggleSmoothing),
                 MenuItem("AlwaysOnTop", Action.ToggleAlwaysOnTop),
                 MenuItem("Fullscreen", Action.ToggleFullscreen),
+                new ContextMenuItem(
+                    Translations.Get(DefaultMenuKeyPrefix + "Slideshow"),
+                    children:
+                    [
+                        MenuItem("SlideshowPlay", Action.ToggleSlideshow),
+                        MenuItem("SlideshowShuffle", Action.ToggleSlideshowShuffle),
+                        MenuSeparator(),
+                        new ContextMenuItem(
+                            "Transitions",
+                            new ActionEnum(Action.SlideshowTransitions)
+                        ),
+                    ]
+                ),
                 MenuItem("Reset", Action.ResetImage),
                 MenuSeparator(),
                 new ContextMenuItem(

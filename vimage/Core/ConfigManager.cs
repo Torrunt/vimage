@@ -20,7 +20,7 @@ namespace vimage.Core
         /// <summary>Called after the config file has been changed and reloaded.</summary>
         public event System.Action? Reloaded;
 
-        private readonly FileSystemWatcher? ConfigFileWatcher;
+        private readonly FileSystemWatcher? FileWatcher;
         private bool ReloadConfigNextTick = false;
 
         private static Task<Config>? Loading;
@@ -49,12 +49,15 @@ namespace vimage.Core
 
             if (Config.ListenForConfigChanges)
             {
-                ConfigFileWatcher = new FileSystemWatcher(AppContext.BaseDirectory, ConfigFileName)
+                FileWatcher = new FileSystemWatcher(AppContext.BaseDirectory, ConfigFileName)
                 {
-                    NotifyFilter = NotifyFilters.LastWrite,
+                    NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName,
                 };
-                ConfigFileWatcher.Changed += new FileSystemEventHandler(OnConfigChanged);
-                ConfigFileWatcher.EnableRaisingEvents = true;
+                FileWatcher.Changed += OnConfigChanged;
+                FileWatcher.Created += OnConfigChanged;
+                FileWatcher.Deleted += OnConfigChanged;
+                FileWatcher.Renamed += OnConfigChanged;
+                FileWatcher.EnableRaisingEvents = true;
             }
         }
 
@@ -101,6 +104,9 @@ namespace vimage.Core
 
         private void OnConfigChanged(object source, FileSystemEventArgs e)
         {
+            if (!File.Exists(ConfigPath))
+                return;
+
             // Wait a bit for the config file to be unlocked
             Thread.Sleep(500);
             ReloadConfigNextTick = true;

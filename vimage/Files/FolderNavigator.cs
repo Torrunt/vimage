@@ -43,6 +43,8 @@ namespace vimage.Files
 
         /// <summary>Direction of the image to start preloading (0=none, 1=next, -1=prev).</summary>
         private int PreloadDirection = 0;
+
+        private string[]? PreloadFiles;
         private readonly ImagePreloader Preloader = new();
 
         /// <summary>The max amount of images to attempt to preload (when skipping images that fail to load).</summary>
@@ -85,13 +87,30 @@ namespace vimage.Files
                 needsFile: true
             );
 
-        public override bool NeedsTick => PreloadDirection != 0;
+        private bool CanPreload =>
+            Config.PreloadNextImage && Graphics.MaxTextures >= 3 && Graphics.MaxAnimations >= 2;
+
+        public override bool NeedsTick => PreloadDirection != 0 || PreloadFiles != null;
 
         public override void LateUpdate()
         {
             // (done after the new image has been drawn)
             if (PreloadDirection != 0)
                 PreloadNextImage();
+            if (PreloadFiles is string[] files)
+            {
+                PreloadFiles = null;
+                Preloader.Preload(files);
+            }
+        }
+
+        /// <summary>Preloads the first valid image in the list (skips files that fail be load).</summary>
+        public void Preload(string[] files)
+        {
+            if (!CanPreload || files.Length == 0)
+                return;
+            PreloadDirection = 0;
+            PreloadFiles = files;
         }
 
         /// <summary>
@@ -205,6 +224,16 @@ namespace vimage.Files
             return a;
         }
 
+        /// <summary>If true; next/prev loops even if it's turned off in the config (used by Slideshow).</summary>
+        public bool AlwaysLoop { get; set; }
+
+        /// <summary>Whether there are any other images in the folder.</summary>
+        public bool HasOtherImages()
+        {
+            GetFolderContents();
+            return FolderContents.Count > 1;
+        }
+
         private void ChangeImageInDirection(int dir)
         {
             GetFolderContents();
@@ -222,7 +251,7 @@ namespace vimage.Files
                 int i = pos + dir;
                 if (i < 0 || i >= FolderContents.Count)
                 {
-                    if (!Config.LoopImageNavigation)
+                    if (!AlwaysLoop && !Config.LoopImageNavigation)
                         break;
                     i = dir > 0 ? 0 : FolderContents.Count - 1;
                 }
@@ -235,11 +264,7 @@ namespace vimage.Files
                     Context.Update();
 
                     // Preload next image?
-                    if (
-                        Config.PreloadNextImage
-                        && Graphics.MaxTextures >= 3
-                        && Graphics.MaxAnimations >= 2
-                    )
+                    if (CanPreload)
                         PreloadDirection = dir;
                     return;
                 }
@@ -254,6 +279,40 @@ namespace vimage.Files
             }
             if (tried)
                 RestoreImage(currentFile);
+        }
+
+        /// <summary>
+        /// Changes to the first of these images (in the folder) that loads.
+        /// Returns false if none of them could be loaded.
+        /// </summary>
+        public bool ChangeToFirstLoadable(IEnumerable<string> files)
+        {
+            GetFolderContents();
+            var currentFile = Context.File;
+            var tried = false;
+            foreach (var file in files)
+            {
+                var index = IndexOfFile(FolderContents, file);
+                if (index < 0 || index == FolderPosition)
+                    continue;
+
+                tried = true;
+                if (Loader.ChangeImage(file))
+                {
+                    FolderPosition = index;
+                    Context.Update();
+                    return true;
+                }
+                if (!File.Exists(file))
+                {
+                    FolderContents.RemoveAt(index);
+                    if (index < FolderPosition)
+                        FolderPosition--;
+                }
+            }
+            if (tried)
+                RestoreImage(currentFile);
+            return false;
         }
 
         /// <summary>Go back to the original image if failed to change to another one.</summary>
