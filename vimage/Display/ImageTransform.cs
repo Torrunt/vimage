@@ -287,9 +287,6 @@ namespace vimage.Display
                 WindowManager.NextWindowPos = new Vector2i(bounds.Left, bounds.Top);
             else
                 WindowManager.CenterWithin(currentWorkingArea, ZoomedSize());
-
-            // Temporarily set always on top to bring it infront of the taskbar?
-            WindowManager.ForceAlwaysOnTopCheck(bounds, workingArea);
         }
 
         public override IEnumerable<string> GetStateArguments()
@@ -501,7 +498,6 @@ namespace vimage.Display
             CurrentZoom = value;
 
             WindowManager.Dragging = false;
-            WindowManager.UnforceAlwaysOnTop();
 
             if (WindowManager.ShowTitleBar && CurrentZoom <= originalZoom && ZoomedSize().X < 130)
                 CurrentZoom = Math.Max(130f / RealSize().X, CurrentZoom); // limit zoom if title bar is on
@@ -595,8 +591,6 @@ namespace vimage.Display
                 Window.Position.Y + (Window.Size.Y / 2)
             );
 
-            WindowManager.UnforceAlwaysOnTop();
-
             var view = View;
             view.Rotation = Angle.FromDegrees(-Rotation);
             view.Size = ViewSize();
@@ -650,13 +644,8 @@ namespace vimage.Display
             if (DisableZooming)
                 return;
 
-            WindowManager.UnforceAlwaysOnTop();
-
-            var fitToMonitorAlt = FitToMonitorAlt;
-            IntRect bounds;
-            var workingArea = MonitorUtils.GetCurrentWorkingArea(Mouse.GetPosition());
-            bounds = fitToMonitorAlt
-                ? workingArea
+            var bounds = FitToMonitorAlt
+                ? MonitorUtils.GetCurrentWorkingArea(Mouse.GetPosition())
                 : MonitorUtils.GetCurrentBounds(Mouse.GetPosition());
 
             dimension = GetLimitOption(dimension, bounds);
@@ -744,10 +733,6 @@ namespace vimage.Display
                 );
 
             WindowManager.OffsetForTitleBar();
-
-            // Temporarily set always on top to bring it infront of the taskbar?
-            if (!fitToMonitorAlt)
-                WindowManager.ForceAlwaysOnTopCheck(bounds, workingArea);
 
             // Animate the resize on the overlay if enabled
             WindowManager.SmoothZoomPending =

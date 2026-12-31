@@ -133,6 +133,7 @@ namespace vimage.Window
             );
             if (bounds != Bounds)
                 SetBounds(bounds);
+            Win32Window.SetTreatedAsFullscreen(Handle, false);
             SetTopmost(alwaysOnTop);
             Win32Window.SetClickThroughAble(Handle, clickThroughAble);
 
@@ -156,6 +157,7 @@ namespace vimage.Window
 
             if (monitor != Bounds)
                 SetBounds(monitor);
+            Win32Window.SetTreatedAsFullscreen(Handle, true);
             SetTopmost(true);
             Win32Window.SetClickThroughAble(Handle, clickThroughAble);
             SetFullscreenStyle(background, blur);

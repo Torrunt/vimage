@@ -119,7 +119,8 @@ namespace vimage.Window
 
         private const int GWL_EX_STYLE = -20;
         private const uint WS_EX_APPWINDOW = 0x00040000,
-            WS_EX_TOOLWINDOW = 0x00000080;
+            WS_EX_TOOLWINDOW = 0x00000080,
+            WS_EX_TOPMOST = 0x00000008;
 
         [DllImport("user32.dll")]
         static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
@@ -334,17 +335,92 @@ namespace vimage.Window
             window.Size = clientSize;
         }
 
+        [LibraryImport("user32.dll")]
+        private static partial IntPtr GetForegroundWindow();
+
+        [LibraryImport("user32.dll")]
+        private static partial uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+
+        /// <summary>Whether one of vimage's windows (image or context menu) is focused.</summary>
+        public static bool? IsForegroundProcess(IntPtr hWnd)
+        {
+            var foreground = GetForegroundWindow();
+            if (foreground == hWnd)
+                return true;
+            if (foreground == IntPtr.Zero)
+                return null;
+            GetWindowThreadProcessId(foreground, out var processId);
+            return processId == Environment.ProcessId;
+        }
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+        private static extern unsafe int GetClassNameW(IntPtr hWnd, char* className, int maxCount);
+
+        [LibraryImport(
+            "user32.dll",
+            EntryPoint = "SetPropW",
+            StringMarshalling = StringMarshalling.Utf16
+        )]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool SetProp(IntPtr hWnd, string name, IntPtr data);
+
+        [LibraryImport(
+            "user32.dll",
+            EntryPoint = "RemovePropW",
+            StringMarshalling = StringMarshalling.Utf16
+        )]
+        private static partial IntPtr RemoveProp(IntPtr hWnd, string name);
+
+        /// <summary>
+        /// Whether Windows treats the window as fullscreen when it covers the whole monitor.
+        /// This affects whether the taskbar is shown above or below the window.
+        /// </summary>
+        public static void SetTreatedAsFullscreen(IntPtr hWnd, bool enabled)
+        {
+            const string property = "NonRudeHWND";
+            if (enabled)
+                RemoveProp(hWnd, property);
+            else
+                SetProp(hWnd, property, 1);
+        }
+
+        /// <summary>Whether the taskbar (of any monitor) is above the window in the z-order.</summary>
+        public static unsafe bool IsBelowTaskbar(IntPtr hWnd)
+        {
+            const int maxLength = 32;
+            var buffer = stackalloc char[maxLength];
+            var above = GetWindow(hWnd, GW_HWNDPREV);
+            while (above != IntPtr.Zero)
+            {
+                var className = new ReadOnlySpan<char>(
+                    buffer,
+                    GetClassNameW(above, buffer, maxLength)
+                );
+                if (className is "Shell_TrayWnd" or "Shell_SecondaryTrayWnd")
+                    return true;
+                above = GetWindow(above, GW_HWNDPREV);
+            }
+            return false;
+        }
+
+        /// <summary>Makes the window show above all other windows, or puts it back.</summary>
         public static void SetAlwaysOnTop(IntPtr hWnd, bool alwaysOnTop = true)
         {
+            const uint flags = TOPMOST_FLAGS | SWP_NOACTIVATE;
+            SetWindowPos(hWnd, new IntPtr(alwaysOnTop ? -1 : -2), 0, 0, 0, 0, flags);
             if (alwaysOnTop)
-            {
-                _ = SetWindowPos(hWnd, new IntPtr(-1), 0, 0, 0, 0, TOPMOST_FLAGS);
-            }
-            else
-            {
-                _ = SetWindowPos(hWnd, new IntPtr(1), 0, 0, 0, 0, TOPMOST_FLAGS);
-                _ = SetWindowPos(hWnd, new IntPtr(0), 0, 0, 0, 0, TOPMOST_FLAGS);
-            }
+                return;
+
+            // Don't cover the window that was just switched to
+            // (going behind an always-on-top window would make this always-on-top again)
+            var foreground = GetForegroundWindow();
+            if (
+                foreground != IntPtr.Zero
+                && foreground != hWnd
+                && GetWindow(foreground, GW_OWNER) != hWnd
+                && (GetWindowLongPtr(foreground, GWL_EX_STYLE).ToInt64() & WS_EX_TOPMOST) == 0
+            )
+                SetWindowPos(hWnd, foreground, 0, 0, 0, 0, flags);
         }
 
         // Make Window Click-through-able

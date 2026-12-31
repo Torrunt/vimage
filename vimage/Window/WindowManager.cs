@@ -29,13 +29,22 @@ namespace vimage.Window
         public event System.Action? TitleBarShown;
 
         public bool AlwaysOnTop = false;
-        private bool AlwaysOnTopForced = false;
 
         /// <summary>
-        /// If true will turn AlwaysOnTop mode on next update if the window height >= monitor height and window width is less than monitor width.
-        /// If the window is wider and taller than the monitor it will automatically be above the task bar anyway.
+        /// Keeps the window in front of the taskbar while it's focused and overlapping it or in fullscreen.
+        /// Set automatically, unlike the "Always on top" mode.
         /// </summary>
-        private bool ForceAlwaysOnTopNextTick = false;
+        private bool AboveTaskbar = false;
+
+        /// <summary>Whether the window is currently above all other windows.</summary>
+        private bool Topmost = false;
+
+        /// <summary>How long to keep checking if Windows has moved the taskbar in front again after a move or resize.</summary>
+        private const long TaskbarCheckDuration = 1000;
+        private const float TaskbarCheckInterval = 30;
+        private long LastOnScreenChangeTicks = 0;
+        private (IntRect Rect, bool OnOverlay, bool Fullscreen, bool Focused) LastOnScreen;
+
         public bool ClickThroughAble = false;
         public bool TaskbarIconVisible = true;
 
@@ -148,7 +157,6 @@ namespace vimage.Window
             AddToggleArgument("-taskbarIcon", ToggleTaskBarIconVisible);
             AddToggleArgument("-fullscreen", ToggleFullscreen);
 
-            Window.MouseMoved += OnMouseMoved;
             Window.LostFocus += OnLostFocus;
             Window.GainedFocus += OnGainedFocus;
             Context.Actions.Starting += OnActionStarting;
@@ -208,9 +216,12 @@ namespace vimage.Window
         }
 
         public override bool NeedsTick =>
-            Dragging
-            || ForceAlwaysOnTopNextTick
-            || (Overlay?.Active == true && (Overlay.Animating || !Fullscreen));
+            Dragging || (Overlay?.Active == true && (Overlay.Animating || !Fullscreen));
+
+        public override float? TimeUntilNextTick =>
+            AboveTaskbar && Environment.TickCount64 - LastOnScreenChangeTicks < TaskbarCheckDuration
+                ? TaskbarCheckInterval
+                : null;
 
         private int AnimationDuration =>
             RotateAnimating ? Config.RotateAnimationDuration : Config.ZoomAnimationDuration;
@@ -243,17 +254,7 @@ namespace vimage.Window
             return true;
         }
 
-        public override void LateUpdate()
-        {
-            if (ForceAlwaysOnTopNextTick)
-                ForceAlwaysOnTop();
-        }
-
-        private void OnMouseMoved(object? sender, MouseMoveEventArgs e)
-        {
-            if (Dragging)
-                UnforceAlwaysOnTop();
-        }
+        public override void LateUpdate() => UpdateAboveTaskbar();
 
         private void DragStart()
         {
@@ -350,9 +351,6 @@ namespace vimage.Window
                 NextWindowPos = MonitorUtils.GetCenterPosition(imageSize, bounds);
             }
 
-            // Temporarily set always on top to bring it infront of the taskbar?
-            ForceAlwaysOnTopCheck(bounds, MonitorUtils.GetCurrentWorkingArea(boundsPos));
-
             // Prevent exlusive fullscreen when image is the same size as current screen
             if (NextWindowSize.X == bounds.Width && NextWindowSize.Y == bounds.Height)
                 Win32Window.PreventExlusiveFullscreen(Window);
@@ -424,7 +422,7 @@ namespace vimage.Window
                 // Keep the window invisible until the transition has finished
                 SmoothZoomPending = false;
                 MoveHiddenWindow(NextWindowPos, NextWindowSize);
-                Overlay!.Begin(NextWindowPos, NextWindowSize, AlwaysOnTop, clickThroughAble: true);
+                Overlay!.Begin(NextWindowPos, NextWindowSize, Topmost, clickThroughAble: true);
                 Overlay.Transition = transition;
                 Overlay.Reveal();
                 LastSmoothZoomTicks = 0;
@@ -546,7 +544,7 @@ namespace vimage.Window
         private void FinishExitingFullscreen()
         {
             ExitingFullscreen = false;
-            Overlay?.ExitFullscreen(AlwaysOnTop);
+            Overlay?.ExitFullscreen(Topmost);
             Overlay?.SetClickThroughAble(ClickThroughAble);
             Win32Window.SetClickThroughAble(Window.NativeHandle, ClickThroughAble);
 
@@ -575,7 +573,7 @@ namespace vimage.Window
         private void BeginSmoothZoom(float rotation = 0)
         {
             UpdateOverlay();
-            Overlay!.Begin(Window.Position, Window.Size, AlwaysOnTop, ClickThroughAble);
+            Overlay!.Begin(Window.Position, Window.Size, Topmost, ClickThroughAble);
             if (rotation != 0)
                 Overlay.RotateFrom(rotation);
 
@@ -796,58 +794,61 @@ namespace vimage.Window
                 return AlwaysOnTop;
 
             AlwaysOnTop = val == -1 ? !AlwaysOnTop : val == 1;
-            AlwaysOnTopForced = false;
-            Win32Window.SetAlwaysOnTop(Window.NativeHandle, AlwaysOnTop);
+            UpdateTopmost();
 
             return AlwaysOnTop;
         }
 
-        private void ForceAlwaysOnTop()
+        /// <summary>Brings the image in front of the taskbar while it's focused and overlapping it.</summary>
+        private void UpdateAboveTaskbar()
         {
-            ForceAlwaysOnTopNextTick = false;
-            AlwaysOnTop = true;
-            AlwaysOnTopForced = true;
-            Win32Window.SetAlwaysOnTop(Window.NativeHandle);
-        }
-
-        /// <summary>Turns Always On Top off if it was forced.</summary>
-        public void UnforceAlwaysOnTop()
-        {
-            ForceAlwaysOnTopNextTick = false;
-
-            if (!AlwaysOnTopForced)
+            // Focus is changing between windows
+            if (Win32Window.IsForegroundProcess(Window.NativeHandle) is not bool focused)
                 return;
 
-            AlwaysOnTop = false;
-            AlwaysOnTopForced = false;
-            Win32Window.SetAlwaysOnTop(Window.NativeHandle, false);
+            var onScreen = (Rect: GetOnScreenRect(), Overlay?.Active == true, Fullscreen, focused);
+            if (onScreen != LastOnScreen)
+            {
+                LastOnScreen = onScreen;
+                LastOnScreenChangeTicks = Environment.TickCount64;
+            }
+            else if (Environment.TickCount64 - LastOnScreenChangeTicks > TaskbarCheckDuration)
+                return;
+
+            AboveTaskbar = focused && (Fullscreen || MonitorUtils.OverlapsTaskbar(onScreen.Rect));
+            UpdateTopmost();
+
+            if (AboveTaskbar && Win32Window.IsBelowTaskbar(Window.NativeHandle))
+                ApplyTopmost();
         }
 
-        public void ForceAlwaysOnTopCheck(IntRect bounds, IntRect workingArea)
+        private void UpdateTopmost()
         {
-            if (
-                NextWindowSize.Y >= bounds.Height
-                && NextWindowSize.X < bounds.Width
-                && (
-                    (
-                        bounds.Height != workingArea.Height
-                        && (
-                            NextWindowPos.Y + NextWindowSize.Y
-                                >= workingArea.Top + workingArea.Height
-                            || NextWindowPos.Y <= workingArea.Top
-                        )
-                    )
-                    || (
-                        bounds.Width != workingArea.Width
-                        && (
-                            NextWindowPos.X <= workingArea.Left
-                            || NextWindowPos.X + NextWindowSize.X
-                                >= workingArea.Left + workingArea.Width
-                        )
-                    )
-                )
-            )
-                ForceAlwaysOnTopNextTick = true;
+            var topmost = AlwaysOnTop || AboveTaskbar;
+            if (Topmost == topmost)
+                return;
+            Topmost = topmost;
+            ApplyTopmost();
+        }
+
+        private void ApplyTopmost()
+        {
+            Win32Window.SetAlwaysOnTop(Window.NativeHandle, Topmost);
+            if (Overlay?.Active == true)
+                Overlay.SetTopmost(Topmost);
+        }
+
+        /// <summary>Area of the screen covered by the image.</summary>
+        private IntRect GetOnScreenRect()
+        {
+            if (Overlay?.Active == true)
+                return new IntRect(Overlay.ImagePos, (Vector2i)Overlay.ImageSize);
+
+            var rect = Win32Window.GetWindowRect(Window.NativeHandle);
+            return new IntRect(
+                (rect.Left, rect.Top),
+                (rect.Right - rect.Left, rect.Bottom - rect.Top)
+            );
         }
 
         public bool ToggleClickThroughAble(int val = -1)

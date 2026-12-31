@@ -71,6 +71,28 @@ namespace vimage.Window
                 : new IntRect();
         }
 
+        /// <summary>Whether the rectangle overlaps the taskbar of any monitor.</summary>
+        public static bool OverlapsTaskbar(IntRect rect)
+        {
+            var area = new System.Drawing.Rectangle(
+                rect.Position.X,
+                rect.Position.Y,
+                rect.Size.X,
+                rect.Size.Y
+            );
+            foreach (var screen in System.Windows.Forms.Screen.AllScreens)
+            {
+                var onScreen = System.Drawing.Rectangle.Intersect(area, screen.Bounds);
+                if (
+                    onScreen.Width > 0
+                    && onScreen.Height > 0
+                    && !screen.WorkingArea.Contains(onScreen)
+                )
+                    return true;
+            }
+            return false;
+        }
+
         /// <summary>Get the area covered by all the monitors the rectangle overlaps (or the closest monitor if none).</summary>
         public static IntRect GetBoundsOverlapping(IntRect rect)
         {
