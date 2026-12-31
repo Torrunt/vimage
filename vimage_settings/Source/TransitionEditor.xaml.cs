@@ -142,11 +142,13 @@ namespace vimage_settings
             [
                 .. Items.Where(t => selected.Contains(t.Id)).Select(t => t.Id),
             ];
-            if (!Items.Any(t => t.Id == Config.NextImageTransition))
-                Config.NextImageTransition = "";
-            if (!Items.Any(t => t.Id == Config.PrevImageTransition))
-                Config.PrevImageTransition = "";
+            Config.OpenTransition = BlankIfDeleted(Config.OpenTransition);
+            Config.CloseTransition = BlankIfDeleted(Config.CloseTransition);
+            Config.NextImageTransition = BlankIfDeleted(Config.NextImageTransition);
+            Config.PrevImageTransition = BlankIfDeleted(Config.PrevImageTransition);
             DialogResult = true;
+
+            string BlankIfDeleted(string id) => Items.Any(t => t.Id == id) ? id : "";
         }
 
         private void Reset_Click(object sender, RoutedEventArgs e) => Load(Transitions.Defaults());

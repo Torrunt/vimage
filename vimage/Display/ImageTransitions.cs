@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using SFML.Graphics;
 using vimage.Common;
 using vimage.Core;
@@ -7,7 +8,7 @@ using vimage.Window;
 
 namespace vimage.Display
 {
-    /// <summary>Plays a transition when changing to the next/previous image outside of slideshows.</summary>
+    /// <summary>Plays a transition when opening, closing and changing to the next/previous image outside of slideshows.</summary>
     internal sealed class ImageTransitions(
         ViewerContext context,
         WindowManager windowManager,
@@ -61,9 +62,11 @@ namespace vimage.Display
             if (Slideshow.Active || !WindowManager.Opened)
                 return;
 
-            var transition = GetTransition(
-                direction > 0 ? Config.NextImageTransition : Config.PrevImageTransition
-            );
+            var (id, duration) =
+                direction > 0
+                    ? (Config.NextImageTransition, Config.NextImageTransitionDuration)
+                    : (Config.PrevImageTransition, Config.PrevImageTransitionDuration);
+            var transition = GetTransition(id);
             if (
                 transition is not { Duration: > 0 }
                 || !WindowManager.CanPlayImageTransition
@@ -76,7 +79,7 @@ namespace vimage.Display
 
             var overlay = WindowManager.BeginImageTransition();
             overlay.CaptureForTransition(Transition, image, Transform.View, Appearance.ClearColour);
-            Transition.Start(transition, Iteration++);
+            Transition.Start(transition, Iteration++, duration);
             overlay.Transition = Transition;
             Playing = true;
         }
@@ -85,6 +88,51 @@ namespace vimage.Display
         {
             if (Playing)
                 Transition.Stop();
+        }
+
+        /// <summary>Starts the open transition. Returns null if there isn't one (or it can't be used).</summary>
+        public SlideTransition? StartOpening()
+        {
+            if (
+                GetTransition(Config.OpenTransition) is not { Incoming.Duration: > 0 } transition
+                || !WindowManager.CanPlayImageTransition
+            )
+                return null;
+            Transition.StartOpening(transition, Config.OpenAnimationDuration);
+            Playing = true;
+            return Transition;
+        }
+
+        /// <summary>Plays the close transition (if there is one). Blocks until it has finished.</summary>
+        public void AwaitClosing()
+        {
+            if (
+                GetTransition(Config.CloseTransition) is not { Outgoing.Duration: > 0 } transition
+                || !WindowManager.CanPlayImageTransition
+                || Context.Image is not IDrawable image
+            )
+                return;
+
+            var overlay = WindowManager.BeginImageTransition();
+            // (keep using the slideshow's if it's playing, so its image doesn't jump)
+            var closing = overlay.Transition ??= Transition;
+            overlay.CaptureForTransition(closing, image, Transform.View, Appearance.ClearColour);
+            overlay.SetImageRect(overlay.ImagePos, overlay.ImageSize, false);
+            closing.StartClosing(transition, Config.CloseAnimationDuration);
+            if (Config.FullscreenBackgroundFade)
+                overlay.FadeBackground(0);
+
+            var clock = Stopwatch.StartNew();
+            while (!closing.Finished || overlay.Animating)
+            {
+                FramePacer.WaitForNextFrame(Window.NativeHandle);
+                overlay.DispatchEvents();
+                var deltaTime = (float)clock.Elapsed.TotalMilliseconds;
+                clock.Restart();
+                closing.Update(Math.Min(deltaTime, SlideTransition.MaxStep));
+                overlay.Animate(0, deltaTime);
+                Context.Redraw();
+            }
         }
 
         private Transition? GetTransition(string id) =>

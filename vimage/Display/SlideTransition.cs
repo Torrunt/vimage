@@ -73,7 +73,15 @@ namespace vimage.Display
 
         private Transition? Current;
         private float Time = 0;
+        private float EndTime = 0;
+        private float Speed = 1;
         private int Iteration = 0;
+
+        /// <summary>If true; there's no image coming in (vimage is closing).</summary>
+        private bool Closing = false;
+
+        /// <summary>Whether the transition has reached the end (when closing it stays there, so the image doesn't reappear).</summary>
+        public bool Finished => Current == null || Time >= EndTime;
 
         /// <summary>Whether the image needs to be drawn by this (instead of being drawn normally).</summary>
         public bool Active => Current != null || Showing != null;
@@ -107,16 +115,51 @@ namespace vimage.Display
         }
 
         /// <summary>Starts transitioning from the captured image to the current one.</summary>
-        public void Start(Transition transition, int iteration)
+        /// <param name="duration">Milliseconds it should take (null = the transition's own duration).</param>
+        public void Start(Transition transition, int iteration, int? duration = null)
         {
-            if (Outgoing == null || transition.Duration <= 0)
+            if (Outgoing == null)
+                Stop();
+            else
+                Play(transition, 0, transition.Duration, duration, iteration);
+        }
+
+        /// <summary>Starts bringing in the current image with nothing going out (when vimage opens).</summary>
+        public void StartOpening(Transition transition, int? duration)
+        {
+            Outgoing = null;
+            if (transition.Incoming is { } layer)
+                Play(transition, layer.Delay, layer.End, duration);
+        }
+
+        /// <summary>Starts taking out the captured image with nothing coming in (when vimage closes).</summary>
+        public void StartClosing(Transition transition, int? duration)
+        {
+            if (Outgoing == null || transition.Outgoing is not { } layer)
+                return;
+            Play(transition, layer.Delay, layer.End, duration);
+            Closing = true;
+        }
+
+        private void Play(
+            Transition transition,
+            float start,
+            float end,
+            int? duration,
+            int iteration = 0
+        )
+        {
+            if (end <= start)
             {
                 Stop();
                 return;
             }
             Current = transition;
-            Time = 0;
+            Time = start;
+            EndTime = end;
+            Speed = duration is int ms ? (end - start) / Math.Max(1, ms) : 1;
             Iteration = iteration;
+            Closing = false;
         }
 
         /// <summary>Starts the current image's showing animation.</summary>
@@ -135,9 +178,9 @@ namespace vimage.Display
             }
             if (Current != null)
             {
-                Time += deltaTime;
+                Time += deltaTime * Speed;
                 Outgoing?.Showing?.Time += deltaTime;
-                if (Time >= Current.Duration)
+                if (Finished && !Closing)
                     Stop();
                 redraw = true;
             }
@@ -165,6 +208,13 @@ namespace vimage.Display
                 return;
 
             var size = target.Size;
+            if (Closing && Current != null)
+            {
+                UseScreenView(target);
+                DrawOutgoing(target);
+                return;
+            }
+
             var showing = Showing?.Evaluate() ?? LayerState.Visible;
             var incomingDrawnRect = TransformRect(incomingRect, showing.Transform, size);
 
@@ -188,57 +238,44 @@ namespace vimage.Display
             drawIncoming(IncomingTexture, incomingDrawnRect);
             IncomingTexture.Display();
 
+            UseScreenView(target);
+
+            var outgoingOnTop = Current?.OutgoingOnTop == true;
+            if (!outgoingOnTop)
+                DrawOutgoing(target);
+            DrawLayer(
+                target,
+                IncomingSprite!,
+                incomingRect,
+                incomingDrawnRect,
+                Current?.Incoming?.Evaluate(Time, Iteration) ?? LayerState.Visible,
+                new RemainingShowing(default, new Vector2f(1, 1), showing)
+            );
+            if (outgoingOnTop)
+                DrawOutgoing(target);
+        }
+
+        /// <summary>Draws the previous image (if there is one).</summary>
+        private void DrawOutgoing(RenderWindow target)
+        {
+            if (Current == null || Outgoing == null)
+                return;
+            DrawLayer(
+                target,
+                OutgoingSprite!,
+                Outgoing.Rect,
+                Outgoing.DrawnRect,
+                Current.Outgoing?.Evaluate(Time, Iteration) ?? LayerState.Visible,
+                Outgoing.GetRemainingShowing(target.Size)
+            );
+        }
+
+        private void UseScreenView(RenderWindow target)
+        {
+            var size = target.Size;
             ScreenView.Center = new Vector2f(size.X / 2f, size.Y / 2f);
             ScreenView.Size = (Vector2f)size;
             target.SetView(ScreenView);
-
-            var incomingRemaining = new RemainingShowing(default, new Vector2f(1, 1), showing);
-            if (Current == null || Outgoing == null)
-            {
-                DrawLayer(
-                    target,
-                    IncomingSprite!,
-                    incomingRect,
-                    incomingDrawnRect,
-                    LayerState.Visible,
-                    incomingRemaining
-                );
-                return;
-            }
-
-            var incoming = Current.Incoming?.Evaluate(Time, Iteration) ?? LayerState.Visible;
-            var outgoing = Current.Outgoing?.Evaluate(Time, Iteration) ?? LayerState.Visible;
-            var outgoingRemaining = Outgoing.GetRemainingShowing(size);
-
-            if (Current.OutgoingOnTop)
-            {
-                DrawIncoming();
-                DrawOutgoing();
-            }
-            else
-            {
-                DrawOutgoing();
-                DrawIncoming();
-            }
-
-            void DrawIncoming() =>
-                DrawLayer(
-                    target,
-                    IncomingSprite!,
-                    incomingRect,
-                    incomingDrawnRect,
-                    incoming,
-                    incomingRemaining
-                );
-            void DrawOutgoing() =>
-                DrawLayer(
-                    target,
-                    OutgoingSprite!,
-                    Outgoing.Rect,
-                    Outgoing.DrawnRect,
-                    outgoing,
-                    outgoingRemaining
-                );
         }
 
         private readonly record struct RemainingShowing(

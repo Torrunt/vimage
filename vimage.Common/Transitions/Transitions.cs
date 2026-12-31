@@ -69,6 +69,7 @@ namespace vimage.Common
                     Incoming = FadeIn(300, "ease-out", delay: 300),
                     Outgoing = FadeOut(300, "ease-in"),
                 },
+                new() { Id = "fade-out", Outgoing = FadeOut(500) },
                 Slide("slide-left", x: 100, outX: -100),
                 Slide("slide-right", x: -100, outX: 100),
                 Slide("slide-up", y: 100, outY: -100),
@@ -90,6 +91,16 @@ namespace vimage.Common
                             Opacity = 0,
                             Scale = 115,
                         }
+                    ),
+                },
+                new()
+                {
+                    Id = "grow",
+                    Incoming = Layer(250, "0.16, 1, 0.3, 1", new KeyframeConfig { Scale = 0 }),
+                    Outgoing = Layer(
+                        100,
+                        "0.16, 1, 0.3, 1",
+                        new KeyframeConfig { At = 100, Scale = 0 }
                     ),
                 },
                 new()

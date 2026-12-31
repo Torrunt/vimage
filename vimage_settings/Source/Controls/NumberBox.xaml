@@ -19,6 +19,14 @@
                 PreviewKeyDown="Input_PreviewKeyDown"
                 LostKeyboardFocus="Input_LostKeyboardFocus"
                 PreviewMouseWheel="Input_PreviewMouseWheel"
+                TextChanged="Input_TextChanged"
+            />
+            <TextBlock
+                x:Name="Placeholder"
+                VerticalAlignment="Center"
+                Margin="12,0,0,1"
+                IsHitTestVisible="False"
+                Foreground="{DynamicResource TextFillColorDisabledBrush}"
             />
             <TextBlock
                 x:Name="SuffixText"

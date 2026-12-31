@@ -75,7 +75,6 @@ namespace vimage.Common
         public bool ZoomAnimation { get; set; } = true;
         public bool FitToMonitorAnimation { get; set; } = true;
         public bool RotateAnimation { get; set; } = false;
-        public bool OpenCloseAnimation { get; set; } = false;
         public bool Fullscreen { get; set; } = false;
         public string FullscreenBackgroundColour { get; set; } = "#B4000000";
         public bool FullscreenBackgroundBlur { get; set; } = false;
@@ -100,10 +99,19 @@ namespace vimage.Common
         public int ZoomSpeedFast { get; set; } = 10;
         public int ZoomAnimationDuration { get; set; } = 150;
         public int RotateAnimationDuration { get; set; } = 200;
-        public int OpenAnimationDuration { get; set; } = 250;
-        public int CloseAnimationDuration { get; set; } = 100;
+
         public string NextImageTransition { get; set; } = "";
+        public int? NextImageTransitionDuration { get; set; }
         public string PrevImageTransition { get; set; } = "";
+        public int? PrevImageTransitionDuration { get; set; }
+        public string OpenTransition { get; set; } = "";
+        public string CloseTransition { get; set; } = "";
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+        public int? OpenAnimationDuration { get; set; } = 250;
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+        public int? CloseAnimationDuration { get; set; } = 100;
 
         public int FullscreenBackgroundFadeInDuration { get; set; } = 250;
         public int FullscreenBackgroundFadeOutDuration { get; set; } = 150;

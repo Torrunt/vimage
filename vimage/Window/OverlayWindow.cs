@@ -270,14 +270,6 @@ namespace vimage.Window
         /// <summary>Animates the image rotating to its new rotation.</summary>
         public void RotateFrom(float degrees) => DrawnRotation -= degrees;
 
-        /// <summary>Sets where the image is currently drawn (used for animation).</summary>
-        public void SetDrawnRect(Vector2f pos, Vector2f size)
-        {
-            DrawnPos = pos;
-            DrawnSize = size;
-            LastDrawnRect = ImageRect;
-        }
-
         public float BackgroundFadeInDuration { get; set; } = 250f;
         public float BackgroundFadeOutDuration { get; set; } = 100f;
 
