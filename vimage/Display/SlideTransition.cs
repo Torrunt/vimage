@@ -56,8 +56,8 @@ namespace vimage.Display
             {
                 var now = Showing?.Evaluate() ?? Captured;
                 var offset =
-                    GetPixelOffset(now.Transform, Rect, size)
-                    - GetPixelOffset(Captured.Transform, Rect, size);
+                    GetPixelOffset(now.Transform, (Vector2f)Rect.Size, size)
+                    - GetPixelOffset(Captured.Transform, (Vector2f)Rect.Size, size);
                 var scale = new Vector2f(
                     Ratio(now.Transform.ScaleX, Captured.Transform.ScaleX),
                     Ratio(now.Transform.ScaleY, Captured.Transform.ScaleY)
@@ -65,6 +65,17 @@ namespace vimage.Display
                 return new RemainingShowing(offset, scale, now);
 
                 static float Ratio(float a, float b) => b == 0 ? 1 : MathF.Abs(a / b);
+            }
+
+            /// <summary>Where the image is on the screen (not including the transition).</summary>
+            public Edges GetScreenEdges(RemainingShowing remaining)
+            {
+                var size = new Vector2f(
+                    DrawnRect.Width * remaining.Scale.X,
+                    DrawnRect.Height * remaining.Scale.Y
+                );
+                var center = DrawnRect.Position + (DrawnRect.Size / 2f) + remaining.Offset;
+                return ToEdges(new FloatRect(center - (size / 2f), size));
             }
         }
 
@@ -211,7 +222,8 @@ namespace vimage.Display
             if (Closing && Current != null)
             {
                 UseScreenView(target);
-                DrawOutgoing(target);
+                var remaining = Outgoing?.GetRemainingShowing(size) ?? default;
+                DrawOutgoing(target, Outgoing?.GetScreenEdges(remaining) ?? default);
                 return;
             }
 
@@ -240,33 +252,41 @@ namespace vimage.Display
 
             UseScreenView(target);
 
+            // Both layers are animated relative to the area of both images (so different sized images stay lined up)
+            var area = ToEdges(incomingDrawnRect);
+            if (Current != null && Outgoing != null)
+                area = area.Union(Outgoing.GetScreenEdges(Outgoing.GetRemainingShowing(size)));
+
             var outgoingOnTop = Current?.OutgoingOnTop == true;
             if (!outgoingOnTop)
-                DrawOutgoing(target);
+                DrawOutgoing(target, area);
             DrawLayer(
                 target,
                 IncomingSprite!,
-                incomingRect,
+                area,
                 incomingDrawnRect,
+                Current?.CropsBoth == true ? area : ToEdges(incomingDrawnRect),
                 Current?.Incoming?.Evaluate(Time, Iteration) ?? LayerState.Visible,
                 new RemainingShowing(default, new Vector2f(1, 1), showing)
             );
             if (outgoingOnTop)
-                DrawOutgoing(target);
+                DrawOutgoing(target, area);
         }
 
         /// <summary>Draws the previous image (if there is one).</summary>
-        private void DrawOutgoing(RenderWindow target)
+        private void DrawOutgoing(RenderWindow target, Edges area)
         {
             if (Current == null || Outgoing == null)
                 return;
+            var remaining = Outgoing.GetRemainingShowing(target.Size);
             DrawLayer(
                 target,
                 OutgoingSprite!,
-                Outgoing.Rect,
+                area,
                 Outgoing.DrawnRect,
+                Current.CropsBoth ? area : Outgoing.GetScreenEdges(remaining),
                 Current.Outgoing?.Evaluate(Time, Iteration) ?? LayerState.Visible,
-                Outgoing.GetRemainingShowing(target.Size)
+                remaining
             );
         }
 
@@ -284,11 +304,14 @@ namespace vimage.Display
             LayerState State
         );
 
+        /// <param name="area">What moving by a percentage of the image is relative to (on the screen).</param>
+        /// <param name="cropArea">What cropping by a percentage of the image is relative to (on the screen).</param>
         private static void DrawLayer(
             RenderWindow target,
             Sprite sprite,
-            IntRect rect,
+            Edges area,
             FloatRect drawnRect,
+            Edges cropArea,
             LayerState state,
             RemainingShowing remaining
         )
@@ -300,7 +323,9 @@ namespace vimage.Display
             var size = target.Size;
             var transform = state.Transform;
             var center = drawnRect.Position + (drawnRect.Size / 2f);
-            var offset = GetPixelOffset(transform, rect, size) + remaining.Offset;
+            var offset =
+                GetPixelOffset(transform, new Vector2f(area.Width, area.Height), size)
+                + remaining.Offset;
             var scale = new Vector2f(
                 transform.ScaleX * remaining.Scale.X,
                 transform.ScaleY * remaining.Scale.Y
@@ -311,7 +336,7 @@ namespace vimage.Display
             if (scale.X == 1 && scale.Y == 1 && rotate == 0)
                 offset = new Vector2f(MathF.Round(offset.X), MathF.Round(offset.Y));
 
-            var visible = GetVisibleRect(size, drawnRect, state.Crop, remaining);
+            var visible = GetVisibleRect(size, cropArea, drawnRect, state.Crop, remaining);
             if (visible.Size.X <= 0 || visible.Size.Y <= 0)
                 return;
             sprite.TextureRect = visible;
@@ -332,6 +357,7 @@ namespace vimage.Display
         /// <summary>The part of a layer's texture to draw (if it's using a crop transition).</summary>
         private static IntRect GetVisibleRect(
             Vector2u size,
+            Edges cropArea,
             FloatRect drawnRect,
             CropValue crop,
             RemainingShowing remaining
@@ -341,20 +367,10 @@ namespace vimage.Display
             if (crop == default && remaining.State.Crop == default)
                 return full;
 
-            var image = new Edges(
-                drawnRect.Left,
-                drawnRect.Top,
-                drawnRect.Left + drawnRect.Width,
-                drawnRect.Top + drawnRect.Height
-            );
+            var image = ToEdges(drawnRect);
             var center = drawnRect.Position + (drawnRect.Size / 2f);
-            var screen = new Edges(
-                ToTexture(0, center.X, remaining.Offset.X, remaining.Scale.X),
-                ToTexture(0, center.Y, remaining.Offset.Y, remaining.Scale.Y),
-                ToTexture(size.X, center.X, remaining.Offset.X, remaining.Scale.X),
-                ToTexture(size.Y, center.Y, remaining.Offset.Y, remaining.Scale.Y)
-            );
-            var visible = crop.Apply(image, screen)
+            var screen = ToTextureEdges(new Edges(0, 0, size.X, size.Y));
+            var visible = crop.Apply(ToTextureEdges(cropArea), screen)
                 .Intersect(remaining.State.Crop.Apply(image, screen))
                 .Intersect(new Edges(0, 0, size.X, size.Y));
             if (visible.IsEmpty)
@@ -371,18 +387,29 @@ namespace vimage.Display
             );
             return new IntRect(topLeft, bottomRight - topLeft);
 
+            Edges ToTextureEdges(Edges edges) =>
+                new(
+                    ToTexture(edges.Left, center.X, remaining.Offset.X, remaining.Scale.X),
+                    ToTexture(edges.Top, center.Y, remaining.Offset.Y, remaining.Scale.Y),
+                    ToTexture(edges.Right, center.X, remaining.Offset.X, remaining.Scale.X),
+                    ToTexture(edges.Bottom, center.Y, remaining.Offset.Y, remaining.Scale.Y)
+                );
+
             static float ToTexture(float position, float center, float offset, float scale) =>
                 scale == 0 ? position : ((position - center - offset) / scale) + center;
         }
 
+        private static Edges ToEdges(FloatRect rect) =>
+            new(rect.Left, rect.Top, rect.Left + rect.Width, rect.Top + rect.Height);
+
         private static Vector2f GetPixelOffset(
             TransformValue transform,
-            IntRect rect,
+            Vector2f imageSize,
             Vector2u size
         ) =>
             new(
-                transform.X.ToPixels(rect.Size.X, size.X),
-                transform.Y.ToPixels(rect.Size.Y, size.Y)
+                transform.X.ToPixels(imageSize.X, size.X),
+                transform.Y.ToPixels(imageSize.Y, size.Y)
             );
 
         /// <summary>Where an image is drawn when it's moved/scaled by a transform (around its center).</summary>
@@ -402,7 +429,7 @@ namespace vimage.Display
             var center =
                 (Vector2f)rect.Position
                 + ((Vector2f)rect.Size / 2f)
-                + GetPixelOffset(transform, rect, size);
+                + GetPixelOffset(transform, (Vector2f)rect.Size, size);
             return new FloatRect(center - (scaled / 2f), scaled);
         }
 

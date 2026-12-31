@@ -116,20 +116,11 @@ namespace vimage.Common
                 new()
                 {
                     Id = "wipe",
-                    Incoming = Layer(
-                        700,
-                        "ease-in-out",
-                        new KeyframeConfig { CropRight = 100, CropXUnit = LengthUnit.Screen }
-                    ),
+                    Incoming = Layer(700, "ease-in-out", new KeyframeConfig { CropRight = 100 }),
                     Outgoing = Layer(
                         700,
                         "ease-in-out",
-                        new KeyframeConfig
-                        {
-                            At = 100,
-                            CropLeft = 100,
-                            CropXUnit = LengthUnit.Screen,
-                        }
+                        new KeyframeConfig { At = 100, CropLeft = 100 }
                     ),
                 },
                 new()
@@ -138,12 +129,7 @@ namespace vimage.Common
                     Incoming = Layer(
                         700,
                         "ease-in-out",
-                        new KeyframeConfig
-                        {
-                            CropLeft = 50,
-                            CropRight = 50,
-                            CropXUnit = LengthUnit.Screen,
-                        }
+                        new KeyframeConfig { CropLeft = 50, CropRight = 50 }
                     ),
                     Outgoing = FadeOut(700, "0.7, 0, 1, 1"),
                 },
@@ -157,10 +143,8 @@ namespace vimage.Common
                         {
                             CropLeft = 50,
                             CropRight = 50,
-                            CropXUnit = LengthUnit.Screen,
                             CropTop = 50,
                             CropBottom = 50,
-                            CropYUnit = LengthUnit.Screen,
                         }
                     ),
                     Outgoing = FadeOut(700, "0.7, 0, 1, 1"),

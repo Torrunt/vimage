@@ -2,7 +2,11 @@ using System.Text.Json.Serialization;
 
 namespace vimage.Common
 {
-    /// <summary>Percentage of either the image or the screen's width/height.</summary>
+    /// <summary>
+    /// Percentage of either the image or the screen's width/height.
+    /// During a transition, "Image" is the area covering both images, so that different sized images stay lined up.
+    /// If only one of the images is cropped, its crop is relative to just that image.
+    /// </summary>
     [JsonConverter(typeof(JsonStringEnumConverter<LengthUnit>))]
     public enum LengthUnit
     {
@@ -60,6 +64,23 @@ namespace vimage.Common
     public readonly record struct Edges(float Left, float Top, float Right, float Bottom)
     {
         public bool IsEmpty => Right <= Left || Bottom <= Top;
+        public float Width => Right - Left;
+        public float Height => Bottom - Top;
+
+        /// <summary>The smallest rectangle that contains both.</summary>
+        public Edges Union(Edges other)
+        {
+            if (IsEmpty)
+                return other;
+            if (other.IsEmpty)
+                return this;
+            return new(
+                Math.Min(Left, other.Left),
+                Math.Min(Top, other.Top),
+                Math.Max(Right, other.Right),
+                Math.Max(Bottom, other.Bottom)
+            );
+        }
 
         public Edges Intersect(Edges other) =>
             new(
@@ -144,6 +165,11 @@ namespace vimage.Common
         public AlternateMode Alternate { get; } = alternate;
 
         public float End => Delay + Duration;
+
+        public bool HasCrop { get; } =
+            keyframes.Any(k =>
+                (k.CropLeft ?? k.CropTop ?? k.CropRight ?? k.CropBottom) is not null
+            );
 
         private readonly Track<float> Opacity = new(keyframes, k => k.Opacity, 1, easing);
         private readonly Track<Length> MoveX = new(keyframes, k => k.X, default, easing);
@@ -283,6 +309,9 @@ namespace vimage.Common
 
         /// <summary>If true; the previous image is drawn on top of the next one.</summary>
         public bool OutgoingOnTop { get; } = outgoingOnTop;
+
+        /// <summary>Whether both images are cropped.</summary>
+        public bool CropsBoth { get; } = incoming?.HasCrop == true && outgoing?.HasCrop == true;
 
         /// <summary>Milliseconds until the incoming and outgoing layers have finished animating.</summary>
         public float Duration { get; } = Math.Max(incoming?.End ?? 0, outgoing?.End ?? 0);
