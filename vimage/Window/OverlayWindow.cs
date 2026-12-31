@@ -30,9 +30,15 @@ namespace vimage.Window
         private Color? FullscreenBackground;
         public bool IsFullscreen => FullscreenBackground != null;
 
-        /// <summary>How visible the fullscreen background is (0-1). Eases towards BackgroundFadeTarget when animating.</summary>
         private float BackgroundFade = 1;
         private float BackgroundFadeTarget = 1;
+
+        /// <summary>How visible the fullscreen background is (0-1), eased in and out.</summary>
+        private float BackgroundOpacity =>
+            BackgroundFade * BackgroundFade * (3 - (2 * BackgroundFade));
+
+        /// <summary>The most milliseconds a single tick can move the fade along (so it doesn't jump after a slow frame, ie: when opening vimage in fullscreen).</summary>
+        private const float MaxFadeStep = 33;
 
         /// <summary>
         /// A window just below the overlay that blurs what's behind the fullscreen background.
@@ -297,13 +303,12 @@ namespace vimage.Window
                 BackgroundFadeTarget > BackgroundFade
                     ? BackgroundFadeInDuration
                     : BackgroundFadeOutDuration;
-            BackgroundFade = MathUtils.Lerp(
-                BackgroundFade,
-                BackgroundFadeTarget,
-                MathUtils.LerpFactor(fadeDuration, deltaTime)
+            var fadeStep = fadeDuration <= 0 ? 1 : Math.Min(deltaTime, MaxFadeStep) / fadeDuration;
+            BackgroundFade += Math.Clamp(
+                BackgroundFadeTarget - BackgroundFade,
+                -fadeStep,
+                fadeStep
             );
-            if (MathF.Abs(BackgroundFade - BackgroundFadeTarget) < 0.005f)
-                BackgroundFade = BackgroundFadeTarget;
 
             // Snap to the target once close enough
             if (
@@ -327,15 +332,16 @@ namespace vimage.Window
             {
                 if (FullscreenBackground is not Color bg)
                     return Color.Transparent;
-                if (BackgroundFade >= 1)
+                var opacity = BackgroundOpacity;
+                if (opacity >= 1)
                     return bg;
 
                 // Scale every channel (the window's colours are premultiplied by alpha)
                 return new Color(
-                    (byte)(bg.R * BackgroundFade),
-                    (byte)(bg.G * BackgroundFade),
-                    (byte)(bg.B * BackgroundFade),
-                    (byte)(bg.A * BackgroundFade)
+                    (byte)(bg.R * opacity),
+                    (byte)(bg.G * opacity),
+                    (byte)(bg.B * opacity),
+                    (byte)(bg.A * opacity)
                 );
             }
         }
@@ -383,7 +389,7 @@ namespace vimage.Window
 
             // Fade the blur along with the background colour
             if (IsFullscreen && BlurEnabled && Revealed)
-                SetBlurOpacity(BackgroundFade);
+                SetBlurOpacity(BackgroundOpacity);
 
             Window.Display();
         }

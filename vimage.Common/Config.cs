@@ -113,7 +113,7 @@ namespace vimage.Common
         [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
         public int? CloseAnimationDuration { get; set; } = 100;
 
-        public int FullscreenBackgroundFadeInDuration { get; set; } = 250;
+        public int FullscreenBackgroundFadeInDuration { get; set; } = 200;
         public int FullscreenBackgroundFadeOutDuration { get; set; } = 150;
 
         public int SlideshowInterval { get; set; } = 5000;
