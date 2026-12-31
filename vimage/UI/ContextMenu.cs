@@ -16,6 +16,8 @@ namespace vimage.UI
         AnimatedImage,
     }
 
+    internal sealed record MenuListFunc(MenuListEntry Entry) : ActionFunc;
+
     internal sealed class ContextMenu : ContextMenuStrip
     {
         private readonly ViewerContext Context;
@@ -118,6 +120,16 @@ namespace vimage.UI
                     continue;
                 }
 
+                if (
+                    item.Func is ActionEnum { Value: var listAction }
+                    && Context.Actions.Lists.TryGetValue(listAction, out var menuList)
+                )
+                {
+                    // Replaced by a list of items (ie: the slideshow transitions)
+                    LoadListInto(list, menuList, depth);
+                    continue;
+                }
+
                 if (IsSubmenu(item))
                 {
                     // Submenu
@@ -154,6 +166,24 @@ namespace vimage.UI
             }
         }
 
+        private void LoadListInto(List<string> list, MenuList menuList, int depth)
+        {
+            var prefix = VariableAmountOfStrings(depth, ":");
+            var added = false;
+            foreach (var entry in menuList.Entries())
+            {
+                if (entry.Label == "-" || FuncByName.ContainsKey(entry.Label))
+                    continue;
+                list.Add(prefix + entry.Label);
+                FuncByName.Add(entry.Label, new MenuListFunc(entry));
+                added = true;
+            }
+
+            // Remove the separator before it if there's nothing in the list
+            if (!added && list.Count > 0 && list[^1] == prefix + "-")
+                list.RemoveAt(list.Count - 1);
+        }
+
         private static bool IsSubmenu(ContextMenuItem item) => item.Children is { Count: > 0 };
 
         /// <summary>
@@ -168,8 +198,11 @@ namespace vimage.UI
             if (IsSubmenu(item))
                 return item.Children!.Where(child => child.Name != "-").All(IsHidden);
 
-            return item.Func is ActionEnum action
-                && Context.Actions.Registered.TryGetValue(action.Value, out var handler)
+            if (item.Func is not ActionEnum action)
+                return false;
+            if (Context.Actions.Lists.TryGetValue(action.Value, out var menuList))
+                return menuList.NeedsFile;
+            return Context.Actions.Registered.TryGetValue(action.Value, out var handler)
                 && handler.NeedsFile;
         }
 
@@ -259,12 +292,58 @@ namespace vimage.UI
             }
 
             GetItemByFunc(Action.VisitWebsite)?.BackColor = System.Drawing.Color.CornflowerBlue;
+            HookDropDowns(Items);
 
             if (MenuRenderer is not null)
             {
                 StyleItems(Items);
                 ApplyTheme();
             }
+        }
+
+        /// <summary>Listens for submenus closing (so they can be kept open, see <see cref="KeepOpenItemClicked"/>).</summary>
+        private void HookDropDowns(ToolStripItemCollection items)
+        {
+            foreach (ToolStripItem item in items)
+            {
+                if (item is not ToolStripMenuItem { HasDropDownItems: true } menuItem)
+                    continue;
+                menuItem.DropDown.Closing -= DropDownClosing;
+                menuItem.DropDown.Closing += DropDownClosing;
+                HookDropDowns(menuItem.DropDownItems);
+            }
+        }
+
+        protected override void OnClosing(ToolStripDropDownClosingEventArgs e)
+        {
+            if (e.CloseReason == ToolStripDropDownCloseReason.ItemClicked && KeepOpenItemClicked())
+                e.Cancel = true;
+            base.OnClosing(e);
+        }
+
+        private void DropDownClosing(object? sender, ToolStripDropDownClosingEventArgs e)
+        {
+            if (e.CloseReason == ToolStripDropDownCloseReason.ItemClicked && KeepOpenItemClicked())
+                e.Cancel = true;
+        }
+
+        private bool KeepOpenItemClicked()
+        {
+            var mouse = Cursor.Position;
+            foreach (var (name, func) in FuncByName)
+            {
+                if (func is not MenuListFunc { Entry.KeepOpen: true })
+                    continue;
+                foreach (var item in Items.Find(name, true))
+                {
+                    if (
+                        item.Owner is { Visible: true } owner
+                        && owner.RectangleToScreen(item.Bounds).Contains(mouse)
+                    )
+                        return true;
+                }
+            }
+            return false;
         }
 
         protected override void OnHandleCreated(EventArgs e)
@@ -408,6 +487,16 @@ namespace vimage.UI
                 if (handler.IsChecked is not null)
                     GetItemByFunc(action)?.Checked = handler.IsChecked();
             }
+            foreach (var (name, func) in FuncByName)
+            {
+                if (func is not MenuListFunc listFunc)
+                    continue;
+                foreach (var item in Items.Find(name, true))
+                {
+                    if (item is ToolStripMenuItem menuItem)
+                        menuItem.Checked = listFunc.Entry.IsChecked();
+                }
+            }
         }
 
         private void ContexMenuItemClicked(object? sender, EventArgs e)
@@ -415,15 +504,22 @@ namespace vimage.UI
             if (sender is not ToolStripItem item)
                 return;
 
+            var func = FuncByName[item.Name ?? ""];
             if (
                 item is ToolStripDropDownItem toolStripDropDownItem
                 && !toolStripDropDownItem.HasDropDownItems
+                && func is not MenuListFunc { Entry.KeepOpen: true }
             )
                 Close();
 
-            var func = FuncByName[item.Name ?? ""];
             if (func is CustomAction customAction)
                 Context.Actions.DoCustomAction(customAction.Value);
+            else if (func is MenuListFunc listFunc)
+            {
+                listFunc.Entry.Run();
+                if (listFunc.Entry.KeepOpen)
+                    RefreshItems();
+            }
             else if (func is ActionEnum { Value: Action.Close })
                 Context.CloseNextTick = true;
             else if (func is ActionEnum action)

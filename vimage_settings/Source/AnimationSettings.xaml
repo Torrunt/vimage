@@ -90,45 +90,114 @@
                     Suffix="ms"
                 />
             </local:SettingsCard>
+
+            <TextBlock
+                Text="{local:Tr Animation.Section.Transitions}"
+                Style="{StaticResource SectionHeader}"
+            />
             <local:SettingsCard
-                Icon="&#xE8A7;"
-                Header="{local:Tr Animation.OpenCloseAnimation.Header}"
-                Description="{local:Tr Animation.OpenCloseAnimation.Description}"
+                Icon="&#xE786;"
+                Header="{local:Tr Animation.Transitions.Header}"
+                Description="{local:Tr Animation.Transitions.Description}"
             >
-                <CheckBox
-                    x:Name="OpenCloseAnimationCheckBox"
-                    Style="{StaticResource ToggleSwitch}"
-                    IsChecked="{Binding OpenCloseAnimation}"
+                <Button
+                    MinWidth="110"
+                    Click="EditTransitions_Click"
+                    Content="{local:Tr Slideshow.Transition.Button}"
                 />
             </local:SettingsCard>
-            <StackPanel IsEnabled="{Binding IsChecked, ElementName=OpenCloseAnimationCheckBox}">
-                <local:SettingsCard
-                    Style="{StaticResource ChildCard}"
-                    Header="{local:Tr Animation.OpenAnimationDuration.Header}"
-                    Description="{local:Tr Animation.OpenAnimationDuration.Description}"
-                >
+            <local:SettingsCard
+                Icon="&#xE8A7;"
+                Header="{local:Tr Animation.OpenTransition.Header}"
+                Description="{local:Tr Animation.OpenTransition.Description}"
+            >
+                <StackPanel Orientation="Horizontal">
+                    <ComboBox
+                        x:Name="OpenTransitionComboBox"
+                        DisplayMemberPath="Name"
+                        Width="160"
+                        Margin="0,0,8,0"
+                    />
                     <local:NumberBox
+                        x:Name="OpenDurationBox"
                         Value="{Binding OpenAnimationDuration}"
+                        Optional="True"
                         Minimum="0"
-                        Maximum="2000"
+                        Maximum="10000"
                         Increment="10"
                         Suffix="ms"
                     />
-                </local:SettingsCard>
-                <local:SettingsCard
-                    Style="{StaticResource ChildCard}"
-                    Header="{local:Tr Animation.CloseAnimationDuration.Header}"
-                    Description="{local:Tr Animation.CloseAnimationDuration.Description}"
-                >
+                </StackPanel>
+            </local:SettingsCard>
+            <local:SettingsCard
+                Icon="&#xE944;"
+                Header="{local:Tr Animation.CloseTransition.Header}"
+                Description="{local:Tr Animation.CloseTransition.Description}"
+            >
+                <StackPanel Orientation="Horizontal">
+                    <ComboBox
+                        x:Name="CloseTransitionComboBox"
+                        DisplayMemberPath="Name"
+                        Width="160"
+                        Margin="0,0,8,0"
+                    />
                     <local:NumberBox
+                        x:Name="CloseDurationBox"
                         Value="{Binding CloseAnimationDuration}"
+                        Optional="True"
                         Minimum="0"
-                        Maximum="2000"
+                        Maximum="10000"
                         Increment="10"
                         Suffix="ms"
                     />
-                </local:SettingsCard>
-            </StackPanel>
+                </StackPanel>
+            </local:SettingsCard>
+            <local:SettingsCard
+                Icon="&#xE893;"
+                Header="{local:Tr Animation.NextImageTransition.Header}"
+                Description="{local:Tr Animation.NextImageTransition.Description}"
+            >
+                <StackPanel Orientation="Horizontal">
+                    <ComboBox
+                        x:Name="NextTransitionComboBox"
+                        DisplayMemberPath="Name"
+                        Width="160"
+                        Margin="0,0,8,0"
+                    />
+                    <local:NumberBox
+                        x:Name="NextDurationBox"
+                        Value="{Binding NextImageTransitionDuration}"
+                        Optional="True"
+                        Minimum="0"
+                        Maximum="10000"
+                        Increment="10"
+                        Suffix="ms"
+                    />
+                </StackPanel>
+            </local:SettingsCard>
+            <local:SettingsCard
+                Icon="&#xE892;"
+                Header="{local:Tr Animation.PrevImageTransition.Header}"
+                Description="{local:Tr Animation.PrevImageTransition.Description}"
+            >
+                <StackPanel Orientation="Horizontal">
+                    <ComboBox
+                        x:Name="PrevTransitionComboBox"
+                        DisplayMemberPath="Name"
+                        Width="160"
+                        Margin="0,0,8,0"
+                    />
+                    <local:NumberBox
+                        x:Name="PrevDurationBox"
+                        Value="{Binding PrevImageTransitionDuration}"
+                        Optional="True"
+                        Minimum="0"
+                        Maximum="10000"
+                        Increment="10"
+                        Suffix="ms"
+                    />
+                </StackPanel>
+            </local:SettingsCard>
         </StackPanel>
     </StackPanel>
 </UserControl>

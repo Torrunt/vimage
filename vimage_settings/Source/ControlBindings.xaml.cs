@@ -23,7 +23,12 @@ namespace vimage_settings
                 return;
             foreach (var action in Enum.GetValues<Action>())
             {
-                if (action == Action.None || action == Action.Custom)
+                // (SlideshowTransitions is only a placeholder for the context menu)
+                if (
+                    action == Action.None
+                    || action == Action.Custom
+                    || action == Action.SlideshowTransitions
+                )
                     continue;
                 var item = new ControlItem(Helpers.ActionName(action), GetControls(action));
                 ActionBindings[action] = item;

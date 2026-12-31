@@ -409,21 +409,59 @@ namespace vimage.Display
                 return position;
 
             var size = WindowManager.ImageSize;
-            var anchorX = 0.5f;
-            var anchorY = 0.5f;
-            if (anchor == ZoomAnchorOption.Cursor)
-            {
-                // Point of the image under the cursor (snapped to the image's edges if the cursor is outside it)
-                var imagePos = WindowManager.ShowTitleBar ? WindowManager.ClientPosition : position;
-                var mousePos = Mouse.GetPosition();
-                anchorX = Math.Clamp((float)(mousePos.X - imagePos.X) / size.X, 0, 1);
-                anchorY = Math.Clamp((float)(mousePos.Y - imagePos.Y) / size.Y, 0, 1);
-            }
+            var point =
+                anchor == ZoomAnchorOption.Cursor ? CursorAnchorPoint() : new Vector2f(0.5f, 0.5f);
 
             return new Vector2i(
-                position.X + (int)MathF.Round(anchorX * ((float)size.X - newSize.X)),
-                position.Y + (int)MathF.Round(anchorY * ((float)size.Y - newSize.Y))
+                position.X + (int)MathF.Round(point.X * ((float)size.X - newSize.X)),
+                position.Y + (int)MathF.Round(point.Y * ((float)size.Y - newSize.Y))
             );
+        }
+
+        /// <summary>Position of the image on the screen (excluding the title bar).</summary>
+        private Vector2i ImageScreenPosition =>
+            WindowManager.ShowTitleBar ? WindowManager.ClientPosition : WindowManager.ImagePosition;
+
+        /// <summary>Point of the image under the cursor from 0 to 1 (snapped to the image's edges if the cursor is outside it).</summary>
+        private Vector2f CursorAnchorPoint()
+        {
+            var imagePos = ImageScreenPosition;
+            var size = WindowManager.ImageSize;
+            var mousePos = Mouse.GetPosition();
+            return new Vector2f(
+                Math.Clamp((float)(mousePos.X - imagePos.X) / size.X, 0, 1),
+                Math.Clamp((float)(mousePos.Y - imagePos.Y) / size.Y, 0, 1)
+            );
+        }
+
+        /// <summary>Keeps the point of the image under the cursor in place, in the directions where the new size is larger than the bounds.</summary>
+        private Vector2i KeepCursorPointIfOversized(
+            Vector2i position,
+            Vector2u newSize,
+            IntRect bounds
+        )
+        {
+            var imagePos = ImageScreenPosition;
+            var size = WindowManager.ImageSize;
+            var point = CursorAnchorPoint();
+
+            if (newSize.X > bounds.Width)
+            {
+                position.X = Math.Clamp(
+                    imagePos.X + (int)MathF.Round(point.X * ((float)size.X - newSize.X)),
+                    bounds.Left + bounds.Width - (int)newSize.X,
+                    bounds.Left
+                );
+            }
+            if (newSize.Y > bounds.Height)
+            {
+                position.Y = Math.Clamp(
+                    imagePos.Y + (int)MathF.Round(point.Y * ((float)size.Y - newSize.Y)),
+                    bounds.Top + bounds.Height - (int)newSize.Y,
+                    bounds.Top
+                );
+            }
+            return position;
         }
 
         /// <param name="anchor">The point of the image that stays in place.</param>
@@ -624,6 +662,7 @@ namespace vimage.Display
             dimension = GetLimitOption(dimension, bounds);
 
             bool center = false;
+            bool returnToFullSize = false;
             if (
                 CurrentZoom == 1
                 || (FitToMonitorHeight && dimension != LimitImagesToMonitorOption.Height)
@@ -671,6 +710,7 @@ namespace vimage.Display
             else
             {
                 // Full Size
+                returnToFullSize = true;
                 Zoom(1, ZoomAnchorOption.Center);
                 if (FitToMonitorWidth && bounds.Width > bounds.Height)
                     center = true; // center image if returning to normal size after FitToMonitorWidth (landscape monitor only)
@@ -694,6 +734,14 @@ namespace vimage.Display
                 WindowManager.NextWindowPos = new Vector2i(bounds.Left, bounds.Top); // Position Window at 0,0 if the image is large (ie: a Desktop wallpaper)
             else if (center || RealSize().X >= bounds.Width) // Position Window at center if originally large
                 WindowManager.CenterWithin(bounds, ZoomedSize());
+
+            // Show the part of the image the cursor was on if it's too large to fit on the monitor
+            if (returnToFullSize)
+                WindowManager.NextWindowPos = KeepCursorPointIfOversized(
+                    WindowManager.NextWindowPos,
+                    WindowManager.NextWindowSize,
+                    bounds
+                );
 
             WindowManager.OffsetForTitleBar();
 

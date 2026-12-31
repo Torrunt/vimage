@@ -11,13 +11,13 @@ namespace vimage_settings
     {
         public static readonly DependencyProperty ValueProperty = DependencyProperty.Register(
             nameof(Value),
-            typeof(int),
+            typeof(int?),
             typeof(NumberBox),
             new FrameworkPropertyMetadata(
                 0,
                 FrameworkPropertyMetadataOptions.BindsTwoWayByDefault,
                 (d, _) => ((NumberBox)d).UpdateText(),
-                (d, v) => ((NumberBox)d).Clamp((int)v)
+                (d, v) => ((NumberBox)d).Clamp((int?)v)
             )
         );
 
@@ -49,9 +49,20 @@ namespace vimage_settings
             new PropertyMetadata("", (d, e) => ((NumberBox)d).SuffixText.Text = (string)e.NewValue)
         );
 
-        public int Value
+        public bool Optional { get; set; } = false;
+        public int? DefaultValue
         {
-            get => (int)GetValue(ValueProperty);
+            get;
+            set
+            {
+                field = value;
+                Placeholder.Text = value?.ToString(CultureInfo.CurrentCulture) ?? "";
+            }
+        }
+
+        public int? Value
+        {
+            get => (int?)GetValue(ValueProperty);
             set => SetValue(ValueProperty, value);
         }
 
@@ -91,11 +102,12 @@ namespace vimage_settings
             d.CoerceValue(ValueProperty);
         }
 
-        private int Clamp(int value) => Math.Max(Minimum, Math.Min(Maximum, value));
+        private int? Clamp(int? value) =>
+            value is int v ? Math.Max(Minimum, Math.Min(Maximum, v)) : null;
 
         private void UpdateText()
         {
-            Input.Text = Value.ToString(CultureInfo.CurrentCulture);
+            Input.Text = Value?.ToString(CultureInfo.CurrentCulture) ?? "";
         }
 
         private void Commit()
@@ -104,7 +116,9 @@ namespace vimage_settings
             if (Suffix.Length > 0 && text.EndsWith(Suffix, StringComparison.OrdinalIgnoreCase))
                 text = text[..^Suffix.Length].Trim();
 
-            if (
+            if (text.Length == 0 && Optional)
+                Value = null;
+            else if (
                 long.TryParse(
                     text,
                     NumberStyles.Integer,
@@ -119,7 +133,7 @@ namespace vimage_settings
         private void Step(int amount)
         {
             Commit();
-            Value = (int)Math.Clamp((long)Value + amount, Minimum, Maximum);
+            Value = (int)Math.Clamp((long)(Value ?? DefaultValue ?? 0) + amount, Minimum, Maximum);
             UpdateText();
             Input.CaretIndex = Input.Text.Length;
         }
@@ -149,6 +163,10 @@ namespace vimage_settings
             }
             e.Handled = true;
         }
+
+        private void Input_TextChanged(object sender, TextChangedEventArgs e) =>
+            Placeholder.Visibility =
+                Input.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
 
         private void Input_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
         {

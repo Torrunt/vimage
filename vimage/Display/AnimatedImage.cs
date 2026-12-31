@@ -89,6 +89,9 @@ namespace vimage.Display
         } = true;
         public bool Finished = false;
 
+        /// <summary>How many times this animation has played.</summary>
+        public int LoopCount = 0;
+
         /// <summary> Keeps track of when to change frame. Resets on frame change. </summary>
         public float CurrentTime;
 
@@ -143,6 +146,7 @@ namespace vimage.Display
 
                 if (frame == TotalFrames - 1)
                 {
+                    LoopCount++;
                     if (!Looping)
                     {
                         Finished = true;

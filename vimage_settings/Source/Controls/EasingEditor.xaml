@@ -1,0 +1,92 @@
+<UserControl
+    x:Class="vimage_settings.EasingEditor"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Focusable="False"
+>
+    <UserControl.Resources>
+        <Style x:Key="Handle" TargetType="Thumb">
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="Margin" Value="-12,-12,0,0" />
+            <Setter Property="Focusable" Value="True" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Grid Background="Transparent">
+                            <Ellipse
+                                x:Name="Dot"
+                                Width="14"
+                                Height="14"
+                                Fill="White"
+                                Stroke="{TemplateBinding Foreground}"
+                                StrokeThickness="3"
+                            />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Dot" Property="Width" Value="16" />
+                                <Setter TargetName="Dot" Property="Height" Value="16" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Dot" Property="Width" Value="18" />
+                                <Setter TargetName="Dot" Property="Height" Value="18" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+    <DockPanel>
+        <Grid
+            x:Name="Graph"
+            DockPanel.Dock="Left"
+            Width="180"
+            Height="210"
+            Margin="0,0,20,0"
+            VerticalAlignment="Top"
+        >
+            <Border CornerRadius="4" Background="{DynamicResource SubtleFillColorSecondaryBrush}" />
+            <Canvas ClipToBounds="True">
+                <Path
+                    x:Name="Guides"
+                    Stroke="{DynamicResource ControlStrongStrokeColorDefaultBrush}"
+                    Opacity="0.5"
+                />
+                <Path
+                    x:Name="StraightLine"
+                    Stroke="{DynamicResource ControlStrongStrokeColorDefaultBrush}"
+                    StrokeDashArray="3,4"
+                    Opacity="0.7"
+                />
+                <Path
+                    x:Name="Arms"
+                    Stroke="{DynamicResource TextFillColorSecondaryBrush}"
+                    StrokeThickness="1.5"
+                />
+                <Path x:Name="CurveLine" StrokeThickness="3" />
+            </Canvas>
+            <Canvas>
+                <Thumb
+                    x:Name="Handle1"
+                    Style="{StaticResource Handle}"
+                    DragStarted="Handle_DragStarted"
+                    DragDelta="Handle_DragDelta"
+                    KeyDown="Handle_KeyDown"
+                />
+                <Thumb
+                    x:Name="Handle2"
+                    Style="{StaticResource Handle}"
+                    DragStarted="Handle_DragStarted"
+                    DragDelta="Handle_DragDelta"
+                    KeyDown="Handle_KeyDown"
+                />
+            </Canvas>
+        </Grid>
+
+        <StackPanel x:Name="Fields" />
+    </DockPanel>
+</UserControl>

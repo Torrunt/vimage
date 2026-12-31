@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using SFML.Graphics;
 using SFML.System;
@@ -69,9 +68,13 @@ namespace vimage.Window
         public bool Fullscreen { get; private set; }
 
         private bool OpenInFullscreen = false;
-        private bool Opened = false;
 
-        private bool OpenAnimating = false;
+        /// <summary>Whether the window has been opened (arguments are applied before it opens).</summary>
+        public bool Opened { get; private set; } = false;
+
+        /// <summary>Whether it's in fullscreen (or will be once the window opens).</summary>
+        public bool FullscreenOrOpeningInFullscreen => Opened ? Fullscreen : OpenInFullscreen;
+
         private bool RotateAnimating = false;
         private bool ExitingFullscreen = false;
 
@@ -94,6 +97,9 @@ namespace vimage.Window
             Action.ZoomAlt,
             Action.FitToMonitorAlt,
             Action.DragLimitToMonitorBounds,
+            Action.NextImage,
+            Action.PrevImage,
+            Action.RandomImage,
         ];
 
         public override void Setup()
@@ -207,9 +213,7 @@ namespace vimage.Window
             || (Overlay?.Active == true && (Overlay.Animating || !Fullscreen));
 
         private int AnimationDuration =>
-            OpenAnimating ? Config.OpenAnimationDuration
-            : RotateAnimating ? Config.RotateAnimationDuration
-            : Config.ZoomAnimationDuration;
+            RotateAnimating ? Config.RotateAnimationDuration : Config.ZoomAnimationDuration;
 
         public override bool Update(float deltaTime)
         {
@@ -223,6 +227,7 @@ namespace vimage.Window
                 if (
                     !Fullscreen
                     && !Overlay.Animating
+                    && !InImageTransition
                     && !SmoothZoomPending
                     && Environment.TickCount64 - LastSmoothZoomTicks > SmoothZoomIdleTimeout
                 )
@@ -364,7 +369,6 @@ namespace vimage.Window
                 // Move the (invisible) window as normal and show the image at the same place on the overlay
                 bool animate = SmoothZoomPending && (rotation != 0 || Config.ZoomAnimation);
                 SmoothZoomPending = false;
-                OpenAnimating = false;
                 RotateAnimating = animate && rotation != 0;
                 Win32Window.SetWindowBounds(Window, NextWindowPos, NextWindowSize);
                 Window.Clear(Color.Transparent);
@@ -375,11 +379,18 @@ namespace vimage.Window
                 return;
             }
 
+            if (InImageTransition && !SmoothZoomPending && Overlay?.Active == true)
+            {
+                // Show the new image on the overlay for the transition
+                MoveHiddenWindow(NextWindowPos, NextWindowSize);
+                Overlay.SetImageRect(NextWindowPos, NextWindowSize, false);
+                return;
+            }
+
             if (SmoothZoomPending)
             {
                 // Show the zoom on the overlay instead (moved back to the window once zooming stops)
                 SmoothZoomPending = false;
-                OpenAnimating = false;
                 RotateAnimating = rotation != 0;
                 if (Overlay?.Active != true)
                     BeginSmoothZoom(rotation);
@@ -399,25 +410,25 @@ namespace vimage.Window
         }
 
         /// <summary>Opens the window.</summary>
-        /// <param name="animate">If true; uses the open animation (if enabled).</param>
-        public void Open(bool animate)
+        /// <param name="transition">Optional animation to use.</param>
+        public void Open(SlideTransition? transition)
         {
             Opened = true;
             if (OpenInFullscreen)
             {
-                Win32Window.SetWindowBounds(Window, NextWindowPos, NextWindowSize);
-                Window.Clear(Color.Transparent);
-                Window.Display();
-                EnterFullscreen(
-                    openAnimation: animate && CanAnimateOpenClose,
-                    // Only do the background fade on open if the open animation is also enabled
-                    fadeBackground: animate
-                        && Config.OpenCloseAnimation
-                        && Config.FullscreenBackgroundFade
-                );
+                MoveHiddenWindow(NextWindowPos, NextWindowSize);
+                EnterFullscreen(transition);
             }
-            else if (animate)
-                ApplyNextWithOpenAnimation();
+            else if (transition != null)
+            {
+                // Keep the window invisible until the transition has finished
+                SmoothZoomPending = false;
+                MoveHiddenWindow(NextWindowPos, NextWindowSize);
+                Overlay!.Begin(NextWindowPos, NextWindowSize, AlwaysOnTop, clickThroughAble: true);
+                Overlay.Transition = transition;
+                Overlay.Reveal();
+                LastSmoothZoomTicks = 0;
+            }
             else
                 ApplyNext();
         }
@@ -442,7 +453,8 @@ namespace vimage.Window
         }
 
         /// <summary>Moves the image onto the overlay, which covers the monitor the image is on with a background colour.</summary>
-        public void EnterFullscreen(bool openAnimation = false, bool? fadeBackground = null)
+        /// <param name="openTransition">Optional open animation (if vimage is opening in fullscreen).</param>
+        public void EnterFullscreen(SlideTransition? openTransition = null)
         {
             if (Fullscreen)
                 return;
@@ -480,16 +492,11 @@ namespace vimage.Window
                 Config.FullscreenBackgroundBlur,
                 ClickThroughAble
             );
-            // Start open animation
-            if (openAnimation)
-            {
-                Overlay.SetDrawnRect((Vector2f)center, new Vector2f());
-                OpenAnimating = true;
-            }
+            if (openTransition != null)
+                Overlay.Transition = openTransition;
 
             // Fade the background in
-            var fade = fadeBackground ?? Config.FullscreenBackgroundFade;
-            Overlay.FadeBackground(1, from: fade ? 0 : 1);
+            Overlay.FadeBackground(1, from: Config.FullscreenBackgroundFade ? 0 : 1);
 
             // Make the overlay visible before anything is drawn on it
             Overlay.Reveal();
@@ -508,6 +515,7 @@ namespace vimage.Window
             if (!Fullscreen)
                 return;
             Fullscreen = false;
+            Overlay?.Transition?.Stop();
 
             if (Overlay?.Active != true)
             {
@@ -563,69 +571,6 @@ namespace vimage.Window
                 Overlay?.SetTopmost(true);
         }
 
-        /// <summary>Animates the window opening if enabled, otherwise applies the next window state.</summary>
-        public void ApplyNextWithOpenAnimation()
-        {
-            if (!CanAnimateOpenClose)
-            {
-                ApplyNext();
-                return;
-            }
-
-            var start = new Vector2i(
-                NextWindowPos.X + (int)(NextWindowSize.X / 2),
-                NextWindowPos.Y + (int)(NextWindowSize.Y / 2)
-            );
-
-            // Keep the window invisible until the animation has finished (see EndSmoothZoom)
-            SmoothZoomPending = false;
-            Win32Window.SetWindowBounds(Window, start, new Vector2u());
-
-            Overlay!.Begin(NextWindowPos, NextWindowSize, AlwaysOnTop, ClickThroughAble);
-            Overlay.SetDrawnRect((Vector2f)start, new Vector2f());
-            Overlay.Reveal();
-
-            OpenAnimating = true;
-            LastSmoothZoomTicks = 0;
-        }
-
-        /// <summary>Animates the window closing if enabled. Blocks until the animation has finished.</summary>
-        public void AwaitCloseAnimation()
-        {
-            if (!CanAnimateOpenClose)
-                return;
-
-            var pos = ImagePosition;
-            var size = ImageSize;
-            var end = new Vector2i(pos.X + (int)(size.X / 2), pos.Y + (int)(size.Y / 2));
-
-            if (Overlay!.Active != true)
-                BeginSmoothZoom();
-            SmoothZoomPending = false;
-            OpenAnimating = false;
-            Overlay.SetImageRect(end, new Vector2u(), true);
-            if (Config.FullscreenBackgroundFade)
-                Overlay.FadeBackground(0);
-
-            // The image shrinks while closing
-            if (Context.Image is AnimatedImage animatedImage)
-                animatedImage.NeedsMipmaps = true;
-
-            var duration = Config.CloseAnimationDuration;
-            var clock = Stopwatch.StartNew();
-            while (Overlay.Animating)
-            {
-                FramePacer.WaitForNextFrame(Window.NativeHandle);
-                Overlay.DispatchEvents();
-                Overlay.Animate(duration, (float)clock.Elapsed.TotalMilliseconds);
-                clock.Restart();
-                Context.Redraw();
-            }
-        }
-
-        private bool CanAnimateOpenClose =>
-            Config.OpenCloseAnimation && Config.UseOverlay && !ShowTitleBar && Overlay != null;
-
         /// <summary>Moves the image from the window to the overlay.</summary>
         private void BeginSmoothZoom(float rotation = 0)
         {
@@ -650,10 +595,10 @@ namespace vimage.Window
         private void EndSmoothZoom()
         {
             SmoothZoomPending = false;
-            OpenAnimating = false;
             RotateAnimating = false;
             if (Fullscreen)
                 return;
+            Overlay?.Transition?.Stop();
 
             // Ending early while the fullscreen background is fading out
             if (ExitingFullscreen)
@@ -685,6 +630,56 @@ namespace vimage.Window
             // Remove the overlay if it was only needed for fullscreen
             if (!Config.UseOverlay)
                 UpdateOverlay();
+        }
+
+        /// <summary>Whether a transition between two images is playing.</summary>
+        private bool InImageTransition => Overlay?.Transition?.InTransition == true;
+
+        /// <summary>Whether a transition can be played (when opening, closing or changing image).</summary>
+        public bool CanPlayImageTransition =>
+            Config.UseOverlay && (Fullscreen || !ShowTitleBar) && Overlay != null;
+
+        public OverlayWindow BeginImageTransition()
+        {
+            if (ExitingFullscreen)
+                EndSmoothZoom();
+
+            SmoothZoomPending = false;
+            RotateAnimating = false;
+            if (Fullscreen)
+                return Overlay!;
+
+            if (Overlay?.Active != true)
+                BeginSmoothZoom();
+            else
+                MoveHiddenWindow(Overlay.ImagePos, Overlay.ImageSize);
+
+            // The transition can use the whole overlay, so let clicks go through to the window
+            Overlay!.SetClickThroughAble(true);
+            LastSmoothZoomTicks = 0; // move the image back as soon as the transition has finished
+            return Overlay;
+        }
+
+        public void EndImageTransition()
+        {
+            Overlay?.Transition?.Stop();
+            EndSmoothZoom();
+        }
+
+        public void OnImageTransitionFinished(SlideTransition transition)
+        {
+            if (Overlay is null || Overlay.Transition != transition)
+                return;
+            Overlay.Transition = null;
+            if (!Fullscreen && !ExitingFullscreen)
+                Overlay.SetClickThroughAble(ClickThroughAble);
+        }
+
+        private void MoveHiddenWindow(Vector2i pos, Vector2u size)
+        {
+            Win32Window.SetWindowBounds(Window, pos, size);
+            Window.Clear(Color.Transparent);
+            Window.Display();
         }
 
         private void OnActionStarting(Action? action)

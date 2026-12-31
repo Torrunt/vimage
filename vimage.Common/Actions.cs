@@ -36,6 +36,12 @@ namespace vimage.Common
         ToggleTitleBar,
         ToggleFullscreen,
 
+        ToggleSlideshow,
+        ToggleSlideshowShuffle,
+
+        /// <summary>Lists slideshow transitions in the context menu. Cannot be bound to a key.</summary>
+        SlideshowTransitions,
+
         PauseAnimation,
         PrevFrame,
         NextFrame,
@@ -102,6 +108,9 @@ namespace vimage.Common
             Action.ToggleClickThroughAble,
             Action.ToggleTitleBar,
             Action.ToggleFullscreen,
+            Action.ToggleSlideshow,
+            Action.ToggleSlideshowShuffle,
+            Action.SlideshowTransitions,
             Action.OpenAtLocation,
             Action.Delete,
             Action.Copy,

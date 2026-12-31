@@ -37,6 +37,7 @@ namespace vimage
         private readonly WindowManager WindowManager;
         private readonly ImageTransform Transform;
         private readonly ImageAppearance Appearance;
+        private readonly ImageTransitions Transitions;
         private ContextMenu? ContextMenu;
 
         public ImageViewer(string file, string[] args, Task<FileCheck> fileCheck)
@@ -62,6 +63,16 @@ namespace vimage
             WindowManager = new WindowManager(Context, input);
             Transform = new ImageTransform(Context, input, WindowManager, loader);
             Appearance = new ImageAppearance(Context, Transform, WindowManager);
+            var slideshow = new Slideshow(Context, WindowManager, folder, Transform, Appearance);
+
+            Transitions = new ImageTransitions(
+                Context,
+                WindowManager,
+                folder,
+                slideshow,
+                Transform,
+                Appearance
+            );
 
             // Order they are updated and have their events called in
             Modules =
@@ -73,6 +84,8 @@ namespace vimage
                 Appearance,
                 loader,
                 folder,
+                slideshow,
+                Transitions,
                 new CropTool(Context, input, Transform, WindowManager),
                 new AnimationController(Context),
                 new SVGRenderer(Context, Transform, Appearance),
@@ -122,8 +135,8 @@ namespace vimage
             if (args.Length > 1)
                 Context.Arguments.ApplyArguments(args, true);
 
-            // Open the window (skip open animation for duplicate windows)
-            WindowManager.Open(animate: args.Length <= 1);
+            // Open the window (skip open transition for duplicate windows)
+            WindowManager.Open(args.Length <= 1 ? Transitions.StartOpening() : null);
 
             Redraw();
             Context.Updated = false;
@@ -301,7 +314,7 @@ namespace vimage
 
         private bool Closing = false;
 
-        /// <summary>Closes vimage (after playing the close animation if enabled).</summary>
+        /// <summary>Closes vimage (after playing the close transition if there is one).</summary>
         private void Close()
         {
             if (Closing)
@@ -309,7 +322,7 @@ namespace vimage
             Closing = true;
 
             if (Context.Image != null)
-                WindowManager.AwaitCloseAnimation();
+                Transitions.AwaitClosing();
             Window.Close();
         }
 

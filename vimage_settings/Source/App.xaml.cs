@@ -15,6 +15,9 @@ namespace vimage_settings
 
         protected override void OnStartup(StartupEventArgs e)
         {
+            if (AppWindows.FocusExistingInstance())
+                Environment.Exit(0);
+            AppWindows.KeepAboveImages(this);
             base.OnStartup(e);
 
             try

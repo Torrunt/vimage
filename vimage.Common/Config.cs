@@ -75,7 +75,6 @@ namespace vimage.Common
         public bool ZoomAnimation { get; set; } = true;
         public bool FitToMonitorAnimation { get; set; } = true;
         public bool RotateAnimation { get; set; } = false;
-        public bool OpenCloseAnimation { get; set; } = false;
         public bool Fullscreen { get; set; } = false;
         public string FullscreenBackgroundColour { get; set; } = "#B4000000";
         public bool FullscreenBackgroundBlur { get; set; } = false;
@@ -100,10 +99,28 @@ namespace vimage.Common
         public int ZoomSpeedFast { get; set; } = 10;
         public int ZoomAnimationDuration { get; set; } = 150;
         public int RotateAnimationDuration { get; set; } = 200;
-        public int OpenAnimationDuration { get; set; } = 250;
-        public int CloseAnimationDuration { get; set; } = 100;
-        public int FullscreenBackgroundFadeInDuration { get; set; } = 250;
+
+        public string NextImageTransition { get; set; } = "";
+        public int? NextImageTransitionDuration { get; set; }
+        public string PrevImageTransition { get; set; } = "";
+        public int? PrevImageTransitionDuration { get; set; }
+        public string OpenTransition { get; set; } = "";
+        public string CloseTransition { get; set; } = "";
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+        public int? OpenAnimationDuration { get; set; } = 250;
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+        public int? CloseAnimationDuration { get; set; } = 100;
+
+        public int FullscreenBackgroundFadeInDuration { get; set; } = 200;
         public int FullscreenBackgroundFadeOutDuration { get; set; } = 150;
+
+        public int SlideshowInterval { get; set; } = 5000;
+        public bool SlideshowShuffle { get; set; } = false;
+        public List<string> SlideshowTransitions { get; set; } = [Transitions.DefaultTransition];
+        public List<TransitionConfig>? CustomTransitions { get; set; }
+
         public bool ZoomRelativeToWindow { get; set; } = true;
         public ZoomAnchorOption ZoomAnchor { get; set; } = ZoomAnchorOption.Center;
         public ZoomAnchorOption ZoomAltAnchor { get; set; } = ZoomAnchorOption.TopLeft;
@@ -154,6 +171,8 @@ namespace vimage.Common
             [Action.ToggleAlwaysOnTop] = ["L"],
             [Action.ToggleTitleBar] = [],
             [Action.ToggleFullscreen] = ["F11"],
+            [Action.ToggleSlideshow] = ["F5"],
+            [Action.ToggleSlideshowShuffle] = [],
 
             [Action.PauseAnimation] = ["SPACE"],
             [Action.PrevFrame] = ["<"],
@@ -269,6 +288,19 @@ namespace vimage.Common
                 MenuItem("Smoothing", Action.ToggleSmoothing),
                 MenuItem("AlwaysOnTop", Action.ToggleAlwaysOnTop),
                 MenuItem("Fullscreen", Action.ToggleFullscreen),
+                new ContextMenuItem(
+                    Translations.Get(DefaultMenuKeyPrefix + "Slideshow"),
+                    children:
+                    [
+                        MenuItem("SlideshowPlay", Action.ToggleSlideshow),
+                        MenuItem("SlideshowShuffle", Action.ToggleSlideshowShuffle),
+                        MenuSeparator(),
+                        new ContextMenuItem(
+                            "Transitions",
+                            new ActionEnum(Action.SlideshowTransitions)
+                        ),
+                    ]
+                ),
                 MenuItem("Reset", Action.ResetImage),
                 MenuSeparator(),
                 new ContextMenuItem(

@@ -13,6 +13,7 @@ namespace vimage.Common
     )]
     [JsonSerializable(typeof(Config))]
     [JsonSerializable(typeof(List<FileTypeInfo>))]
+    [JsonSerializable(typeof(List<TransitionConfig>))]
     internal sealed partial class JsonContext : JsonSerializerContext;
 
     /// <summary>Used to deserialize language json files.</summary>
