@@ -183,7 +183,7 @@
     "TransitionEditor.ResetPreset": "Reset",
     "TransitionEditor.ResetPreset.ToolTip": "Reset this transition to the original preset.",
     "TransitionEditor.ResetPresets": "Reset presets",
-    "TransitionEditor.ResetPresets.ToolTip": "Reset all the presets and add any missing ones. Your own transitions are kept.",
+    "TransitionEditor.ResetPresets.ToolTip": "Reset all the presets and adds any missing ones. Your own transitions are kept.",
     "TransitionEditor.NewName": "New transition",
     "TransitionEditor.Name": "Name",
     "TransitionEditor.FitToHeight": "Fit to height",
