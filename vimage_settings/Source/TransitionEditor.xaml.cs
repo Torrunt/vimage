@@ -80,7 +80,7 @@ namespace vimage_settings
                 _ => Selected?.Showing,
             };
 
-        public TransitionEditor(Config config)
+        public TransitionEditor(Config config, string? selectedId = null)
         {
             Config = config;
             InitializeComponent();
@@ -114,9 +114,9 @@ namespace vimage_settings
             Load(Transitions.Copy(Transitions.Get(config)));
 
             // Start with one that's being used
-            TransitionList.SelectedItem = Items.FirstOrDefault(t =>
-                config.SlideshowTransitions.Contains(t.Id)
-            ) ?? Items.FirstOrDefault();
+            TransitionList.SelectedItem = Items.FirstOrDefault(t => t.Id == selectedId)
+                ?? Items.FirstOrDefault(t => config.SlideshowTransitions.Contains(t.Id))
+                ?? Items.FirstOrDefault();
         }
 
         private void Load(List<TransitionConfig> transitions)
@@ -142,6 +142,10 @@ namespace vimage_settings
             [
                 .. Items.Where(t => selected.Contains(t.Id)).Select(t => t.Id),
             ];
+            if (!Items.Any(t => t.Id == Config.NextImageTransition))
+                Config.NextImageTransition = "";
+            if (!Items.Any(t => t.Id == Config.PrevImageTransition))
+                Config.PrevImageTransition = "";
             DialogResult = true;
         }
 

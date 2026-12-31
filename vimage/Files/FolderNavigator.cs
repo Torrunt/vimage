@@ -47,6 +47,12 @@ namespace vimage.Files
         private string[]? PreloadFiles;
         private readonly ImagePreloader Preloader = new();
 
+        /// <summary>Called before changing to another image, while the current one is still loaded.</summary>
+        public event Action<int>? ImageChanging;
+
+        /// <summary>Called if no other image could be loaded (before going back to the original one).</summary>
+        public event System.Action? ImageChangeFailed;
+
         /// <summary>The max amount of images to attempt to preload (when skipping images that fail to load).</summary>
         private const int MaxPreloadAttempts = 10;
 
@@ -189,6 +195,7 @@ namespace vimage.Files
             do step = rnd.Next(1, count);
             while (GreatestCommonDivisor(step, count) != 1);
 
+            ImageChanging?.Invoke(1);
             var currentFile = Context.File;
             List<string>? missing = null;
             for (int n = 0; n < count; n++, i = (i + step) % count)
@@ -257,6 +264,8 @@ namespace vimage.Files
                 }
 
                 var file = FolderContents[i];
+                if (!tried)
+                    ImageChanging?.Invoke(dir);
                 tried = true;
                 if (Loader.ChangeImage(file))
                 {
@@ -318,6 +327,7 @@ namespace vimage.Files
         /// <summary>Go back to the original image if failed to change to another one.</summary>
         private void RestoreImage(string currentFile)
         {
+            ImageChangeFailed?.Invoke();
             if (!Loader.ChangeImage(currentFile))
             {
                 // Can't load that either (ie: it was deleted)

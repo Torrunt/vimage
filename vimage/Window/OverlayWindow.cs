@@ -69,7 +69,7 @@ namespace vimage.Window
                     : DrawnSize.X < actualSize.X || DrawnSize.Y < actualSize.Y
             );
 
-        /// <summary>If set (and in fullscreen); the image is drawn using the slideshow transition while it's playing.</summary>
+        /// <summary>Transition to draw the image with while it's playing.</summary>
         public SlideTransition? Transition { get; set; }
 
         public bool Animating =>
@@ -365,9 +365,14 @@ namespace vimage.Window
             Window.Clear(FadedBackground);
 
             bool hasSize = rect.Size.X > 0 && rect.Size.Y > 0;
-            if (Transition?.Active == true && IsFullscreen)
+            if (
+                Transition != null
+                && (Transition.InTransition || (Transition.Active == true && IsFullscreen))
+            )
             {
-                DrawTransition(Transition, rect, hasSize, image, view, background, drawExtras);
+                DrawTransition(Transition!, rect, hasSize, image, view, background, drawExtras);
+                if (Transition.InTransition)
+                    rect = FullRect;
             }
             else if (hasSize)
             {
@@ -391,7 +396,6 @@ namespace vimage.Window
             Window.Display();
         }
 
-        /// <summary>Slideshow transition/animation</summary>
         private void DrawTransition(
             SlideTransition transition,
             IntRect rect,

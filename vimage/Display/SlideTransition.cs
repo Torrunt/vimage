@@ -6,8 +6,8 @@ using vimage.Common;
 namespace vimage.Display
 {
     /// <summary>
-    /// Plays a slideshow transition between the previous image and the current one on the fullscreen overlay,
-    /// along with the animation of the current image for the whole time it's shown (the transition's showing layer).
+    /// Plays a transition between the previous image and the current one on the overlay.
+    /// Slideshows transitions can also come with a showing animation that animates the image over time.
     /// During a transition each image is drawn into its own texture (the size of the overlay) so it can be animated as a whole layer.
     /// </summary>
     internal sealed class SlideTransition : IDisposable
@@ -16,6 +16,9 @@ namespace vimage.Display
             BlendMode.Factor.One,
             BlendMode.Factor.OneMinusSrcAlpha
         );
+
+        /// <summary>The longest a single frame should move the transition along (so a slow image load doesn't skip it).</summary>
+        public const float MaxStep = 50;
 
         private RenderTexture? OutgoingTexture;
         private RenderTexture? IncomingTexture;

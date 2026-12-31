@@ -99,6 +99,9 @@ namespace vimage.Window
             Action.ZoomAlt,
             Action.FitToMonitorAlt,
             Action.DragLimitToMonitorBounds,
+            Action.NextImage,
+            Action.PrevImage,
+            Action.RandomImage,
         ];
 
         public override void Setup()
@@ -228,6 +231,7 @@ namespace vimage.Window
                 if (
                     !Fullscreen
                     && !Overlay.Animating
+                    && !InImageTransition
                     && !SmoothZoomPending
                     && Environment.TickCount64 - LastSmoothZoomTicks > SmoothZoomIdleTimeout
                 )
@@ -380,6 +384,14 @@ namespace vimage.Window
                 return;
             }
 
+            if (InImageTransition && !SmoothZoomPending && Overlay?.Active == true)
+            {
+                // Show the new image on the overlay for the transition
+                MoveHiddenWindow(NextWindowPos, NextWindowSize);
+                Overlay.SetImageRect(NextWindowPos, NextWindowSize, false);
+                return;
+            }
+
             if (SmoothZoomPending)
             {
                 // Show the zoom on the overlay instead (moved back to the window once zooming stops)
@@ -513,6 +525,7 @@ namespace vimage.Window
             if (!Fullscreen)
                 return;
             Fullscreen = false;
+            Overlay?.Transition?.Stop();
 
             if (Overlay?.Active != true)
             {
@@ -608,6 +621,7 @@ namespace vimage.Window
                 BeginSmoothZoom();
             SmoothZoomPending = false;
             OpenAnimating = false;
+            Overlay.Transition?.Stop();
             Overlay.SetImageRect(end, new Vector2u(), true);
             if (Config.FullscreenBackgroundFade)
                 Overlay.FadeBackground(0);
@@ -659,6 +673,7 @@ namespace vimage.Window
             RotateAnimating = false;
             if (Fullscreen)
                 return;
+            Overlay?.Transition?.Stop();
 
             // Ending early while the fullscreen background is fading out
             if (ExitingFullscreen)
@@ -690,6 +705,57 @@ namespace vimage.Window
             // Remove the overlay if it was only needed for fullscreen
             if (!Config.UseOverlay)
                 UpdateOverlay();
+        }
+
+        /// <summary>Whether a transition between two images is playing.</summary>
+        private bool InImageTransition => Overlay?.Transition?.InTransition == true;
+
+        /// <summary>Whether a transition can be played when changing image.</summary>
+        public bool CanPlayImageTransition =>
+            Config.UseOverlay && (Fullscreen || !ShowTitleBar) && Overlay != null;
+
+        public OverlayWindow BeginImageTransition()
+        {
+            if (ExitingFullscreen)
+                EndSmoothZoom();
+
+            SmoothZoomPending = false;
+            OpenAnimating = false;
+            RotateAnimating = false;
+            if (Fullscreen)
+                return Overlay!;
+
+            if (Overlay?.Active != true)
+                BeginSmoothZoom();
+            else
+                MoveHiddenWindow(Overlay.ImagePos, Overlay.ImageSize);
+
+            // The transition can use the whole overlay, so let clicks go through to the window
+            Overlay!.SetClickThroughAble(true);
+            LastSmoothZoomTicks = 0; // move the image back as soon as the transition has finished
+            return Overlay;
+        }
+
+        public void EndImageTransition()
+        {
+            Overlay?.Transition?.Stop();
+            EndSmoothZoom();
+        }
+
+        public void OnImageTransitionFinished(SlideTransition transition)
+        {
+            if (Overlay is null || Overlay.Transition != transition)
+                return;
+            Overlay.Transition = null;
+            if (!Fullscreen && !ExitingFullscreen)
+                Overlay.SetClickThroughAble(ClickThroughAble);
+        }
+
+        private void MoveHiddenWindow(Vector2i pos, Vector2u size)
+        {
+            Win32Window.SetWindowBounds(Window, pos, size);
+            Window.Clear(Color.Transparent);
+            Window.Display();
         }
 
         private void OnActionStarting(Action? action)

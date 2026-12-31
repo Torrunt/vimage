@@ -102,6 +102,9 @@ namespace vimage.Common
         public int RotateAnimationDuration { get; set; } = 200;
         public int OpenAnimationDuration { get; set; } = 250;
         public int CloseAnimationDuration { get; set; } = 100;
+        public string NextImageTransition { get; set; } = "";
+        public string PrevImageTransition { get; set; } = "";
+
         public int FullscreenBackgroundFadeInDuration { get; set; } = 250;
         public int FullscreenBackgroundFadeOutDuration { get; set; } = 150;
 

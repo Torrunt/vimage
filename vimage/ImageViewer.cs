@@ -62,6 +62,7 @@ namespace vimage
             WindowManager = new WindowManager(Context, input);
             Transform = new ImageTransform(Context, input, WindowManager, loader);
             Appearance = new ImageAppearance(Context, Transform, WindowManager);
+            var slideshow = new Slideshow(Context, WindowManager, folder, Transform, Appearance);
 
             // Order they are updated and have their events called in
             Modules =
@@ -73,7 +74,15 @@ namespace vimage
                 Appearance,
                 loader,
                 folder,
-                new Slideshow(Context, WindowManager, folder, Transform, Appearance),
+                slideshow,
+                new ImageTransitions(
+                    Context,
+                    WindowManager,
+                    folder,
+                    slideshow,
+                    Transform,
+                    Appearance
+                ),
                 new CropTool(Context, input, Transform, WindowManager),
                 new AnimationController(Context),
                 new SVGRenderer(Context, Transform, Appearance),

@@ -12,7 +12,13 @@ namespace vimage_settings
         public SlideshowSettings()
         {
             InitializeComponent();
-            LoadTransitions();
+
+            // Reload transitions when opening this page (in-case they were edited)
+            IsVisibleChanged += (s, e) =>
+            {
+                if (IsVisible)
+                    LoadTransitions();
+            };
         }
 
         private void LoadTransitions()

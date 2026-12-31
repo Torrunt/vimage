@@ -129,6 +129,36 @@
                     />
                 </local:SettingsCard>
             </StackPanel>
+
+            <TextBlock
+                Text="{local:Tr Animation.Section.ImageTransitions}"
+                Style="{StaticResource SectionHeader}"
+            />
+            <local:SettingsCard
+                Icon="&#xE786;"
+                Header="{local:Tr Animation.Transitions.Header}"
+                Description="{local:Tr Animation.Transitions.Description}"
+            >
+                <Button
+                    MinWidth="110"
+                    Click="EditTransitions_Click"
+                    Content="{local:Tr Slideshow.Transition.Button}"
+                />
+            </local:SettingsCard>
+            <local:SettingsCard
+                Icon="&#xE893;"
+                Header="{local:Tr Animation.NextImageTransition.Header}"
+                Description="{local:Tr Animation.NextImageTransition.Description}"
+            >
+                <ComboBox x:Name="NextTransitionComboBox" DisplayMemberPath="Name" MinWidth="160" />
+            </local:SettingsCard>
+            <local:SettingsCard
+                Icon="&#xE892;"
+                Header="{local:Tr Animation.PrevImageTransition.Header}"
+                Description="{local:Tr Animation.PrevImageTransition.Description}"
+            >
+                <ComboBox x:Name="PrevTransitionComboBox" DisplayMemberPath="Name" MinWidth="160" />
+            </local:SettingsCard>
         </StackPanel>
     </StackPanel>
 </UserControl>

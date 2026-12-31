@@ -65,9 +65,6 @@ namespace vimage.Display
         /// <summary>The max images to attempt to load when changing image.</summary>
         private const int MaxLoadAttempts = 10;
 
-        /// <summary>The longest a single frame can move the transition along (so a slow image load doesn't skip the transition).</summary>
-        private const float MaxTransitionStep = 50;
-
         public override void Setup()
         {
             ApplyConfigChanges(force: true);
@@ -137,7 +134,7 @@ namespace vimage.Display
 
         #region Transitions
 
-        private List<Transition> GetTransitions() =>
+        public List<Transition> GetTransitions() =>
             LoadedTransitions ??= [.. Transitions.Get(Config).Select(t => t.ToTransition())];
 
         /// <summary>A random transition from the selected ones.</summary>
@@ -318,7 +315,7 @@ namespace vimage.Display
             if (WindowManager.Overlay is { } overlay && overlay.Transition != Transition)
                 overlay.Transition = Transition;
 
-            var redraw = Transition.Update(Math.Min(deltaTime, MaxTransitionStep));
+            var redraw = Transition.Update(Math.Min(deltaTime, SlideTransition.MaxStep));
 
             // Show image for a set amount of time
             if (Transition.InTransition || Interval == 0)
