@@ -135,7 +135,8 @@ namespace vimage.Display
         #region Transitions
 
         public List<Transition> GetTransitions() =>
-            LoadedTransitions ??= [.. Transitions.Get(Config).Select(t => t.ToTransition())];
+            LoadedTransitions ??= ConfigManager.TakeLoadedTransitions(Config)
+                ?? ConfigManager.BuildTransitions(Config);
 
         /// <summary>A random transition from the selected ones.</summary>
         /// <param name="exclude">Id of a transition to not pick (unless it's the only one), so the same one isn't used twice in a row.</param>

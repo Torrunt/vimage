@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using vimage.Common;
@@ -24,9 +26,45 @@ namespace vimage.Core
         private bool ReloadConfigNextTick = false;
 
         private static Task<Config>? Loading;
+        private static Task<(Config Config, List<Transition> Transitions)?>? LoadingTransitions;
 
         /// <summary>Starts loading the config file in the background.</summary>
-        public static void StartLoading() => Loading ??= Task.Run(() => Config.Load(ConfigPath));
+        public static void StartLoading()
+        {
+            if (Loading != null)
+                return;
+            Loading = Task.Run(() => Config.Load(ConfigPath));
+
+            // The open transition is needed before the window opens, so build the transitions in the background
+            LoadingTransitions = Loading.ContinueWith(
+                loading =>
+                    loading.IsCompletedSuccessfully && loading.Result.OpenTransition != ""
+                        ? (loading.Result, BuildTransitions(loading.Result))
+                        : ((Config, List<Transition>)?)null,
+                TaskScheduler.Default
+            );
+        }
+
+        public static List<Transition> BuildTransitions(Config config) =>
+            [.. Transitions.Get(config).Select(t => t.ToTransition())];
+
+        public static List<Transition>? TakeLoadedTransitions(Config config)
+        {
+            var loading = LoadingTransitions;
+            LoadingTransitions = null;
+            try
+            {
+                return
+                    loading?.GetAwaiter().GetResult() is { } loaded
+                    && ReferenceEquals(loaded.Config, config)
+                    ? loaded.Transitions
+                    : null;
+            }
+            catch (Exception)
+            {
+                return null; // (built again on the main thread instead)
+            }
+        }
 
         public ConfigManager(ViewerContext context)
             : base(context)
