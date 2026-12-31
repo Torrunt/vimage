@@ -29,6 +29,12 @@ namespace vimage.Display
         private bool Playing = false;
         private int Iteration = 0;
 
+        /// <summary>How long to keep the transition's textures after it finishes (so they can be reused when changing images multiple times).</summary>
+        private const float KeepTexturesFor = 5000;
+
+        /// <summary>Milliseconds until the transition's textures are disposed.</summary>
+        private float? ReleaseTexturesIn;
+
         public override void Setup()
         {
             Folder.ImageChanging += OnImageChanging;
@@ -37,8 +43,21 @@ namespace vimage.Display
 
         public override bool NeedsTick => Playing;
 
+        public override float? TimeUntilNextTick =>
+            ReleaseTexturesIn is float ms ? Math.Max(0, ms) : null;
+
         public override bool Update(float deltaTime)
         {
+            if (ReleaseTexturesIn is float ms)
+            {
+                ReleaseTexturesIn = ms - deltaTime;
+                if (ReleaseTexturesIn <= 0)
+                {
+                    ReleaseTexturesIn = null;
+                    Transition.Dispose();
+                }
+            }
+
             if (!Playing)
                 return false;
 
@@ -50,7 +69,8 @@ namespace vimage.Display
 
             // Finished
             Playing = false;
-            Transition.Dispose();
+            Transition.Stop();
+            ReleaseTexturesIn = KeepTexturesFor;
             WindowManager.OnImageTransitionFinished(Transition);
             return true;
         }
@@ -82,6 +102,7 @@ namespace vimage.Display
             Transition.Start(transition, Iteration++, duration);
             overlay.Transition = Transition;
             Playing = true;
+            ReleaseTexturesIn = null;
         }
 
         private void OnImageChangeFailed()
@@ -100,6 +121,7 @@ namespace vimage.Display
                 return null;
             Transition.StartOpening(transition, Config.OpenAnimationDuration);
             Playing = true;
+            ReleaseTexturesIn = null;
             return Transition;
         }
 
