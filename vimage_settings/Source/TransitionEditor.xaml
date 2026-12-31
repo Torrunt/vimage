@@ -82,6 +82,17 @@
             </Style.Triggers>
         </Style>
 
+        <Style x:Key="ButtonContent" TargetType="StackPanel">
+            <Style.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter
+                        Property="TextElement.Foreground"
+                        Value="{DynamicResource TextFillColorDisabledBrush}"
+                    />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
         <Style x:Key="Card" TargetType="Border">
             <Setter
                 Property="Background"
@@ -101,14 +112,18 @@
             Padding="16,12"
         >
             <DockPanel LastChildFill="False">
-                <Button Click="Reset_Click">
+                <Button
+                    Click="ResetPresets_Click"
+                    ToolTip="{local:Tr TransitionEditor.ResetPresets.ToolTip}"
+                    AutomationProperties.Name="{local:Tr TransitionEditor.ResetPresets}"
+                >
                     <StackPanel Orientation="Horizontal">
                         <TextBlock
                             Text="&#xE777;"
                             Style="{StaticResource Glyph}"
                             Margin="0,0,8,0"
                         />
-                        <TextBlock Text="{local:Tr Common.ResetToDefault}" />
+                        <TextBlock Text="{local:Tr TransitionEditor.ResetPresets}" />
                     </StackPanel>
                 </Button>
                 <Button
@@ -168,35 +183,43 @@
 
         <!-- Selected transition -->
         <DockPanel x:Name="Editor" Margin="16">
-            <DockPanel DockPanel.Dock="Top">
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,16,0">
                 <Button
-                    x:Name="ResetButton"
+                    x:Name="ResetPresetButton"
                     DockPanel.Dock="Right"
                     VerticalAlignment="Bottom"
-                    Margin="0,0,16,9"
-                    Click="ResetTransition_Click"
-                    ToolTip="{local:Tr TransitionEditor.Reset.ToolTip}"
-                    AutomationProperties.Name="{local:Tr TransitionEditor.Reset}"
+                    Margin="8,0,0,9"
+                    Click="ResetPreset_Click"
+                    ToolTip="{local:Tr TransitionEditor.ResetPreset.ToolTip}"
+                    ToolTipService.ShowOnDisabled="True"
+                    AutomationProperties.Name="{local:Tr TransitionEditor.ResetPreset}"
                 >
-                    <StackPanel Orientation="Horizontal">
-                        <StackPanel.Style>
-                            <Style TargetType="StackPanel">
-                                <Style.Triggers>
-                                    <Trigger Property="IsEnabled" Value="False">
-                                        <Setter
-                                            Property="TextElement.Foreground"
-                                            Value="{DynamicResource TextFillColorDisabledBrush}"
-                                        />
-                                    </Trigger>
-                                </Style.Triggers>
-                            </Style>
-                        </StackPanel.Style>
+                    <StackPanel Orientation="Horizontal" Style="{StaticResource ButtonContent}">
                         <TextBlock
                             Text="&#xE777;"
                             Style="{StaticResource Glyph}"
                             Margin="0,0,8,0"
                         />
-                        <TextBlock Text="{local:Tr TransitionEditor.Reset}" />
+                        <TextBlock Text="{local:Tr TransitionEditor.ResetPreset}" />
+                    </StackPanel>
+                </Button>
+                <Button
+                    x:Name="UndoChangesButton"
+                    DockPanel.Dock="Right"
+                    VerticalAlignment="Bottom"
+                    Margin="8,0,0,9"
+                    Click="UndoChanges_Click"
+                    ToolTip="{local:Tr TransitionEditor.UndoChanges.ToolTip}"
+                    ToolTipService.ShowOnDisabled="True"
+                    AutomationProperties.Name="{local:Tr TransitionEditor.UndoChanges}"
+                >
+                    <StackPanel Orientation="Horizontal" Style="{StaticResource ButtonContent}">
+                        <TextBlock
+                            Text="&#xE7A7;"
+                            Style="{StaticResource Glyph}"
+                            Margin="0,0,8,0"
+                        />
+                        <TextBlock Text="{local:Tr TransitionEditor.UndoChanges}" />
                     </StackPanel>
                 </Button>
                 <StackPanel x:Name="NameHost" />

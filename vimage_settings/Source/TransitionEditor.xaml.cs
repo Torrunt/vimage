@@ -20,6 +20,11 @@ namespace vimage_settings
         /// <summary>Copies of the transitions from before they were edited.</summary>
         private readonly Dictionary<TransitionConfig, TransitionConfig> Originals = [];
 
+        /// <summary>The built-in transitions (by id).</summary>
+        private readonly Dictionary<string, TransitionConfig> Presets = Transitions
+            .Defaults()
+            .ToDictionary(t => t.Id);
+
         /// <summary>Layers that have been turned off (turning them back on returns the previous values).</summary>
         private readonly Dictionary<(TransitionConfig, LayerType), LayerConfig> DisabledLayers = [];
 
@@ -122,8 +127,6 @@ namespace vimage_settings
         private void Load(List<TransitionConfig> transitions)
         {
             Items = [.. transitions];
-            Originals.Clear();
-            DisabledLayers.Clear();
             foreach (var transition in Items)
                 Originals[transition] = Copy(transition);
             TransitionList.ItemsSource = Items;
@@ -151,8 +154,6 @@ namespace vimage_settings
             string BlankIfDeleted(string id) => Items.Any(t => t.Id == id) ? id : "";
         }
 
-        private void Reset_Click(object sender, RoutedEventArgs e) => Load(Transitions.Defaults());
-
         #region Transitions
 
         private void TransitionList_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
@@ -177,32 +178,99 @@ namespace vimage_settings
         private static TransitionConfig Copy(TransitionConfig transition) =>
             Transitions.Copy([transition])[0];
 
-        /// <summary>Undoes all the changes to the selected transition.</summary>
-        private void ResetTransition_Click(object sender, RoutedEventArgs e)
+        /// <summary>Undoes all the changes to the selected transition (since opening the editor).</summary>
+        private void UndoChanges_Click(object sender, RoutedEventArgs e)
+        {
+            if (Selected is { } transition)
+                RestoreSelected(Originals[transition]);
+        }
+
+        /// <summary>Resets the selected transition to the original preset.</summary>
+        private void ResetPreset_Click(object sender, RoutedEventArgs e)
+        {
+            if (Selected is { } transition && Presets.TryGetValue(transition.Id, out var preset))
+                RestoreSelected(preset);
+        }
+
+        private void RestoreSelected(TransitionConfig source)
         {
             if (Selected is not { } transition)
                 return;
-            var original = Copy(Originals[transition]);
-            if (IsNameFree(original.Name, transition))
-                transition.Name = original.Name;
-            transition.Incoming = original.Incoming;
-            transition.Outgoing = original.Outgoing;
-            transition.Showing = original.Showing;
-            transition.OutgoingOnTop = original.OutgoingOnTop;
-            transition.Alternate = original.Alternate;
-            foreach (var type in Timelines.Keys)
-                DisabledLayers.Remove((transition, type));
+            Restore(transition, GetRestored(transition, source));
             TransitionList.Items.Refresh();
             ShowTransition();
+        }
+
+        /// <summary>What a transition would be after restoring it (it keeps its name if the original one has been taken).</summary>
+        private TransitionConfig GetRestored(TransitionConfig transition, TransitionConfig source)
+        {
+            var restored = Copy(source);
+            if (!IsNameFree(restored.Name, transition))
+                restored.Name = transition.Name;
+            return restored;
+        }
+
+        private bool IsChanged(TransitionConfig transition, TransitionConfig source) =>
+            !Transitions.AreSame([transition], [GetRestored(transition, source)]);
+
+        private void Restore(TransitionConfig transition, TransitionConfig restored)
+        {
+            transition.Name = restored.Name;
+            transition.Incoming = restored.Incoming;
+            transition.Outgoing = restored.Outgoing;
+            transition.Showing = restored.Showing;
+            transition.OutgoingOnTop = restored.OutgoingOnTop;
+            transition.Alternate = restored.Alternate;
+            foreach (var type in Timelines.Keys)
+                DisabledLayers.Remove((transition, type));
+        }
+
+        /// <summary>Resets all the presets and adds back any missing ones (without changing the user's own transitions).</summary>
+        private void ResetPresets_Click(object sender, RoutedEventArgs e)
+        {
+            // Free up the presets' names first (in case they were swapped around)
+            foreach (var transition in Items)
+            {
+                if (Presets.ContainsKey(transition.Id))
+                    transition.Name = "";
+            }
+
+            var index = 0;
+            foreach (var preset in Presets.Values)
+            {
+                var transition = Items.FirstOrDefault(t => t.Id == preset.Id);
+                var restored = Copy(preset);
+                SetFreeName(restored, preset.Name);
+                if (transition is null)
+                {
+                    transition = restored;
+                    Originals[transition] = Copy(transition);
+                    Items.Insert(index, transition);
+                }
+                else
+                    Restore(transition, restored);
+                index = Items.IndexOf(transition) + 1;
+            }
+
+            TransitionList.Items.Refresh();
+            if (Selected is null)
+                TransitionList.SelectedIndex = 0;
+            ShowTransition();
+        }
+
+        /// <summary>Sets the name, with a number added to the end if it's taken.</summary>
+        private void SetFreeName(TransitionConfig transition, string name)
+        {
+            transition.Name = name;
+            for (int n = 2; !IsNameFree(transition.Name, transition); n++)
+                transition.Name = $"{name} {n}";
         }
 
         /// <summary>Adds a transition after the selected one.</summary>
         private void Add(TransitionConfig transition, string name)
         {
             transition.Id = Guid.NewGuid().ToString("N");
-            transition.Name = name;
-            for (int n = 2; !IsNameFree(transition.Name, transition); n++)
-                transition.Name = $"{name} {n}";
+            SetFreeName(transition, name);
             Originals[transition] = Copy(transition);
             Items.Insert(TransitionList.SelectedIndex + 1, transition);
             TransitionList.SelectedItem = transition;
@@ -531,13 +599,17 @@ namespace vimage_settings
 
         private void UpdateEnabled()
         {
-            // Enable reset button if changes have been made
             if (Selected is not { } transition)
-            {
-                ResetButton.IsEnabled = false;
                 return;
-            }
-            ResetButton.IsEnabled = !Transitions.AreSame([transition], [Originals[transition]]);
+
+            UndoChangesButton.IsEnabled = IsChanged(transition, Originals[transition]);
+
+            // Only presets can be reset
+            var preset = Presets.GetValueOrDefault(transition.Id);
+            ResetPresetButton.Visibility = preset is null
+                ? Visibility.Collapsed
+                : Visibility.Visible;
+            ResetPresetButton.IsEnabled = preset is not null && IsChanged(transition, preset);
 
             // Enable alternate dropdown for transition if it uses values that can be mirrored (movement, rotation and cropping)
             TransitionAlternate.IsEnabled = new[] { transition.Incoming, transition.Outgoing }
