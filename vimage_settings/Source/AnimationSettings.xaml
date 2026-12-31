@@ -130,7 +130,7 @@
                 </StackPanel>
             </local:SettingsCard>
             <local:SettingsCard
-                Icon="&#xE8BB;"
+                Icon="&#xE944;"
                 Header="{local:Tr Animation.CloseTransition.Header}"
                 Description="{local:Tr Animation.CloseTransition.Description}"
             >
