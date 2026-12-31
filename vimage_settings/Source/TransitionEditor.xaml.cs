@@ -330,7 +330,7 @@ namespace vimage_settings
             DurationField = AddField(
                 LayerFields,
                 "Duration",
-                80,
+                110,
                 () => ValueField.Format(layer.Duration),
                 text =>
                 {
@@ -346,7 +346,7 @@ namespace vimage_settings
             DelayField = AddField(
                 LayerFields,
                 "Delay",
-                80,
+                110,
                 () => ValueField.Format(layer.Delay),
                 text =>
                 {
