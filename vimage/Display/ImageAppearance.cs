@@ -21,6 +21,8 @@ namespace vimage.Display
         public bool BackgroundsForImagesWithTransparency = context
             .Config
             .BackgroundForImagesWithTransparencyDefault;
+
+        private bool BackgroundsDefault = context.Config.BackgroundForImagesWithTransparencyDefault;
         public Color BackgroundColour = ColourUtils.ParseHexColour(context.Config.BackgroundColour);
 
         /// <summary>Colour to clear the window with before drawing the image.</summary>
@@ -67,11 +69,16 @@ namespace vimage.Display
 
         public override void OnConfigReloaded()
         {
-            var newBackColour = ColourUtils.ParseHexColour(Config.BackgroundColour);
-            if (BackgroundColour == newBackColour)
-                return;
-            BackgroundColour = newBackColour;
-            if (BackgroundsForImagesWithTransparency)
+            var oldClearColour = ClearColour;
+            BackgroundColour = ColourUtils.ParseHexColour(Config.BackgroundColour);
+
+            if (BackgroundsDefault != Config.BackgroundForImagesWithTransparencyDefault)
+            {
+                BackgroundsDefault = Config.BackgroundForImagesWithTransparencyDefault;
+                BackgroundsForImagesWithTransparency = BackgroundsDefault;
+            }
+
+            if (ClearColour != oldClearColour)
                 Context.Update();
         }
 
