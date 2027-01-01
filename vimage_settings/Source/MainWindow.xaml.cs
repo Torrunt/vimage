@@ -37,6 +37,25 @@ namespace vimage_settings
                 [NavAbout] = AboutPage,
             };
             NavGeneral.IsChecked = true;
+
+            UpdateLink.NavigateUri = new Uri(UpdateChecker.ReleasePage);
+            UpdateChecker.Changed += ShowUpdateNotice;
+            ShowUpdateNotice();
+        }
+
+        protected override void OnClosed(EventArgs e)
+        {
+            UpdateChecker.Changed -= ShowUpdateNotice;
+            base.OnClosed(e);
+        }
+
+        private void ShowUpdateNotice()
+        {
+            if (UpdateChecker.State == UpdateState.Checking)
+                return;
+
+            var available = UpdateChecker.State == UpdateState.Available;
+            UpdateNotice.Visibility = available ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void Nav_Checked(object sender, RoutedEventArgs e)

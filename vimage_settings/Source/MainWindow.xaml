@@ -165,14 +165,28 @@
                             />
                             <Run Text="{local:Tr MainWindow.Saved}" />
                         </TextBlock>
-                        <TextBlock VerticalAlignment="Center">
-                            <Hyperlink
-                                NavigateUri="https://torrunt.net/vimage"
-                                RequestNavigate="Hyperlink_RequestNavigate"
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock>
+                                <Hyperlink
+                                    NavigateUri="https://torrunt.net/vimage"
+                                    RequestNavigate="Hyperlink_RequestNavigate"
+                                >
+                                    torrunt.net/vimage
+                                </Hyperlink>
+                            </TextBlock>
+                            <TextBlock
+                                x:Name="UpdateNotice"
+                                Margin="20,0,0,0"
+                                Visibility="Collapsed"
                             >
-                                torrunt.net/vimage
-                            </Hyperlink>
-                        </TextBlock>
+                                <Hyperlink
+                                    x:Name="UpdateLink"
+                                    RequestNavigate="Hyperlink_RequestNavigate"
+                                >
+                                    <Run Text="{local:Tr MainWindow.UpdateAvailable}" />
+                                </Hyperlink>
+                            </TextBlock>
+                        </StackPanel>
                     </DockPanel>
                 </Border>
 

@@ -9,6 +9,44 @@
     d:DesignHeight="400"
     d:DesignWidth="600"
 >
+    <UserControl.Resources>
+        <Style x:Key="Spinner" TargetType="Path">
+            <Setter Property="Width" Value="14" />
+            <Setter Property="Height" Value="14" />
+            <Setter Property="Data" Value="M 7,1 A 6,6 0 1 1 1,7" />
+            <Setter Property="Stroke" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+            <Setter Property="StrokeThickness" Value="2" />
+            <Setter Property="StrokeStartLineCap" Value="Round" />
+            <Setter Property="StrokeEndLineCap" Value="Round" />
+            <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
+            <Setter Property="RenderTransform">
+                <Setter.Value>
+                    <RotateTransform />
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsVisible" Value="True">
+                    <Trigger.EnterActions>
+                        <BeginStoryboard x:Name="Spin">
+                            <Storyboard>
+                                <DoubleAnimation
+                                    Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                    From="0"
+                                    To="360"
+                                    Duration="0:0:0.8"
+                                    RepeatBehavior="Forever"
+                                />
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </Trigger.EnterActions>
+                    <Trigger.ExitActions>
+                        <StopStoryboard BeginStoryboardName="Spin" />
+                    </Trigger.ExitActions>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+
     <StackPanel>
         <Border
             Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
@@ -36,6 +74,42 @@
                 </StackPanel>
             </DockPanel>
         </Border>
+
+        <TextBlock Text="{local:Tr About.Section.Updates}" Style="{StaticResource SectionHeader}" />
+        <local:SettingsCard x:Name="UpdateCard" Icon="&#xE895;">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock
+                    x:Name="UpdateNotice"
+                    VerticalAlignment="Center"
+                    Margin="0,0,16,0"
+                    Visibility="Collapsed"
+                >
+                    <Hyperlink x:Name="UpdateLink" RequestNavigate="Hyperlink_RequestNavigate">
+                        <Run Text="{local:Tr Update.ViewRelease}" />
+                    </Hyperlink>
+                </TextBlock>
+                <Button Padding="30,5" Click="CheckNow_Click">
+                    <Grid>
+                        <TextBlock Text="{local:Tr Update.CheckNow}" />
+                        <Path
+                            x:Name="CheckSpinner"
+                            Style="{StaticResource Spinner}"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            Margin="0,0,-21,0"
+                            Visibility="Collapsed"
+                        />
+                    </Grid>
+                </Button>
+            </StackPanel>
+        </local:SettingsCard>
+        <local:SettingsCard
+            Icon="&#xE774;"
+            Header="{local:Tr About.CheckForUpdates.Header}"
+            Description="{local:Tr About.CheckForUpdates.Description}"
+        >
+            <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding CheckForUpdates}" />
+        </local:SettingsCard>
 
         <TextBlock Text="{local:Tr About.Section.Links}" Style="{StaticResource SectionHeader}" />
         <local:SettingsCard Icon="&#xE774;" Header="{local:Tr About.Website.Header}">

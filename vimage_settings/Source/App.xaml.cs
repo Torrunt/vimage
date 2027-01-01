@@ -33,6 +33,9 @@ namespace vimage_settings
 
             Translations.SetLanguage(config?.Language);
             UpdateSharedText();
+
+            if (config?.CheckForUpdates == true)
+                _ = UpdateChecker.CheckAsync();
         }
 
         public static void UpdateSharedText()

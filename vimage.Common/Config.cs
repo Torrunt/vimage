@@ -134,6 +134,7 @@ namespace vimage.Common
         /// <summary>Language code of the file in the languages folder to use. Will use the user's Windows setting if empty.</summary>
         public string Language { get; set; } = "";
 
+        public bool CheckForUpdates { get; set; } = true;
         public int SettingsWindowWidth { get; set; } = 900;
         public int SettingsWindowHeight { get; set; } = 650;
 
