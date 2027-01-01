@@ -27,6 +27,9 @@ namespace vimage.Input
         /// <summary>If true; prevents an action on release (because one already happened while the key/button was down).</summary>
         private bool BlockRelease = false;
 
+        /// <summary>The modifier being held that can prevent other actions on release (ie: cropping).</summary>
+        private ModifierHandler? HeldBlocker;
+
         private readonly HashSet<ControlInput> HeldInputs = [];
 
         /// <summary>Inputs that were held down when the window lost focus (so their release shouldn't do anything).</summary>
@@ -114,6 +117,7 @@ namespace vimage.Input
             foreach (var modifier in Context.Actions.Modifiers.Values)
                 modifier.Cancel();
             BlockRelease = false;
+            HeldBlocker = null;
 
             InterruptedInputs.UnionWith(HeldInputs);
             HeldInputs.Clear();
@@ -121,19 +125,21 @@ namespace vimage.Input
 
         private void ControlUp(ControlInput value)
         {
-            _ = HeldInputs.Remove(value);
+            HeldInputs.Remove(value);
             var interrupted = InterruptedInputs.Remove(value);
 
-            foreach (var modifier in Controls.GetModifiersFromInput(value))
+            var modifiers = Controls.GetModifiersFromInput(value);
+            foreach (var modifier in modifiers)
                 modifier.End();
+
+            var blocked = CheckReleaseBlocked(modifiers);
 
             var (a, _) = Controls.GetActionFromInput(value);
             if (a == null)
                 return;
 
-            // Prevent action from triggering on control up if an action just happened on control down
-            // or the window lost focus since then
-            if (BlockRelease || interrupted)
+            // Prevent action if something blocked it or the window lost focus since control down
+            if (blocked || interrupted)
                 return;
 
             if (a is CustomAction customAction)
@@ -157,6 +163,20 @@ namespace vimage.Input
             Context.Actions.DoAction(action.Value);
         }
 
+        /// <summary>Whether to prevent an action on release.</summary>
+        private bool CheckReleaseBlocked(List<ModifierHandler> released)
+        {
+            if (HeldBlocker is not { } blocker)
+                return BlockRelease;
+
+            // A different key/button was released
+            if (!released.Contains(blocker))
+                return true;
+
+            HeldBlocker = null;
+            return BlockRelease || blocker.BlocksRelease?.Invoke() == true;
+        }
+
         private void ControlDown(ControlInput value)
         {
             _ = HeldInputs.Add(value);
@@ -170,8 +190,7 @@ namespace vimage.Input
             {
                 foreach (var modifier in modifiers)
                     modifier.Start();
-                if (modifiers.Exists(m => m.BlocksRelease))
-                    BlockRelease = true;
+                HeldBlocker = modifiers.Find(m => m.BlocksRelease != null) ?? HeldBlocker;
                 return;
             }
 

@@ -33,6 +33,12 @@ namespace vimage.Display
         }
         private RectangleShape? CropRect;
         private Vector2i CropStartPos = new();
+        private Vector2i MouseStartPos = new();
+
+        /// <summary>How far the mouse has to move (in screen pixels) to start cropping.</summary>
+        private const int MoveThreshold = 5;
+        private bool Moved = false;
+
         private readonly List<ViewState> ViewStateHistory = [];
 
         public override void Setup()
@@ -42,7 +48,7 @@ namespace vimage.Display
                 start: CropStart,
                 end: CropEnd,
                 cancel: CropCancel,
-                blocksRelease: true
+                blocksRelease: () => Moved
             );
             AddAction(Action.UndoCrop, UndoCrop);
         }
@@ -58,6 +64,8 @@ namespace vimage.Display
         {
             if (!Cropping || WindowManager.Dragging)
                 return false;
+
+            UpdateMoved();
 
             Input.MousePos = Mouse.GetPosition(Window);
             if (Input.MousePos.X < 0)
@@ -76,7 +84,7 @@ namespace vimage.Display
 
         public override void Draw(IRenderTarget target)
         {
-            if (Cropping && CropRect != null)
+            if (Cropping && Moved && CropRect != null)
                 target.Draw(CropRect);
         }
 
@@ -104,7 +112,10 @@ namespace vimage.Display
             CropRect.OutlineThickness =
                 config.CropToolOutlineThickness * (1 / Transform.CurrentZoom);
 
-            CropStartPos = LimitToWindow(Mouse.GetPosition());
+            Moved = false;
+            MouseStartPos = Mouse.GetPosition();
+            CropStartPos = LimitToWindow(MouseStartPos);
+            CropRect.Size = new Vector2f();
             CropRect.Position = Window.MapPixelToCoords(
                 CropStartPos - WindowManager.ClientPosition
             );
@@ -115,9 +126,10 @@ namespace vimage.Display
             if (!Cropping || CropRect == null)
                 return;
             Cropping = false;
+            UpdateMoved();
 
-            // Too small - cancel
-            if (Math.Abs(CropRect.Size.X) < 10 || Math.Abs(CropRect.Size.Y) < 10)
+            // Only tapped or too small - cancel
+            if (!Moved || Math.Abs(CropRect.Size.X) < 10 || Math.Abs(CropRect.Size.Y) < 10)
             {
                 Context.Redraw();
                 return;
@@ -155,6 +167,12 @@ namespace vimage.Display
             CropRect.Size = new Vector2f();
 
             Context.Updated = true;
+        }
+
+        private void UpdateMoved()
+        {
+            var offset = Mouse.GetPosition() - MouseStartPos;
+            Moved |= Math.Abs(offset.X) > MoveThreshold || Math.Abs(offset.Y) > MoveThreshold;
         }
 
         private void CropCancel()

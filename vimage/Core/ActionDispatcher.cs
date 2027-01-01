@@ -24,12 +24,12 @@ namespace vimage.Core
     /// <param name="Start">Called when the key/button is pressed (repeatedly while a key is held).</param>
     /// <param name="End">Called when the key/button is released.</param>
     /// <param name="Cancel">Called if the window loses focus.</param>
-    /// <param name="BlocksRelease">Prevents other actions on the same key/button from happening on release.</param>
+    /// <param name="BlocksRelease">If set; checked on release to see if other actions on the same key/button should be prevented (others are always prevented while it's held).</param>
     internal sealed record ModifierHandler(
         System.Action Start,
         System.Action End,
         System.Action Cancel,
-        bool BlocksRelease
+        Func<bool>? BlocksRelease = null
     );
 
     /// <summary>An item of a list that replaces an action's item in the context menu (ie: the slideshow transitions).</summary>

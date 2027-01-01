@@ -76,13 +76,13 @@ namespace vimage.Core
 
         /// <summary>Registers an action that is active while its key/button is held down.</summary>
         /// <param name="cancel">Called instead of 'end' if the window loses focus (uses 'end' if not set).</param>
-        /// <param name="blocksRelease">If true; prevents other actions on the same key/button from happening on release.</param>
+        /// <param name="blocksRelease">If set; checked on release to see if other actions on the same key/button should be prevented (others are always prevented while it's held).</param>
         protected void AddModifier(
             Action action,
             System.Action start,
             System.Action end,
             System.Action? cancel = null,
-            bool blocksRelease = false
+            Func<bool>? blocksRelease = null
         ) =>
             Context.Actions.RegisterModifier(
                 action,
