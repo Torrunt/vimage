@@ -4,8 +4,8 @@
 A simplistic image viewer for Windows, inspired by [vjpeg](http://stereopsis.com/vjpeg/).
 
 
-![](https://github.com/user-attachments/assets/81fd273a-4021-43b6-b977-502db1b760db)
-![](https://github.com/user-attachments/assets/577681b3-7f93-45a9-9331-b617cbe115ec)
+![](https://github.com/user-attachments/assets/8e04b9f4-e452-4e2f-98f1-3358f763054c)
+![](https://github.com/user-attachments/assets/25d63449-ff84-4245-8be1-f7da998ba138)
 
 ### Created by
 Corey Zeke Womack (Torrunt) - [me@torrunt.net](mailto:me@torrunt.net) - [torrunt.net](http://torrunt.net)
