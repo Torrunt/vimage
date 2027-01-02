@@ -4,8 +4,8 @@
 A simplistic image viewer for Windows, inspired by [vjpeg](http://stereopsis.com/vjpeg/).
 
 
-![](https://github.com/user-attachments/assets/81fd273a-4021-43b6-b977-502db1b760db)
-![](https://github.com/user-attachments/assets/577681b3-7f93-45a9-9331-b617cbe115ec)
+![](https://github.com/user-attachments/assets/8e04b9f4-e452-4e2f-98f1-3358f763054c)
+![](https://github.com/user-attachments/assets/25d63449-ff84-4245-8be1-f7da998ba138)
 
 ### Created by
 Corey Zeke Womack (Torrunt) - [me@torrunt.net](mailto:me@torrunt.net) - [torrunt.net](http://torrunt.net)
@@ -14,11 +14,12 @@ Corey Zeke Womack (Torrunt) - [me@torrunt.net](mailto:me@torrunt.net) - [torrunt
 - No ugly interface, just the image
 - Move it around, resize it, rotate it, flip it and step through images in a folder
 - Supports over 100 major file formats (image loading done via [ImageMagick](https://imagemagick.org/script/formats.php#supported))
-- Supports animated gifs, pngs and webps (pauseable and the frames can be stepped through)
+- Supports animated gifs, pngs, webps and avifs (pauseable and the frames can be stepped through)
 - Supports transparency
 - Toggleable Always on Top Mode
 - View Cropping
 - Fullscreen mode & Slideshows with customisable transitions
+- Window animation options (zoom, rotate, open/close and next/prev animations)
 - Settings, Keyboard/Mouse Bindings and Context Menu are completely configurable
 
 ### Basic Controls
