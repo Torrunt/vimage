@@ -5,7 +5,7 @@ A simplistic image viewer for Windows, inspired by [vjpeg](http://stereopsis.com
 
 
 ![](https://github.com/user-attachments/assets/8e04b9f4-e452-4e2f-98f1-3358f763054c)
-![](https://github.com/user-attachments/assets/25d63449-ff84-4245-8be1-f7da998ba138)
+![](https://github.com/user-attachments/assets/83004b8b-ab95-4a07-b573-04098fdaced1)
 
 ### Created by
 Corey Zeke Womack (Torrunt) - [me@torrunt.net](mailto:me@torrunt.net) - [torrunt.net](http://torrunt.net)
