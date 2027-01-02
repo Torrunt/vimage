@@ -14,11 +14,12 @@ Corey Zeke Womack (Torrunt) - [me@torrunt.net](mailto:me@torrunt.net) - [torrunt
 - No ugly interface, just the image
 - Move it around, resize it, rotate it, flip it and step through images in a folder
 - Supports over 100 major file formats (image loading done via [ImageMagick](https://imagemagick.org/script/formats.php#supported))
-- Supports animated gifs, pngs and webps (pauseable and the frames can be stepped through)
+- Supports animated gifs, pngs, webps and avifs (pauseable and the frames can be stepped through)
 - Supports transparency
 - Toggleable Always on Top Mode
 - View Cropping
 - Fullscreen mode & Slideshows with customisable transitions
+- Window animation options (zoom, rotate, open/close and next/prev animations)
 - Settings, Keyboard/Mouse Bindings and Context Menu are completely configurable
 
 ### Basic Controls
